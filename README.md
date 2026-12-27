@@ -1,47 +1,49 @@
 # Uninstaller
 
-**Деинсталлятор для Windows 10 и 11: удаляет программу вместе с тем, что она после себя оставляет.**
+**A modern uninstaller for Windows 10 and 11. It removes a program together with what it leaves behind, does not offer files that may belong to other programs, and lets you undo it.**
 
-Штатный деинсталлятор часто забывает папки в AppData, ключи реестра и записи автозагрузки. Uninstaller запускает его, находит остатки и показывает список с объяснением по каждой находке. Убирается только то, что вы отметили. По умолчанию остатки попадают в карантин, откуда их можно вернуть.
+[Русская версия](README.ru.md)
 
-## [⬇ Скачать последнюю версию](../../releases/latest)
+## [⬇ Download the latest version](../../releases/latest)
 
-В разделе **Assets** выберите `Uninstaller-setup-*.exe`. Нужны Windows 10 или 11 (x64) и права администратора. Отдельно ставить .NET не нужно.
+Under **Assets**, pick `Uninstaller-setup-*.exe`. Windows 10 or 11 (x64) and administrator rights are required. You do not need to install .NET.
 
-![Список программ: категории, поиск и сведения о выбранной программе](images/main.png)
+![The list of programs with categories, search and details](images/main.png)
 
-## Как это работает
+## Why
 
-1. Выберите программу и нажмите **Удалить**. Uninstaller запустит её деинсталлятор. Если деинсталлятора нет или он не запускается, будет только поиск следов.
-2. Просмотрите найденное: файлы и папки, реестр, службы, задачи планировщика, автозагрузку, ярлыки, ассоциации файлов и правила брандмауэра.
-3. У каждой находки указано, почему она связана с программой, и насколько это надёжно.
-4. Отмеченное по умолчанию переносится в карантин.
+A program's own uninstaller often leaves folders in AppData, registry keys, services and startup entries. Many cleanup tools find them, but look dated or leave it to you to work out what is safe to delete. Uninstaller is made for people who do not want to study the registry.
 
-![Найденные остатки с причиной и уровнем уверенности](images/leftovers.png)
+- **Safe.** Whatever may belong to another program cannot be selected and is not listed by default. Protected Windows folders and registry keys are never touched.
+- **Clear.** Every item says why it is linked to the program and how certain that is.
+- **Reversible.** Leftovers go to the quarantine by default, and you can bring back everything or a single item.
+- **Easy on the eyes.** A calm interface with light and dark themes.
 
-## Что не пострадает
+![Leftovers with the reason and the confidence level](images/leftovers.png)
 
-- Системные папки и ключи реестра Windows защищены от очистки.
-- Если находка может принадлежать другой программе, удалить её нельзя.
-- Удалённые остатки лежат в карантине и восстанавливаются целиком или по одному. По умолчанию они хранятся 30 дней, а общий размер ограничен 10 ГБ.
-- Если остатки больше 1 ГБ, программа спросит, поместить их в карантин или удалить навсегда.
+## How it works
 
-![Карантин: что удалено и кнопка восстановления](images/quarantine.png)
+1. Choose a program and press **Uninstall**. Its own uninstaller runs first. If there is none, Uninstaller finds the program's files and entries itself.
+2. Look through what is left: files and folders, registry, services, scheduled tasks, startup entries, shortcuts, file associations and firewall rules.
+3. Remove what is checked. By default it is kept in the quarantine for 30 days, up to 10 GB.
 
-## Ещё возможности
+![Quarantine: what was removed and how to restore it](images/quarantine.png)
 
-- Удаление нескольких программ за раз.
-- Программы из реестра, MSI и Microsoft Store в одном списке: поиск, сортировка, «Недавние», «Большие», «Битые записи».
-- Игры Steam, Epic Games, GOG, Ubisoft Connect, EA app, Riot и Battle.net. Сохранения показываются отдельно и по умолчанию не отмечены.
-- Пункт в контекстном меню Проводника (включается в настройках).
-- Русский и английский язык, светлая и тёмная тема.
+## Also
 
-## Обновления
+- Several programs in one go.
+- Desktop programs, MSI packages, Microsoft Store apps, and Scoop and Chocolatey packages in one list.
+- Turning off Windows components you do not need.
+- Finding folders of programs Windows no longer knows about. Nothing is ticked in advance.
+- Games from Steam, Epic Games, GOG, Ubisoft Connect, EA app, Riot and Battle.net. Save files are listed separately and are not selected by default.
+- An item in the Explorer context menu (off by default).
+- English, German, Spanish, French, Ukrainian and Russian.
 
-Программа раз в сутки проверяет новую версию и предлагает обновиться. Проверку можно выключить в настройках.
+## Good to know
 
-## Важно знать
+- If something goes wrong, please [open an issue](../../issues).
+- The installer is not signed yet, so Windows may show a SmartScreen warning.
+- The app checks for a new version once a day. You can turn this off in the settings.
+- This repository holds the releases; the source code is not published.
 
-Это ранняя версия. У установщика нет цифровой подписи издателя, поэтому Windows может показать предупреждение.
-
-<sub>Скриншоты сделаны на демонстрационных данных.</sub>
+<sub>The screenshots use demo data.</sub>
