@@ -1,0 +1,12 @@
+using System.Windows.Controls;
+
+namespace Uninstaller.App.Screens.Extras;
+
+/// <summary>Visual only; the state and the commands are in the ViewModel.</summary>
+public partial class ExtrasView : UserControl
+{
+    public ExtrasView()
+    {
+        InitializeComponent();
+    }
+}

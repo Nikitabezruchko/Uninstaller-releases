@@ -1,0 +1,875 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using Microsoft.Extensions.Logging;
+using Uninstaller.Core.Abstractions;
+using Uninstaller.Core.Anchors;
+using Uninstaller.Core.Diagnostics;
+using Uninstaller.Core.Findings;
+using Uninstaller.Core.Paths;
+using Uninstaller.Core.Quarantine;
+using Uninstaller.Core.Safety;
+using Uninstaller.Core.Scanning;
+using Uninstaller.Core.Scanning.Contents;
+
+namespace Uninstaller.Core.Removal;
+
+internal sealed record Inspection(RemovalAction? Action, RemovalOutcome? Refusal,
+    ImmutableArray<FindingTarget> Children = default, Dictionary<string, FileObjectIdentity>? Identities = null);
+
+/// <summary>One run, one fresh index. No filesystem or registry observations are cached across findings.</summary>
+internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISystemEnvironment environment,
+    PathNormalizer normalizer, ISafetyGuard guard, ForeignInstallIndex index, IEnumerable<Finding> selected, ILogger log,
+    IReadOnlyDictionary<RegistryPath, RegistrySnapshot>? expectedKeys = null)
+{
+    private readonly FindingLookup _findings = new(selected);
+    private readonly SafetyContext _context = new() { Index = index };
+    private readonly OwnershipResolver _resolver = new(index, []);
+    private readonly RegistryValuePathReader _paths = new(normalizer);
+
+    internal static bool Inside(FindingTarget target, FindingTarget parent) => (target, parent) switch
+    {
+        (FileSystemTarget f, FileSystemTarget { IsDirectory: true } p) => f.Path.IsDescendantOf(p.Path),
+        (RegistryKeyTarget k, RegistryKeyTarget p) => k.Key.IsDescendantOf(p.Key),
+        (RegistryValueTarget v, RegistryKeyTarget p) => v.Key == p.Key || v.Key.IsDescendantOf(p.Key),
+        _ => false,
+    };
+
+    /// <summary>
+    /// S-06 (safety E-1): the folders between the finding and an element of it are judged too, as the search judged them — a program
+    /// installed after the search keeps its whole folder, not only the folder entry. A folder which is a finding itself is judged by
+    /// its own evidence, and so is everything below it. Returns also the confidence the element inherits, as in the search.
+    /// </summary>
+    private (bool Conflicts, Confidence Inherited) FoldersAbove(Finding finding, FindingTarget element)
+    {
+        if (finding.Target is not FileSystemTarget { IsDirectory: true } root || element is not FileSystemTarget file
+            || !file.Path.IsDescendantOf(root.Path))
+        {
+            return (false, finding.Confidence);
+        }
+
+        var folders = new Stack<FileSystemTarget>();
+        for (var path = file.Path.Parent; path is not null && path.IsDescendantOf(root.Path); path = path.Parent)
+        {
+            folders.Push(new FileSystemTarget(path, IsDirectory: true));
+        }
+
+        var confidence = finding.Confidence;
+        foreach (var folder in folders) // from the top
+        {
+            var found = _findings.Find(folder);
+            if (found?.SkipReason is not null)
+            {
+                return (true, confidence);
+            }
+
+            var own = found is not null && ReferenceEquals(found.Owner, finding.Owner) ? found : null;
+            if (own is not null && PlanBuilder.Covers(own))
+            {
+                confidence = own.Confidence;
+            }
+
+            var conflicts = _resolver.FindConflicts(folder, own?.Confidence ?? confidence, [], own?.Evidence);
+            if (!conflicts.IsEmpty && !OwnedFolderContent.Exempts(_findings, finding.Owner, folder, conflicts))
+            {
+                return (true, confidence);
+            }
+        }
+
+        return (false, confidence);
+    }
+
+    private static Inspection Skip(string code) => new(null, new(RemovalStatus.Skipped, code));
+    private static Inspection Absent => new(null, new(RemovalStatus.AlreadyAbsent));
+
+    public Inspection Inspect(Finding finding, FindingTarget target, bool child, FileObjectIdentity? expected = null)
+    {
+        var file = target as FileSystemTarget;
+        var before = Identity(file, out var failed);
+        var verdict = guard.Recheck(target, _context);
+        if (!verdict.IsAllowed)
+        {
+            var rule = verdict.Rule ?? SafetyRuleId.S19;
+            log.LogRejection(new SafetyRejection(rule, SafetyStage.Recheck, FindingAssembler.Describe(target), null,
+                finding.Owner.Program.Value, verdict.Programs.IsDefaultOrEmpty ? null : string.Join(",", verdict.Programs)));
+            if (!child && verdict is { Rule: SafetyRuleId.S05, Reason: SafetyReason.ContainsOtherProgramRoot }
+                && finding.Contents is { Mode: ContentMode.ElementWise, Included.IsDefault: false } plan
+                && plan.Excluded.Any(e => e.Reason is ExclusionReason.ProgramRoot or ExclusionReason.OtherTarget)
+                && !failed && before is not null && file is { IsDirectory: true }
+                && files.GetQuarantineSource(file.Path.Value) is { IsDirectory: true, IsReparsePoint: false }
+                && before == files.GetQuarantineSourceIdentity(file.Path.Value)
+                && VolumePolicy.Resolve(environment, file.Path.RootValue) is not null && PlanBuilder.Covers(finding))
+            {
+                return Skip(rule.ToCode()) with { Children = plan.Included };
+            }
+
+            return Skip(verdict.Reason == SafetyReason.UnsupportedVolume ? "UnsupportedVolume" : rule.ToCode());
+        }
+
+        if (verdict.Target is not { } allowed || target != allowed
+            || ViewOf(target) != ViewOf(allowed))
+        {
+            return Skip("S-19");
+        }
+
+        if (failed)
+        {
+            return Skip("CheckFailed");
+        }
+
+        var mode = child ? ContentMode.IfEmpty : finding.Contents?.Mode;
+        var whole = mode == ContentMode.Whole;
+        var kind = QuarantineItemKind.Unknown;
+        long size = 0;
+        RegistrySnapshot? snapshot = null;
+        IReadOnlyList<NormalizedPath> references = [];
+        if (allowed is FileSystemTarget f)
+        {
+            var entry = files.GetQuarantineSource(f.Path.Value);
+            if (Identity(f, out failed) != before || failed || (expected is not null && expected != before))
+            {
+                return Skip(failed ? "CheckFailed" : "ObjectChanged");
+            }
+
+            if (entry is null && before is null)
+            {
+                return Absent;
+            }
+
+            if (entry is null || before is null || entry.IsDirectory != f.IsDirectory
+                || entry.IsReparsePoint != (verdict.TargetLink == TargetLinkKind.ReparsePoint))
+            {
+                return Skip("ObjectChanged");
+            }
+
+            if (VolumePolicy.Resolve(environment, f.Path.RootValue) is null)
+            {
+                return Skip("UnsupportedVolume");
+            }
+
+            if (index.GetOwners(f.Path).Programs.Any(p => p.Target is not null && p.Target != finding.Owner)
+                || (whole && f.IsDirectory && index.GetProgramsWithRootsBelow(f.Path).Any(p => p.Target != finding.Owner)))
+            {
+                return Skip("S-05");
+            }
+
+            // F-035 FR-6: a shortcut is re-read; it must still point at the same own file.
+            if (finding.Evidence.Any(e => e.Kind == EvidenceKind.ShortcutTargetsProgramFile))
+            {
+                var (refusal, shortcutTarget) = ShortcutCheck(finding, f, entry);
+                if (refusal is not null)
+                {
+                    return refusal;
+                }
+
+                references = [shortcutTarget!];
+            }
+
+            kind = entry.IsReparsePoint ? QuarantineItemKind.Link : f.IsDirectory ? QuarantineItemKind.Directory : QuarantineItemKind.File;
+            size = kind == QuarantineItemKind.File ? entry.Length : 0;
+        }
+        else if (allowed is AssociationResetTarget reset)
+        {
+            // F-036 FR-3/FR-4: the reset removes ONLY the default value of the extension key, and only while the ProgID is still own.
+            var (refusal, resetSnapshot, resetReferences) = ResetCheck(finding, reset);
+            if (refusal is not null)
+            {
+                return refusal;
+            }
+
+            snapshot = resetSnapshot;
+            references = resetReferences!;
+            kind = QuarantineItemKind.RegistryValue;
+        }
+        else if (KeyOf(allowed) is { } key)
+        {
+            var info = registry.GetKeyInfo(key.Hive, RegistryView.Registry64, key.PhysicalSubKey);
+            if (info is null)
+            {
+                return Absent;
+            }
+
+            if (info.IsLink || verdict.TargetLink != TargetLinkKind.None)
+            {
+                return Skip("S-04");
+            }
+
+            // F-036 FR-2: below Classes only a ProgID tree and the value of a command are ever legal (the guard allows more).
+            // A NEW source below Classes (COM, Applications...) must extend ClassesRole and this check, or it gets Skipped S-16 (R1-7).
+            var role = child ? ClassesRole.Outside : AssociationLocations.RoleOf(key);
+            if (allowed is RegistryKeyTarget && role is not (ClassesRole.Outside or ClassesRole.Exempt))
+            {
+                var (refusal, keyReferences) = ProgIdTreeCheck(finding, key, role);
+                if (refusal is not null)
+                {
+                    return refusal;
+                }
+
+                references = keyReferences!;
+            }
+
+            kind = allowed is RegistryValueTarget ? QuarantineItemKind.RegistryValue : QuarantineItemKind.RegistryKey;
+            if (allowed is RegistryValueTarget value)
+            {
+                (snapshot, var failure) = RegistrySnapshotReader.ReadValue(registry, key.Hive, key.PhysicalSubKey, value.ValueName);
+                if (failure is not null)
+                {
+                    return RegistryError(failure);
+                }
+
+                var bytes = snapshot!.Keys[0].Values[0].Value;
+                var location = SharedRegistryLocations.Classify(key);
+
+                // F-031 FR-3: a SharedDLLs counter goes only AFTER its file (the executor orders it last) and only when the
+                // file is gone and the registration is still the sole, own one. Otherwise the counter stays (S-09).
+                if (location == SharedLocation.SharedDlls && SharedDllRefusal(value, bytes) is { } shared)
+                {
+                    return shared;
+                }
+
+                var data = DataPaths(key, value.ValueName, bytes);
+                var named = SharedRegistryLocations.PathFromName(key, value.ValueName, normalizer);
+                references = named is null ? data : [.. data, named];
+                if (StartupLocations.IsRunKey(key))
+                {
+                    // S-06 (F-034): the files named in the ARGUMENTS also go to the conflict check; ownership stays with the exe only.
+                    references = [.. references, .. StartupLocations.ArgumentPathsOf(RegistryValueCodec.Decode(bytes.TypeCode, bytes.Data.AsSpan()), normalizer)];
+                }
+
+                if (role is not (ClassesRole.Outside or ClassesRole.Exempt))
+                {
+                    // F-036 FR-2: the default value of an own command of a verb, nothing else below Classes.
+                    var (refusal, commandReferences) = CommandValueCheck(finding, key, value, role);
+                    if (refusal is not null)
+                    {
+                        return refusal;
+                    }
+
+                    references = commandReferences!;
+                }
+                else if (StartupLocations.MarkKindOf(key) is { } markKind)
+                {
+                    // F-034 FR-4: a StartupApproved mark goes only as the pair of a source that is gone now (the executor adds: this run
+                    // moved it); the mark must be unchanged. Its own exe stays in the S-06 references.
+                    var (refusal, markExe) = MarkCheck(finding, key, value, bytes, markKind);
+                    if (refusal is not null)
+                    {
+                        return refusal;
+                    }
+
+                    references = [markExe!];
+                }
+                else if (location != SharedLocation.None || ProtectedRegistryKeys.IsProtectedKey(key)
+                    || (!child && finding.Evidence.Any(IsReference)))
+                {
+                    if (!finding.Evidence.Any(e => e.Program == finding.Owner.Program && IsReference(e)
+                        && (!e.Data.TryGetValue(EvidenceDataKeys.ValueName, out var name)
+                            || value.ValueName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                        && Holds(finding.Owner, e, data, named)))
+                    {
+                        return Skip("S-08");
+                    }
+                }
+
+                // F-031 FR-2: "Path" goes only beside a still-confirmed own exe of the same App Paths entry.
+                if (SharedRegistryLocations.IsAppPathsPath(key, value.ValueName) && !MainStillOwn(finding.Owner, key))
+                {
+                    return Skip("ObjectChanged");
+                }
+            }
+        }
+
+        var (foreignAbove, confidence) = FoldersAbove(finding, allowed);
+        var conflicts = _resolver.FindConflicts(allowed, confidence, references, allowed == finding.Target ? finding.Evidence : null);
+        if (foreignAbove || (!conflicts.IsEmpty && !OwnedFolderContent.Exempts(_findings, finding.Owner, allowed, conflicts)))
+        {
+            return Skip("S-06");
+        }
+
+        var action = new RemovalAction(finding, allowed, before, kind, size);
+        if (allowed is ServiceTarget or ScheduledTaskTarget or FirewallRuleTarget)
+        {
+            // F-050/F-051/F-052: a service, a task or a firewall rule is read and checked by its handler on EVERY fresh read (S-03, S-05, S-06, S-14); it gets the fresh index.
+            var itemKind = allowed switch
+            {
+                ServiceTarget => QuarantineItemKind.Service,
+                ScheduledTaskTarget => QuarantineItemKind.ScheduledTask,
+                _ => QuarantineItemKind.FirewallRule,
+            };
+            return new(action with { Kind = itemKind, Services = new(index, _resolver), SizeBytes = finding.SizeBytes ?? 0 }, null);
+        }
+
+        if (kind is not (QuarantineItemKind.Directory or QuarantineItemKind.RegistryKey))
+        {
+            return new(action with { ValidateSnapshot = snapshot is null ? null : snapshot.ContentEquals }, null);
+        }
+
+        if (mode is null || (mode != ContentMode.IfEmpty && !PlanBuilder.Covers(finding)))
+        {
+            return Skip("S-10");
+        }
+
+        if (mode == ContentMode.ElementWise)
+        {
+            if (allowed is RegistryKeyTarget partial && !ReferencesStillValid(finding, partial.Key, null))
+            {
+                return Skip("ObjectChanged");
+            }
+
+            var included = finding.Contents!.Included;
+            return included.IsDefault ? Skip("S-10") : new(action, null, included);
+        }
+
+        if (!whole && !Empty(allowed))
+        {
+            return Skip("NotEmpty");
+        }
+
+        if (allowed is RegistryKeyTarget k)
+        {
+            (snapshot, var failure) = RegistrySnapshotReader.ReadKey(registry, k.Key.Hive, k.Key.PhysicalSubKey);
+            if (failure is not null)
+            {
+                return RegistryError(failure);
+            }
+
+            // F-056 FR-3/FR-4: the key must still be what the user confirmed (checked on the same read that is exported).
+            if (expectedKeys is not null && !child && expectedKeys.TryGetValue(k.Key, out var confirmed) && !confirmed.ContentEquals(snapshot!))
+            {
+                return Skip("ObjectChanged");
+            }
+
+            if (!whole && (snapshot!.Keys.Count != 1 || snapshot.Keys[0].Values.Count != 0))
+            {
+                return Skip("NotEmpty");
+            }
+
+            if (!child && !ReferencesStillValid(finding, k.Key, snapshot))
+            {
+                return Skip("ObjectChanged");
+            }
+
+            action = action with { ValidateSnapshot = snapshot!.ContentEquals };
+        }
+
+        return whole ? Whole(action) : new(action, null);
+    }
+
+    private static RegistryView? ViewOf(FindingTarget target) =>
+        KeyOf(target)?.OriginalView ?? (target as AssociationResetTarget)?.ExtensionKey.OriginalView;
+
+    private static Evidence? Proof(Finding finding, string? progId = null) =>
+        finding.Evidence.FirstOrDefault(e => e.Kind == EvidenceKind.AssociationHandler && e.Program == finding.Owner.Program
+            && (progId is null || (e.Data.TryGetValue(EvidenceDataKeys.ProgId, out var expected) && progId.Equals(expected, StringComparison.OrdinalIgnoreCase))));
+
+    /// <summary>F-036 FR-3/FR-4/FR-5: the reset of the default value of a Classes extension key. FileExts is protected by Windows; the
+    /// value is read afresh and must still be the expected ProgID; that ProgID must still be own (a unique name, a direct command of an
+    /// own exe, no key of the same name in the other scope); the extension must not have a handler in the other scope either.</summary>
+    private (Inspection? Refusal, RegistrySnapshot? Snapshot, IReadOnlyList<NormalizedPath>? References) ResetCheck(Finding finding, AssociationResetTarget reset)
+    {
+        var key = reset.ExtensionKey;
+        if (AssociationLocations.IsFileExtsExtension(key))
+        {
+            return (Skip("ProtectedChoice"), null, null);
+        }
+
+        if (!AssociationLocations.IsClassesExtension(key) || key.Parent is not { } container || Proof(finding, reset.ProgId) is not { } proof)
+        {
+            return (Skip("S-16"), null, null);
+        }
+
+        try
+        {
+            var info = registry.GetKeyInfo(key.Hive, RegistryView.Registry64, key.PhysicalSubKey);
+            if (info is null)
+            {
+                return (Absent, null, null);
+            }
+
+            if (info.IsLink)
+            {
+                return (Skip("S-04"), null, null);
+            }
+
+            var (snapshot, failure) = RegistrySnapshotReader.ReadValue(registry, key.Hive, key.PhysicalSubKey, string.Empty);
+            if (failure is not null)
+            {
+                return (RegistryError(failure), null, null);
+            }
+
+            var stored = snapshot!.Keys[0].Values[0].Value;
+            if (RegistryValueCodec.Decode(stored.TypeCode, stored.Data.AsSpan()) is not RegistryStringValue { Value: { } text }
+                || !text.Trim().Equals(reset.ProgId, StringComparison.OrdinalIgnoreCase))
+            {
+                return (Skip("ObjectChanged"), null, null);
+            }
+
+            var other = key.Hive == RegistryHive.CurrentUser ? RegistryHive.LocalMachine : RegistryHive.CurrentUser;
+            var otherKey = $@"{AssociationLocations.Containers(other)[container.Segments.Count > 2 ? 1 : 0]}\{key.Name}";
+            if (registry.GetValue(other, RegistryView.Registry64, otherKey, string.Empty) is not null)
+            {
+                return (Skip("ObjectChanged"), null, null);
+            }
+
+            var (refusal, references) = proof.Data.ContainsKey(EvidenceDataKeys.RemovedProgId)
+                ? RemovedProgId(finding, proof, reset.ProgId)
+                : OwnProgId(finding, proof, key.Hive, container.PhysicalSubKey, reset.ProgId);
+            return refusal is not null ? (refusal, null, null) : (null, snapshot, references);
+        }
+        catch (SystemIoException e)
+        {
+            log.LogInformation(e, "Removal: the association {Key} cannot be re-checked ({Kind}); skipped.", key, e.Kind);
+            return (Skip("CheckFailed"), null, null);
+        }
+    }
+
+    /// <summary>F-036 FR-3a: the ProgID is STILL gone everywhere, its name is still the program's and the exe of the chain still binds
+    /// to it. Anything came back — the reset is skipped.</summary>
+    private (Inspection? Refusal, IReadOnlyList<NormalizedPath>? References) RemovedProgId(Finding finding, Evidence proof, string progId)
+    {
+        var exeText = proof.Data.TryGetValue(EvidenceDataKeys.Exe, out var own) ? own
+            : proof.Data.TryGetValue(EvidenceDataKeys.ReferencedPaths, out var inside) ? inside : null;
+        return exeText is not null && AssociationLocations.TreeName(index, finding.Owner, progId)
+            && AssociationLocations.ProgIdGone(registry, progId)
+            && normalizer.Normalize(exeText, PathInputKind.Literal) is { IsSuccess: true } exe
+            && ShortcutBinding.Binds(index, finding.Owner, exe.Value)
+                ? (null, (IReadOnlyList<NormalizedPath>)[exe.Value])
+                : (Skip("ObjectChanged"), null);
+    }
+
+    /// <summary>F-036 FR-1/FR-2/FR-4: a ProgID key as a whole tree — only the direct child of Classes with the own handler proof and
+    /// while NO extension is bound to it any more (an incomplete reading keeps it). Any other key below Classes is refused.</summary>
+    private (Inspection? Refusal, IReadOnlyList<NormalizedPath>? References) ProgIdTreeCheck(Finding finding, RegistryPath key, ClassesRole role)
+    {
+        if (role != ClassesRole.ProgId || key.Parent is not { } container || Proof(finding) is not { } proof)
+        {
+            return (Skip("S-16"), null);
+        }
+
+        try
+        {
+            // Only the alias evidence of a KEY names a ProgID (a whole own tree never does).
+            var (refusal, references) = proof.Data.TryGetValue(EvidenceDataKeys.ProgId, out var current)
+                ? Alias(finding, proof, key, container.PhysicalSubKey, current)
+                : OwnProgId(finding, proof, key.Hive, container.PhysicalSubKey, key.Name);
+            if (refusal is not null)
+            {
+                return (refusal, null);
+            }
+
+            // FR-2: a verb added after the search (a foreign or unknown handler) keeps the whole tree. An alias has no verbs
+            // (its exact shape was checked above).
+            IReadOnlyList<NormalizedPath>? verbs = current is not null ? []
+                : AssociationLocations.OwnVerbPaths(registry, files, normalizer, index, finding.Owner, key.Hive, key.PhysicalSubKey);
+            if (verbs is null || !AssociationLocations.OwnContent(registry, normalizer, index, finding.Owner, key.Hive, key.PhysicalSubKey))
+            {
+                return (Skip("ObjectChanged"), null);
+            }
+
+            return AssociationLocations.BindingsRemain(registry, key.Name)
+                ? (Skip("BindingRemains"), null)
+                : (null, (IReadOnlyList<NormalizedPath>)[.. references!, .. verbs]);
+        }
+        catch (SystemIoException e)
+        {
+            log.LogInformation(e, "Removal: the ProgID {Key} cannot be re-checked ({Kind}); skipped.", key, e.Kind);
+            return (Skip("CheckFailed"), null);
+        }
+    }
+
+    /// <summary>BUG-036-05: the URL scheme still only points at the same ProgID, has no namesake in the other scope, and that ProgID
+    /// is still own — or is gone everywhere (this run may have removed it first) while its exe still binds to the program.</summary>
+    private (Inspection? Refusal, IReadOnlyList<NormalizedPath>? References) Alias(Finding finding, Evidence proof, RegistryPath key,
+        string container, string current)
+    {
+        var other = key.Hive == RegistryHive.CurrentUser ? RegistryHive.LocalMachine : RegistryHive.CurrentUser;
+        var otherContainer = AssociationLocations.Containers(other)[container.EndsWith("WOW6432Node", StringComparison.OrdinalIgnoreCase) ? 1 : 0];
+        var currentKey = $@"{container}\{current}";
+        if (!current.Equals(AssociationLocations.AliasedProgId(registry, key.Hive, key.PhysicalSubKey), StringComparison.OrdinalIgnoreCase)
+            || !AssociationLocations.TreeName(index, finding.Owner, key.Name)
+            || registry.GetKeyInfo(other, RegistryView.Registry64, $@"{otherContainer}\{key.Name}") is not null)
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        if (AssociationLocations.ProgIdGone(registry, current))
+        {
+            return RemovedProgId(finding, proof, current);
+        }
+
+        var own = OwnProgId(finding, proof, key.Hive, container, current);
+        return own.Refusal is not null
+            || (AssociationLocations.OwnContent(registry, normalizer, index, finding.Owner, key.Hive, currentKey)
+                && AssociationLocations.OwnVerbPaths(registry, files, normalizer, index, finding.Owner, key.Hive, currentKey) is not null)
+                ? own
+                : (Skip("ObjectChanged"), null);
+    }
+
+    /// <summary>F-036 FR-2: the default value of a command key (a ProgID's verb or SystemFileAssociations) — only that value and only
+    /// while it is still the direct command of the own exe of the evidence. A value of any other key below Classes is refused.</summary>
+    private (Inspection? Refusal, IReadOnlyList<NormalizedPath>? References) CommandValueCheck(Finding finding, RegistryPath key,
+        RegistryValueTarget value, ClassesRole role)
+    {
+        if (role != ClassesRole.Command || value.ValueName.Length != 0 || Proof(finding) is not { } proof)
+        {
+            return (Skip("S-16"), null);
+        }
+
+        try
+        {
+            return OwnCommand(finding, proof, key.Hive, key.PhysicalSubKey);
+        }
+        catch (SystemIoException e)
+        {
+            log.LogInformation(e, "Removal: the command {Key} cannot be re-checked ({Kind}); skipped.", key, e.Kind);
+            return (Skip("CheckFailed"), null);
+        }
+    }
+
+    /// <summary>The ProgID is still own: a unique name (F-010), no key of the same name in the other scope (the merged view would be
+    /// ambiguous), a real key, and a direct open command of the own exe of the evidence.</summary>
+    private (Inspection? Refusal, IReadOnlyList<NormalizedPath>? References) OwnProgId(Finding finding, Evidence proof, RegistryHive hive,
+        string container, string progId)
+    {
+        if (!AssociationLocations.IsProgIdName(progId) || !AssociationLocations.TreeName(index, finding.Owner, progId))
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        var other = hive == RegistryHive.CurrentUser ? RegistryHive.LocalMachine : RegistryHive.CurrentUser;
+        var otherContainer = AssociationLocations.Containers(other)[container.EndsWith("WOW6432Node", StringComparison.OrdinalIgnoreCase) ? 1 : 0];
+        if (registry.GetKeyInfo(other, RegistryView.Registry64, $@"{otherContainer}\{progId}") is not null)
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        var info = registry.GetKeyInfo(hive, RegistryView.Registry64, $@"{container}\{progId}");
+        if (info is null)
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        return info.IsLink ? (Skip("S-04"), null) : OwnCommand(finding, proof, hive, $@"{container}\{progId}\shell\open\command");
+    }
+
+    /// <summary>The default value of <paramref name="commandKey"/>, read afresh, is a direct command (ONE unambiguous exe) and that exe
+    /// is the one of the evidence (own) or lies strictly in the Full root of the evidence. Its paths go to the S-06 check.</summary>
+    private (Inspection? Refusal, IReadOnlyList<NormalizedPath>? References) OwnCommand(Finding finding, Evidence proof, RegistryHive hive, string commandKey)
+    {
+        var owner = finding.Owner;
+        var raw = registry.GetValue(hive, RegistryView.Registry64, commandKey, string.Empty);
+        if (StartupLocations.ParseCommand(raw, normalizer, files)?.Exe is not { } exe)
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        var holds = proof.Data.TryGetValue(EvidenceDataKeys.Exe, out var expectedExe)
+            ? exe.Value.Equals(expectedExe, StringComparison.OrdinalIgnoreCase) && owner.Anchors.Executables.Contains(exe)
+            : proof.Data.TryGetValue(EvidenceDataKeys.Root, out var expectedRoot)
+                && index.GetTargetRoots(owner).Any(r => r.Trust == RootTrust.Full
+                    && r.Root.Path.Value.Equals(expectedRoot, StringComparison.OrdinalIgnoreCase) && exe.IsDescendantOf(r.Root.Path));
+        return holds && ShortcutBinding.Binds(index, owner, exe)
+            ? (null, (IReadOnlyList<NormalizedPath>)[exe, .. StartupLocations.ArgumentPathsOf(raw, normalizer, files)])
+            : (Skip("ObjectChanged"), null);
+    }
+
+    /// <summary>F-035 FR-6: a regular small file whose stored target, read afresh, is the one found earlier and still the own exe or
+    /// a file inside the own Full root, not a directory or a link. Redirected, unreadable or changed — the shortcut is skipped.</summary>
+    private (Inspection? Refusal, NormalizedPath? Target) ShortcutCheck(Finding finding, FileSystemTarget file, FileSystemEntry entry)
+    {
+        var owner = finding.Owner;
+        if (file.IsDirectory || entry.IsDirectory || entry.IsReparsePoint || entry.Length > ShortcutFile.MaxLength)
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        var proof = finding.Evidence.FirstOrDefault(e => e.Kind == EvidenceKind.ShortcutTargetsProgramFile && e.Program == owner.Program
+            && e.Data.ContainsKey(EvidenceDataKeys.ShortcutTarget));
+        if (proof is null)
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        try
+        {
+            var current = ShortcutFile.ReadTarget(files.ReadAllBytes(file.Path.Value)) is { } stored
+                ? normalizer.Normalize(stored, PathInputKind.Literal).Value
+                : null;
+            if (current is null || !current.Value.Equals(proof.Data[EvidenceDataKeys.ShortcutTarget], StringComparison.OrdinalIgnoreCase)
+                || !ShortcutBinding.Binds(index, owner, current)
+                || files.GetQuarantineSource(current.Value) is { } target && (target.IsDirectory || target.IsReparsePoint))
+            {
+                return (Skip("ObjectChanged"), null);
+            }
+
+            return (null, current);
+        }
+        catch (SystemIoException e)
+        {
+            log.LogInformation(e, "Removal: shortcut {Path} cannot be re-read ({Kind}); skipped.", file.Path, e.Kind);
+            return (Skip("CheckFailed"), null);
+        }
+    }
+
+    private static bool IsReference(Evidence evidence) =>
+        evidence.Kind is EvidenceKind.ValueReferencesInstallRoot or EvidenceKind.ValueReferencesProgramExe;
+
+    private ImmutableArray<NormalizedPath> PathsOf(RegistryValueBytes value) =>
+        _paths.Read(RegistryValueCodec.Decode(value.TypeCode, value.Data.AsSpan()));
+
+    /// <summary>The paths of the value DATA: the directories of an App Paths "Path", otherwise as in F-030.</summary>
+    private ImmutableArray<NormalizedPath> DataPaths(RegistryPath key, string valueName, RegistryValueBytes bytes) =>
+        SharedRegistryLocations.IsAppPathsPath(key, valueName)
+            ? SharedRegistryLocations.DirectoriesOf(RegistryValueCodec.Decode(bytes.TypeCode, bytes.Data.AsSpan()), normalizer) is { } list ? list : []
+            : StartupLocations.IsRunKey(key)
+                ? StartupLocations.ExecutableOf(RegistryValueCodec.Decode(bytes.TypeCode, bytes.Data.AsSpan()), normalizer) is { } exe ? [exe] : []
+                : PathsOf(bytes);
+
+    /// <summary>F-034 FR-4/FR-7: the mark is the evidence's own, still unchanged and its source is gone from the place it was found
+    /// (a new source of the same name keeps the mark). The place is derived again from the scope, not trusted from the data.</summary>
+    private (Inspection? Refusal, NormalizedPath? Exe) MarkCheck(Finding finding, RegistryPath key, RegistryValueTarget value,
+        RegistryValueBytes bytes, StartupMarkKind kind)
+    {
+        var proof = finding.Evidence.FirstOrDefault(e => e.Kind == EvidenceKind.StartupMark && e.Program == finding.Owner.Program);
+        if (proof is null
+            || !proof.Data.TryGetValue(EvidenceDataKeys.ValueName, out var name) || !value.ValueName.Equals(name, StringComparison.OrdinalIgnoreCase)
+            || !proof.Data.TryGetValue(EvidenceDataKeys.SourceLocation, out var location)
+            || !proof.Data.TryGetValue(EvidenceDataKeys.MarkBytes, out var marked)
+            || !proof.Data.TryGetValue(EvidenceDataKeys.Exe, out var exeText))
+        {
+            return (Skip("S-08"), null);
+        }
+
+        if (!StartupLocations.IsMark(bytes) || !StartupLocations.Hex(bytes).Equals(marked, StringComparison.Ordinal)
+            || normalizer.Normalize(exeText, PathInputKind.Literal).Value is not { } exe)
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        if (kind == StartupMarkKind.StartupFolder)
+        {
+            if (environment.GetKnownFolder(StartupLocations.StartupFolderOf(key.Hive)) is not { } folder
+                || normalizer.Normalize($@"{folder.TrimEnd('\\')}\{value.ValueName}", PathInputKind.Literal).Value is not { } source)
+            {
+                return (Skip("CheckFailed"), null);
+            }
+
+            if (!source.Value.Equals(location, StringComparison.OrdinalIgnoreCase))
+            {
+                return (Skip("ObjectChanged"), null);
+            }
+
+            return files.GetQuarantineSource(source.Value) is null ? (null, exe) : (Skip("SourceKept"), null);
+        }
+
+        var sourceKey = StartupLocations.SourceKeyOf(key.Hive, kind)!;
+        if (!sourceKey.Equals(location, StringComparison.OrdinalIgnoreCase))
+        {
+            return (Skip("ObjectChanged"), null);
+        }
+
+        return registry.GetValueBytes(key.Hive, RegistryView.Registry64, sourceKey, value.ValueName) is null ? (null, exe) : (Skip("SourceKept"), null);
+    }
+
+    /// <summary>F-031 FR-5/FR-7: the evidence still holds. By the value data (F-030), by the value NAME (SharedDLLs, MuiCache) or,
+    /// for App Paths "Path", for EVERY directory of the list.</summary>
+    private bool Holds(RemovalTarget owner, Evidence evidence, IReadOnlyList<NormalizedPath> data, NormalizedPath? named)
+    {
+        evidence.Data.TryGetValue(EvidenceDataKeys.Binding, out var binding);
+        switch (binding)
+        {
+            case EvidenceDataKeys.BindingName:
+                return named is not null && Matches(owner, evidence, [named]);
+            case EvidenceDataKeys.BindingAll:
+                var roots = index.GetTargetRoots(owner).Where(r => r.Trust == RootTrust.Full).Select(r => r.Root.Path).ToList();
+                return evidence.Kind == EvidenceKind.ValueReferencesInstallRoot && data.Count > 0
+                    && data.All(p => index.GetOwners(p).Programs.All(x => x.Target == owner) && roots.Any(p.IsSameOrDescendantOf));
+            default:
+                return Matches(owner, evidence, data);
+        }
+    }
+
+    /// <summary>FR-2: the default value of the same entry is read afresh and is still the own exe named like the subkey.</summary>
+    private bool MainStillOwn(RemovalTarget owner, RegistryPath entry)
+    {
+        var bytes = registry.GetValueBytes(entry.Hive, RegistryView.Registry64, entry.PhysicalSubKey, string.Empty);
+        if (bytes is null)
+        {
+            return false;
+        }
+
+        var paths = PathsOf(bytes);
+        return paths is [var exe] && owner.Anchors.Executables.Contains(exe)
+            && exe.Value.EndsWith(@"\" + entry.Name, StringComparison.OrdinalIgnoreCase)
+            && index.GetOwners(exe).Programs.All(p => p.Target == owner);
+    }
+
+    /// <summary>FR-3: null when the counter may go. Every doubt keeps it: not exactly the number 1, a foreign registration (the
+    /// other view, another spelling, a Windows Installer component), the file still at its path (also a pending move).</summary>
+    private Inspection? SharedDllRefusal(RegistryValueTarget value, RegistryValueBytes bytes)
+    {
+        if (RegistryValueCodec.Decode(bytes.TypeCode, bytes.Data.AsSpan()) is not RegistryDWordValue { Value: 1 }
+            || SharedRegistryLocations.PathFromName(value.Key, value.ValueName, normalizer) is not { } path
+            || files.GetQuarantineSource(path.Value) is not null)
+        {
+            return Skip("S-09");
+        }
+
+        var wow = value.Key.Segments.Count > 1 && value.Key.Segments[1].Equals("WOW6432Node", StringComparison.OrdinalIgnoreCase);
+        var other = wow ? RegistryView.Registry64 : RegistryView.Registry32;
+        if (registry.GetValue(RegistryHive.LocalMachine, other, SharedFileData.SharedDllsKey, value.ValueName) is not null)
+        {
+            return Skip("S-09");
+        }
+
+        var shared = _context.GetSharedFileData(() => SharedFileData.Build(registry, normalizer, log));
+        return shared.MsiAvailable && !shared.MsiClients.ContainsKey(path)
+            && shared.SharedDlls.TryGetValue(path, out var entries) && entries.Count == 1
+            ? null
+            : Skip("S-09");
+    }
+
+    // The scan's High evidence can expire without a new installation appearing in the catalog.
+    // Whole checks the very bytes that must match the verified export. ElementWise reads only the named evidence.
+    private bool ReferencesStillValid(Finding finding, RegistryPath key, RegistrySnapshot? snapshot)
+    {
+        foreach (var evidence in finding.Evidence.Where(IsReference))
+        {
+            if (evidence.Program != finding.Owner.Program || !evidence.Data.TryGetValue(EvidenceDataKeys.ValueName, out var name))
+            {
+                return false;
+            }
+
+            var bytes = snapshot is null
+                ? registry.GetValueBytes(key.Hive, RegistryView.Registry64, key.PhysicalSubKey, name)
+                : snapshot.Keys[0].Values.FirstOrDefault(v => name.Equals(v.Name, StringComparison.OrdinalIgnoreCase))?.Value;
+            if (bytes is null || !Matches(finding.Owner, evidence, PathsOf(bytes)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool Matches(RemovalTarget owner, Evidence evidence, IReadOnlyList<NormalizedPath> references)
+    {
+        var exe = evidence.Kind == EvidenceKind.ValueReferencesProgramExe;
+        if (!evidence.Data.TryGetValue(exe ? EvidenceDataKeys.Exe : EvidenceDataKeys.Root, out var expected))
+        {
+            return false;
+        }
+
+        foreach (var path in references)
+        {
+            if (index.GetOwners(path).Programs.Any(p => p.Target != owner))
+            {
+                continue;
+            }
+
+            if (exe ? path.Value.Equals(expected, StringComparison.OrdinalIgnoreCase) && owner.Anchors.Executables.Contains(path)
+                : index.GetTargetRoots(owner).Any(r => r.Trust == RootTrust.Full
+                    && r.Root.Path.Value.Equals(expected, StringComparison.OrdinalIgnoreCase) && path.IsSameOrDescendantOf(r.Root.Path)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static Inspection RegistryError(RegistrySnapshotFailure failure) => failure switch
+    {
+        { Status: RegistryQuarantineStatus.SkippedRegistryLink } => Skip("S-04"),
+        { Error: RegistryQuarantineError.NotFound } => Absent,
+        { IoError: IoErrorKind.AccessDenied } => new(null, new(RemovalStatus.Failed, "AccessDenied")),
+        _ => new(null, new(RemovalStatus.Failed, "BackupFailed")),
+    };
+
+    private bool Empty(FindingTarget target) => target switch
+    {
+        FileSystemTarget f => files.ListQuarantineSource(f.Path.Value).Count == 0,
+        RegistryKeyTarget k => registry.GetSubKeyNames(k.Key.Hive, RegistryView.Registry64, k.Key.PhysicalSubKey).Count == 0
+            && registry.GetValueNames(k.Key.Hive, RegistryView.Registry64, k.Key.PhysicalSubKey).Count == 0,
+        _ => false,
+    };
+
+    private Inspection Whole(RemovalAction action)
+    {
+        var identities = new Dictionary<string, FileObjectIdentity>(StringComparer.OrdinalIgnoreCase);
+        void Capture(FindingTarget target)
+        {
+            if (target is FileSystemTarget f)
+            {
+                identities.Add(f.Path.Value, files.GetQuarantineSourceIdentity(f.Path.Value)
+                    ?? throw new InvalidOperationException("Descendant vanished during inspection."));
+            }
+        }
+
+        var input = new ConsolidationInput(guard, _context, index, _resolver, new HashSet<FindingTarget>(), 1, Capture);
+        var results = new ConcurrentDictionary<Finding, Outcome>();
+        var lookup = new FindingLookup([]);
+        ContentWalker walker = action.Target is FileSystemTarget
+            ? new FileContentWalker(files, normalizer, input, lookup, results, log)
+            : new RegistryContentWalker(registry, normalizer, _paths, input, lookup, results, log);
+        walker.Walk(action.Finding, CancellationToken.None);
+        var result = results[action.Finding];
+        if (result.Plan is not { Mode: ContentMode.Whole } plan)
+        {
+            return Skip(result.Plan?.Excluded.FirstOrDefault()?.RuleCode ?? "S-10");
+        }
+
+        if (action.Target is FileSystemTarget root)
+        {
+            action = action with { SizeBytes = result.Size ?? 0, ValidateTree = () => Unchanged(root, identities) };
+        }
+
+        return new(action, null, plan.Included, identities);
+    }
+
+    private bool Unchanged(FileSystemTarget root, Dictionary<string, FileObjectIdentity> identities)
+    {
+        var pending = new Stack<string>();
+        pending.Push(root.Path.Value);
+        var count = 0;
+        while (pending.TryPop(out var folder))
+        {
+            foreach (var child in files.ListQuarantineSource(folder))
+            {
+                if (!identities.TryGetValue(child.Path, out var id) || id != files.GetQuarantineSourceIdentity(child.Path))
+                {
+                    return false;
+                }
+
+                count++;
+                if (child.IsDirectory && !child.IsReparsePoint)
+                {
+                    pending.Push(child.Path);
+                }
+            }
+        }
+
+        return count == identities.Count;
+    }
+
+    private static RegistryPath? KeyOf(FindingTarget target) => target switch
+    {
+        RegistryKeyTarget k => k.Key,
+        RegistryValueTarget v => v.Key,
+        _ => null,
+    };
+
+    private FileObjectIdentity? Identity(FileSystemTarget? file, out bool failed)
+    {
+        failed = false;
+        try
+        {
+            return file is null ? null : files.GetQuarantineSourceIdentity(file.Path.Value);
+        }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Removal: the identity of {Target} cannot be read; it stays.", file);
+            failed = true;
+            return null;
+        }
+    }
+}

@@ -1,0 +1,1832 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Neutral (English) UI strings (F-006 FR-1). Strings.ru.resx has exactly the same keys and placeholders (checked by tests). -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MainWindow.Title" xml:space="preserve">
+    <value>Uninstaller</value>
+  </data>
+  <data name="Size.B" xml:space="preserve">
+    <value>B</value>
+  </data>
+  <data name="Size.KB" xml:space="preserve">
+    <value>KB</value>
+  </data>
+  <data name="Size.MB" xml:space="preserve">
+    <value>MB</value>
+  </data>
+  <data name="Size.GB" xml:space="preserve">
+    <value>GB</value>
+  </data>
+  <data name="Size.TB" xml:space="preserve">
+    <value>TB</value>
+  </data>
+  <data name="Programs.Count.One" xml:space="preserve">
+    <value>{0} program</value>
+  </data>
+  <data name="Programs.Count.Few" xml:space="preserve">
+    <value>{0} programs</value>
+  </data>
+  <data name="Programs.Count.Many" xml:space="preserve">
+    <value>{0} programs</value>
+  </data>
+  <data name="Enum.AppTheme.Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Enum.AppTheme.Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Enum.AppTheme.System" xml:space="preserve">
+    <value>Same as Windows</value>
+  </data>
+  <data name="Enum.AppLanguage.Ru" xml:space="preserve">
+    <value>Русский</value>
+  </data>
+  <data name="Enum.AppLanguage.En" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Enum.AppLanguage.De" xml:space="preserve">
+    <value>Deutsch</value>
+  </data>
+  <data name="Enum.AppLanguage.Es" xml:space="preserve">
+    <value>Español</value>
+  </data>
+  <data name="Enum.AppLanguage.Fr" xml:space="preserve">
+    <value>Français</value>
+  </data>
+  <data name="Enum.AppLanguage.Uk" xml:space="preserve">
+    <value>Українська</value>
+  </data>
+  <data name="Window.Minimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="Window.Maximize" xml:space="preserve">
+    <value>Maximize</value>
+  </data>
+  <data name="Window.Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Window.Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Dialog.Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Dialog.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Dialog.Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>An error occurred</value>
+  </data>
+  <data name="Error.Message" xml:space="preserve">
+    <value>The application hit an unexpected error. The details are saved in the log.</value>
+  </data>
+  <data name="Error.LogsPath" xml:space="preserve">
+    <value>Log folder: {0}</value>
+  </data>
+  <data name="Error.OpenLogs" xml:space="preserve">
+    <value>Open log folder</value>
+  </data>
+  <data name="Error.Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Startup.LaunchBlocked" xml:space="preserve">
+    <value>Launch is blocked. Uninstaller may already be open.</value>
+  </data>
+  <data name="Startup.Visibility" xml:space="preserve">
+    <value>Which programs are visible?</value>
+  </data>
+  <data name="Startup.OtherAdministrator" xml:space="preserve">
+    <value>Uninstaller is running under a different administrator account. You can see programs installed for everyone and for that administrator. Programs installed only for your account and their leftovers are hidden.</value>
+  </data>
+  <data name="Startup.UnknownAccount" xml:space="preserve">
+    <value>Uninstaller could not verify which account owns this Windows session. Programs installed only for your account and their leftovers may be missing.</value>
+  </data>
+  <data name="Startup.Understood" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="Startup.Failure" xml:space="preserve">
+    <value>Uninstaller could not start. The details are in the log folder: {0}</value>
+  </data>
+  <data name="Programs.Column.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Programs.Column.Publisher" xml:space="preserve">
+    <value>Publisher</value>
+  </data>
+  <data name="Programs.Column.Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Programs.Column.Date" xml:space="preserve">
+    <value>Install date</value>
+  </data>
+  <data name="Programs.Loading" xml:space="preserve">
+    <value>Loading programs…</value>
+  </data>
+  <data name="Programs.Empty" xml:space="preserve">
+    <value>No programs found</value>
+  </data>
+  <data name="Programs.Error" xml:space="preserve">
+    <value>Could not read the list of programs</value>
+  </data>
+  <data name="Programs.Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Programs.NoMatches" xml:space="preserve">
+    <value>Nothing found for “{0}”</value>
+  </data>
+  <data name="Badge.Launcher" xml:space="preserve">
+    <value>Launcher</value>
+  </data>
+  <data name="Badge.AntiCheat" xml:space="preserve">
+    <value>Anti-cheat</value>
+  </data>
+  <data name="Badge.X86" xml:space="preserve">
+    <value>32-bit</value>
+  </data>
+  <data name="Badge.New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="Badge.Missing" xml:space="preserve">
+    <value>Not on disk</value>
+  </data>
+  <data name="Search.Placeholder" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Search.Clear" xml:space="preserve">
+    <value>Clear search</value>
+  </data>
+  <data name="Sort.Descending" xml:space="preserve">
+    <value>Descending</value>
+  </data>
+  <data name="Inspector.Empty" xml:space="preserve">
+    <value>Select a program in the list</value>
+  </data>
+  <data name="Inspector.Badge.Missing" xml:space="preserve">
+    <value>Not on disk</value>
+  </data>
+  <data name="Inspector.Badge.System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Inspector.Badge.Hidden" xml:space="preserve">
+    <value>Hidden</value>
+  </data>
+  <data name="Inspector.Badge.Store" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Inspector.Badge.Program" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="Inspector.Metric.Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Inspector.Metric.Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Inspector.Metric.Date" xml:space="preserve">
+    <value>Install date</value>
+  </data>
+  <data name="Inspector.Metric.Installer" xml:space="preserve">
+    <value>Installer</value>
+  </data>
+  <data name="Inspector.Metric.Msi" xml:space="preserve">
+    <value>MSI state</value>
+  </data>
+  <data name="Inspector.Installer.Msi" xml:space="preserve">
+    <value>MSI</value>
+  </data>
+  <data name="Inspector.Installer.Store" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Inspector.Installer.InnoSetup" xml:space="preserve">
+    <value>Inno Setup</value>
+  </data>
+  <data name="Inspector.Installer.Nsis" xml:space="preserve">
+    <value>NSIS</value>
+  </data>
+  <data name="Inspector.Installer.InstallShield" xml:space="preserve">
+    <value>InstallShield</value>
+  </data>
+  <data name="Inspector.Installer.Burn" xml:space="preserve">
+    <value>WiX Burn</value>
+  </data>
+  <data name="Inspector.Installer.Scoop" xml:space="preserve">
+    <value>Scoop</value>
+  </data>
+  <data name="Inspector.Installer.Chocolatey" xml:space="preserve">
+    <value>Chocolatey</value>
+  </data>
+  <data name="Inspector.Installer.Unknown" xml:space="preserve">
+    <value>Not detected</value>
+  </data>
+  <data name="Inspector.Msi.Registered" xml:space="preserve">
+    <value>Registered</value>
+  </data>
+  <data name="Inspector.Msi.NotRegistered" xml:space="preserve">
+    <value>Not registered</value>
+  </data>
+  <data name="Inspector.Msi.NotChecked" xml:space="preserve">
+    <value>Not checked</value>
+  </data>
+  <data name="Inspector.Metric.LastUsed" xml:space="preserve">
+    <value>Last opened</value>
+  </data>
+  <data name="Inspector.Ago.Today" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="Inspector.Ago.Yesterday" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="Inspector.Ago.Days" xml:space="preserve">
+    <value>{0} d ago</value>
+  </data>
+  <data name="Inspector.Ago.Months" xml:space="preserve">
+    <value>{0} mo ago</value>
+  </data>
+  <data name="Inspector.Ago.Years" xml:space="preserve">
+    <value>{0} y ago</value>
+  </data>
+  <data name="Inspector.Signature.By" xml:space="preserve">
+    <value>✓ Signed by {0}</value>
+  </data>
+  <data name="Inspector.Signature.None" xml:space="preserve">
+    <value>No signature found</value>
+  </data>
+  <data name="Inspector.Folder" xml:space="preserve">
+    <value>Install folder</value>
+  </data>
+  <data name="Inspector.Remove" xml:space="preserve">
+    <value>Uninstall</value>
+  </data>
+  <data name="Inspector.Tip.Soon" xml:space="preserve">
+    <value>Will be available in the next version</value>
+  </data>
+  <data name="Inspector.Tip.OpenFolder" xml:space="preserve">
+    <value>Open the folder</value>
+  </data>
+  <data name="Inspector.Tip.FolderNotSpecified" xml:space="preserve">
+    <value>Folder is not specified</value>
+  </data>
+  <data name="Inspector.Tip.FolderNotFound" xml:space="preserve">
+    <value>Folder not found</value>
+  </data>
+  <data name="Inspector.Tip.SiteNone" xml:space="preserve">
+    <value>No publisher site</value>
+  </data>
+  <data name="Error.OpenFailed.Title" xml:space="preserve">
+    <value>Could not open</value>
+  </data>
+  <data name="Error.OpenFailed.Message" xml:space="preserve">
+    <value>The item could not be opened. Details are in the log.</value>
+  </data>
+  <data name="Category.Group" xml:space="preserve">
+    <value>Programs</value>
+  </data>
+  <data name="Category.All" xml:space="preserve">
+    <value>All programs</value>
+  </data>
+  <data name="Category.Apps" xml:space="preserve">
+    <value>Applications</value>
+  </data>
+  <data name="Category.EmptyApps" xml:space="preserve">
+    <value>No applications found</value>
+  </data>
+  <data name="Category.Recent" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="Category.Large" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="Category.Games" xml:space="preserve">
+    <value>Games</value>
+  </data>
+  <data name="Category.Store" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Category.System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Category.Hidden" xml:space="preserve">
+    <value>Hidden</value>
+  </data>
+  <data name="Category.New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="Category.Broken" xml:space="preserve">
+    <value>Broken entries</value>
+  </data>
+  <data name="Category.Empty" xml:space="preserve">
+    <value>No programs in this category</value>
+  </data>
+  <data name="Category.EmptyGames" xml:space="preserve">
+    <value>No games found</value>
+  </data>
+  <data name="Category.StoreFailed" xml:space="preserve">
+    <value>Could not load Microsoft Store apps</value>
+  </data>
+  <data name="Programs.Refresh.Tip" xml:space="preserve">
+    <value>Refresh the list (F5)</value>
+  </data>
+  <data name="Programs.Refreshing" xml:space="preserve">
+    <value>Refreshing…</value>
+  </data>
+  <data name="Evidence.PathInsideInstallRoot" xml:space="preserve">
+    <value>Inside the program's install folder</value>
+  </data>
+  <data name="Evidence.ValueReferencesProgramExe" xml:space="preserve">
+    <value>Points to the program's executable</value>
+  </data>
+  <data name="Evidence.MsiProductCode" xml:space="preserve">
+    <value>Windows Installer product code of the program</value>
+  </data>
+  <data name="Evidence.PackageFamilyName" xml:space="preserve">
+    <value>Microsoft Store package of the program</value>
+  </data>
+  <data name="Evidence.ExactProgramName" xml:space="preserve">
+    <value>Exact program name in a standard location</value>
+  </data>
+  <data name="Evidence.ExactPublisherName" xml:space="preserve">
+    <value>Publisher's folder or key</value>
+  </data>
+  <data name="Evidence.CommonPublisherName" xml:space="preserve">
+    <value>Name of a common publisher</value>
+  </data>
+  <data name="Evidence.NameToken" xml:space="preserve">
+    <value>Partial name match</value>
+  </data>
+  <data name="Evidence.SaveGameLocation" xml:space="preserve">
+    <value>Game saves location</value>
+  </data>
+  <data name="Evidence.SavesContainer" xml:space="preserve">
+    <value>Contains game saves</value>
+  </data>
+  <data name="Evidence.AntiCheatShared" xml:space="preserve">
+    <value>Shared anti-cheat component used by the removed game</value>
+  </data>
+  <data name="Evidence.SteamEmulatorAppId" xml:space="preserve">
+    <value>AppID of the game in a Steam emulator folder</value>
+  </data>
+  <data name="Evidence.ElectronUpdaterCache" xml:space="preserve">
+    <value>Updater folder declared by the program itself</value>
+  </data>
+  <data name="Evidence.ElectronUpdaterByName" xml:space="preserve">
+    <value>Updater folder named exactly after the program</value>
+  </data>
+  <data name="Evidence.UserConfigFolder" xml:space="preserve">
+    <value>Settings and data folder in your profile: may hold your own files</value>
+  </data>
+  <data name="Results.Saves.Warning" xml:space="preserve">
+    <value>Saves are moved to quarantine and deleted permanently after its retention period; if the quarantine is switched off in the settings, they are deleted permanently at once. Cloud copies (Steam Cloud, Epic, GOG, Ubisoft, Xbox) are not affected and may restore the data on the next install, but this is not guaranteed.</value>
+  </data>
+  <data name="Results.Saves.OneDrive" xml:space="preserve">
+    <value>Synced with OneDrive: deletion will propagate to the cloud</value>
+  </data>
+  <data name="Evidence.UninstallEntryKey" xml:space="preserve">
+    <value>The program's uninstall entry</value>
+  </data>
+  <data name="Evidence.ValueReferencesInstallRoot" xml:space="preserve">
+    <value>A value points into the program's install folder</value>
+  </data>
+  <data name="Evidence.VirtualStoreMirror" xml:space="preserve">
+    <value>Virtualized copy of the install folder (VirtualStore)</value>
+  </data>
+  <data name="Evidence.ShortcutTargetsProgramFile" xml:space="preserve">
+    <value>Shortcut to a file of the program</value>
+  </data>
+  <data name="Evidence.StartupMark" xml:space="preserve">
+    <value>Windows startup mark of an entry of the program</value>
+  </data>
+  <data name="Evidence.AssociationHandler" xml:space="preserve">
+    <value>File type or protocol handler of the program</value>
+  </data>
+  <data name="Evidence.ServiceExecutable" xml:space="preserve">
+    <value>Service that runs a file of the program</value>
+  </data>
+  <data name="Evidence.TaskAction" xml:space="preserve">
+    <value>Task action that runs a file of the program</value>
+  </data>
+  <data name="Evidence.FirewallApplication" xml:space="preserve">
+    <value>Firewall rule for a file of the program</value>
+  </data>
+  <data name="Evidence.PathInsideUnconfirmedRoot" xml:space="preserve">
+    <value>Inside an unconfirmed install folder</value>
+  </data>
+  <data name="Inspector.Tip.Busy" xml:space="preserve">
+    <value>Another program is being uninstalled</value>
+  </data>
+  <data name="Confirm.Title" xml:space="preserve">
+    <value>Uninstall {0}?</value>
+  </data>
+  <data name="Confirm.Action.Uninstaller" xml:space="preserve">
+    <value>The program's uninstaller will start</value>
+  </data>
+  <data name="Confirm.Action.Scan" xml:space="preserve">
+    <value>Uninstaller will find the leftover files and registry entries</value>
+  </data>
+  <data name="Confirm.Action.Choose" xml:space="preserve">
+    <value>You choose what to remove. It goes to the quarantine; if the quarantine is switched off in the settings, it is deleted permanently</value>
+  </data>
+  <data name="Confirm.WillRun" xml:space="preserve">
+    <value>Will run: {0}</value>
+  </data>
+  <data name="Confirm.Checking" xml:space="preserve">
+    <value>Checking the uninstaller…</value>
+  </data>
+  <data name="Confirm.Remove" xml:space="preserve">
+    <value>Uninstall</value>
+  </data>
+  <data name="Confirm.Warning.StoreRefused" xml:space="preserve">
+    <value>The app cannot be removed now. Reason: {0}</value>
+  </data>
+  <data name="Confirm.WillRemovePackage" xml:space="preserve">
+    <value>Package to be removed: {0}</value>
+  </data>
+  <data name="Confirm.Warning.NotFound" xml:space="preserve">
+    <value>The program cannot be removed now. Reason: {0}</value>
+  </data>
+  <data name="Confirm.Warning.System" xml:space="preserve">
+    <value>Only the uninstaller will run. Leftovers of system components are not searched for</value>
+  </data>
+  <data name="Confirm.Warning.Forced" xml:space="preserve">
+    <value>The program's own uninstaller cannot be used: {0}. Uninstaller will find its files and entries itself; some components may remain</value>
+  </data>
+  <data name="Confirm.Warning.StartFailed" xml:space="preserve">
+    <value>The program's uninstaller did not start last time. Uninstaller will remove the program without it and find its files and entries itself; some components may remain</value>
+  </data>
+  <data name="Uninstall.Reason.UnsupportedSource" xml:space="preserve">
+    <value>removing this kind of app is not supported yet</value>
+  </data>
+  <data name="Uninstall.Reason.MissingCommand" xml:space="preserve">
+    <value>the program has no uninstall command</value>
+  </data>
+  <data name="Uninstall.Reason.UnexpandedPath" xml:space="preserve">
+    <value>the command contains an unknown variable</value>
+  </data>
+  <data name="Uninstall.Reason.InvalidFormat" xml:space="preserve">
+    <value>the uninstall command cannot be read</value>
+  </data>
+  <data name="Uninstall.Reason.RelativePath" xml:space="preserve">
+    <value>the command has no full path</value>
+  </data>
+  <data name="Uninstall.Reason.UnsupportedType" xml:space="preserve">
+    <value>this file type cannot be run as an uninstaller</value>
+  </data>
+  <data name="Uninstall.Reason.MissingFile" xml:space="preserve">
+    <value>the file does not exist</value>
+  </data>
+  <data name="Uninstall.Reason.VerificationFailed" xml:space="preserve">
+    <value>the program registration or uninstaller file could not be verified</value>
+  </data>
+  <data name="Uninstall.Reason.UnknownRegistration" xml:space="preserve">
+    <value>the program's registry entry is unknown</value>
+  </data>
+  <data name="Uninstall.Reason.JournalUnavailable" xml:space="preserve">
+    <value>the journal cannot be written</value>
+  </data>
+  <data name="Uninstall.Reason.SystemError" xml:space="preserve">
+    <value>Windows reported an error</value>
+  </data>
+  <data name="Uninstall.Reason.WaitFailed" xml:space="preserve">
+    <value>waiting for the uninstaller failed</value>
+  </data>
+  <data name="Uninstall.Reason.CheckError" xml:space="preserve">
+    <value>the check failed</value>
+  </data>
+  <data name="Uninstall.Reason.PackageChanged" xml:space="preserve">
+    <value>the app changed after it was selected — refresh the list</value>
+  </data>
+  <data name="Uninstall.Reason.PackageProtected" xml:space="preserve">
+    <value>Windows does not allow removing this app</value>
+  </data>
+  <data name="Uninstall.Reason.PackageUnavailable" xml:space="preserve">
+    <value>the app is temporarily unavailable (for example, its drive is disconnected) — try again later</value>
+  </data>
+  <data name="Uninstall.Reason.PackageStateUnknown" xml:space="preserve">
+    <value>the state of the app cannot be determined — try again later</value>
+  </data>
+  <data name="Uninstall.Reason.LauncherNotFound" xml:space="preserve">
+    <value>the launcher was not found</value>
+  </data>
+  <data name="Uninstall.Reason.NoLauncherMethod" xml:space="preserve">
+    <value>the launcher has no way to remove this game</value>
+  </data>
+  <data name="Uninstall.Reason.InvalidGameId" xml:space="preserve">
+    <value>the game identifier is not safe to pass to the launcher</value>
+  </data>
+  <data name="Uninstall.Reason.UnelevatedRequired" xml:space="preserve">
+    <value>the launcher must be started without administrator rights, which is not possible here</value>
+  </data>
+  <data name="Uninstall.Outcome.Removed" xml:space="preserve">
+    <value>Uninstaller: the program is removed</value>
+  </data>
+  <data name="Uninstall.Outcome.RemovedRebootRequired" xml:space="preserve">
+    <value>Uninstaller: removed, a restart is required</value>
+  </data>
+  <data name="Uninstall.Outcome.Unconfirmed" xml:space="preserve">
+    <value>Uninstaller: removal is not confirmed</value>
+  </data>
+  <data name="Uninstall.Outcome.PendingReboot" xml:space="preserve">
+    <value>Uninstaller: will finish after a restart</value>
+  </data>
+  <data name="Uninstall.Outcome.UserCancelled" xml:space="preserve">
+    <value>Uninstaller: cancelled in its window</value>
+  </data>
+  <data name="Uninstall.Outcome.Error" xml:space="preserve">
+    <value>Uninstaller: finished with an error</value>
+  </data>
+  <data name="Uninstall.Outcome.NotFound" xml:space="preserve">
+    <value>Uninstaller: not found</value>
+  </data>
+  <data name="Uninstall.Outcome.AlreadyRemoved" xml:space="preserve">
+    <value>Uninstaller: the program was already removed</value>
+  </data>
+  <data name="Uninstall.Outcome.StartFailed" xml:space="preserve">
+    <value>Uninstaller: could not be started</value>
+  </data>
+  <data name="Uninstall.Outcome.WaitStopped" xml:space="preserve">
+    <value>Uninstaller: waiting was stopped</value>
+  </data>
+  <data name="Uninstall.Outcome.Busy" xml:space="preserve">
+    <value>Uninstaller: another uninstaller is still being waited for</value>
+  </data>
+  <data name="Question.Title" xml:space="preserve">
+    <value>Check the result</value>
+  </data>
+  <data name="Question.Package.Unconfirmed" xml:space="preserve">
+    <value>The package manager has not removed the program. It may be running: close it and try again.</value>
+  </data>
+  <data name="Question.Unconfirmed" xml:space="preserve">
+    <value>The program is still in the list. The removal may have been cancelled in the uninstaller window</value>
+  </data>
+  <data name="Question.UserCancelled" xml:space="preserve">
+    <value>The removal was cancelled in the uninstaller window</value>
+  </data>
+  <data name="Question.Error" xml:space="preserve">
+    <value>The uninstaller finished with an error</value>
+  </data>
+  <data name="Question.PendingReboot" xml:space="preserve">
+    <value>The uninstaller reported that the removal will finish after a restart</value>
+  </data>
+  <data name="Question.WaitStopped" xml:space="preserve">
+    <value>The uninstaller may still be running; the found leftovers may be incomplete</value>
+  </data>
+  <data name="Question.Code" xml:space="preserve">
+    <value>(code {0})</value>
+  </data>
+  <data name="Question.Store.Unconfirmed" xml:space="preserve">
+    <value>The removal is not confirmed: the app may still be registered in Windows</value>
+  </data>
+  <data name="Question.Store.Error" xml:space="preserve">
+    <value>Windows could not remove the app</value>
+  </data>
+  <data name="Question.Store.WaitStopped" xml:space="preserve">
+    <value>Windows may still be removing the app; the results may be incomplete</value>
+  </data>
+  <data name="Question.Recheck" xml:space="preserve">
+    <value>Check again</value>
+  </data>
+  <data name="Question.Search" xml:space="preserve">
+    <value>Search leftovers</value>
+  </data>
+  <data name="Question.Finish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="Close.Title" xml:space="preserve">
+    <value>Close Uninstaller?</value>
+  </data>
+  <data name="Close.Message" xml:space="preserve">
+    <value>The removal is not finished. Close Uninstaller?</value>
+  </data>
+  <data name="Close.Removing" xml:space="preserve">
+    <value>Leftovers are being removed. Stop after the current item and close?</value>
+  </data>
+  <data name="Close.Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Close.Stay" xml:space="preserve">
+    <value>Stay</value>
+  </data>
+  <data name="Close.StopAndClose" xml:space="preserve">
+    <value>Stop and close</value>
+  </data>
+  <data name="Close.Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Flow.Step.closeProcesses" xml:space="preserve">
+    <value>Close applications</value>
+  </data>
+  <data name="Flow.Process.Title" xml:space="preserve">
+    <value>Running applications</value>
+  </data>
+  <data name="Flow.Process.Warning" xml:space="preserve">
+    <value>Save your work before closing these applications. Unsaved changes may be lost.</value>
+  </data>
+  <data name="Flow.Process.Remaining" xml:space="preserve">
+    <value>Some applications could not be confirmed as closed. Continue without closing them?</value>
+  </data>
+  <data name="Flow.Process.Close" xml:space="preserve">
+    <value>Close listed apps</value>
+  </data>
+  <data name="Flow.Process.Skip" xml:space="preserve">
+    <value>Continue without closing</value>
+  </data>
+  <data name="Flow.Step.prepare" xml:space="preserve">
+    <value>Preparation</value>
+  </data>
+  <data name="Flow.Step.uninstaller" xml:space="preserve">
+    <value>Uninstaller</value>
+  </data>
+  <data name="Flow.Step.scan" xml:space="preserve">
+    <value>Leftover search</value>
+  </data>
+  <data name="Flow.Step.selection" xml:space="preserve">
+    <value>Selection</value>
+  </data>
+  <data name="Flow.Step.removal" xml:space="preserve">
+    <value>Removing leftovers</value>
+  </data>
+  <data name="Flow.Step.summary" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="Flow.State.Pending" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Flow.State.Running" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="Flow.State.Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Flow.State.Skipped" xml:space="preserve">
+    <value>Step skipped</value>
+  </data>
+  <data name="Flow.State.Failed" xml:space="preserve">
+    <value>Step failed</value>
+  </data>
+  <data name="Flow.State.Cancelled" xml:space="preserve">
+    <value>Step cancelled</value>
+  </data>
+  <data name="Flow.Waiting" xml:space="preserve">
+    <value>Waiting for the uninstaller of {0}</value>
+  </data>
+  <data name="Flow.WaitingHint" xml:space="preserve">
+    <value>Finish the removal in the uninstaller window</value>
+  </data>
+  <data name="Flow.WaitingHintBackground" xml:space="preserve">
+    <value>The uninstaller is working in the background, this may take a few minutes. If its window appears, finish the removal there</value>
+  </data>
+  <data name="Flow.StopWaiting" xml:space="preserve">
+    <value>Stop waiting</value>
+  </data>
+  <data name="Flow.Scanned" xml:space="preserve">
+    <value>Kinds checked: {0} of {1}</value>
+  </data>
+  <data name="Flow.CancelScan" xml:space="preserve">
+    <value>Cancel search</value>
+  </data>
+  <data name="Flow.Removing" xml:space="preserve">
+    <value>Removing leftovers…</value>
+  </data>
+  <data name="Flow.Stopping" xml:space="preserve">
+    <value>Stopping after the current item…</value>
+  </data>
+  <data name="Flow.ErasingCount" xml:space="preserve"><value>Erasing permanently: {0} of {1}</value></data>
+  <data name="Flow.RemovalCount" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Flow.Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Flow.Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Results.Title" xml:space="preserve">
+    <value>Leftovers found: {0}</value>
+  </data>
+  <data name="Results.ShowLow" xml:space="preserve">
+    <value>Show low-confidence findings</value>
+  </data>
+  <data name="Results.HiddenLow" xml:space="preserve">
+    <value>Low-confidence findings hidden: {0}</value>
+  </data>
+  <data name="Results.Selected" xml:space="preserve">
+    <value>Selected: {0} · {1}</value>
+  </data>
+  <data name="Results.Remove" xml:space="preserve">
+    <value>Remove selected ({0})</value>
+  </data>
+  <data name="Results.Keep" xml:space="preserve">
+    <value>Keep leftovers</value>
+  </data>
+  <data name="Results.Empty" xml:space="preserve">
+    <value>No leftovers found</value>
+  </data>
+  <data name="Results.GroupCount" xml:space="preserve">
+    <value>selected {0} of {1}</value>
+  </data>
+  <data name="Results.AdditionalNote" xml:space="preserve">
+    <value>Not selected by default</value>
+  </data>
+  <data name="Results.Incomplete" xml:space="preserve">
+    <value>The search is incomplete</value>
+  </data>
+  <data name="Results.IncompleteGroups" xml:space="preserve">
+    <value>The search is incomplete: not checked — {0}</value>
+  </data>
+  <data name="Results.Confidence.High" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="Results.Confidence.Medium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Results.Confidence.Low" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="Results.DefaultValue" xml:space="preserve">
+    <value>(Default)</value>
+  </data>
+  <data name="Results.Skip.OtherProgram" xml:space="preserve">
+    <value>May belong to {0}</value>
+  </data>
+  <data name="Results.Skip.VolumeNotSupported" xml:space="preserve">
+    <value>Drive is not supported</value>
+  </data>
+  <data name="Results.Skip.AntiCheatInUse" xml:space="preserve">
+    <value>Anti-cheat is still used by {0}</value>
+  </data>
+  <data name="Results.Skip.AntiCheatCatalogIncomplete" xml:space="preserve">
+    <value>The list of programs is incomplete</value>
+  </data>
+  <data name="Results.Skip.AntiCheatCannotVerify" xml:space="preserve">
+    <value>Could not check {0}</value>
+  </data>
+  <data name="Results.Skip.AntiCheatDriver" xml:space="preserve">
+    <value>Driver: not removed automatically; it is removed with the anti-cheat's own uninstaller or after a restart</value>
+  </data>
+  <data name="Results.Note.HiddenInside" xml:space="preserve">
+    <value>Hidden low-confidence findings are inside: show them to select this item</value>
+  </data>
+  <data name="Results.Note.PartKept" xml:space="preserve">
+    <value>Part of the contents will be kept</value>
+  </data>
+  <data name="Results.Kept.Item" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Results.Kept.Unchecked" xml:space="preserve">
+    <value>Inside {0} there are items that will be kept</value>
+  </data>
+  <data name="Results.Kept.More" xml:space="preserve">
+    <value>And {0} more</value>
+  </data>
+  <data name="Results.Exclusion.ProgramRoot" xml:space="preserve">
+    <value>folder of another program</value>
+  </data>
+  <data name="Results.Exclusion.OtherTarget" xml:space="preserve">
+    <value>belongs to another program being removed</value>
+  </data>
+  <data name="Results.Exclusion.PossiblyOwnedByOtherProgram" xml:space="preserve">
+    <value>may belong to another program</value>
+  </data>
+  <data name="Results.Exclusion.SafetyRule" xml:space="preserve">
+    <value>protected by safety rules</value>
+  </data>
+  <data name="Results.Exclusion.Inaccessible" xml:space="preserve">
+    <value>could not be read</value>
+  </data>
+  <data name="Results.Exclusion.RegistryLink" xml:space="preserve">
+    <value>registry link</value>
+  </data>
+  <data name="Results.Exclusion.NotWalked" xml:space="preserve">
+    <value>the drive was not inspected</value>
+  </data>
+  <data name="Results.Exclusion.OwnSaves" xml:space="preserve">
+    <value>game saves (selected separately)</value>
+  </data>
+  <data name="Enum.FindingGroup.Files" xml:space="preserve">
+    <value>Files and folders</value>
+  </data>
+  <data name="Enum.FindingGroup.Registry" xml:space="preserve">
+    <value>Registry</value>
+  </data>
+  <data name="Enum.FindingGroup.Services" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="Enum.FindingGroup.Tasks" xml:space="preserve">
+    <value>Scheduled tasks</value>
+  </data>
+  <data name="Enum.FindingGroup.Startup" xml:space="preserve">
+    <value>Startup</value>
+  </data>
+  <data name="Enum.FindingGroup.Shortcuts" xml:space="preserve">
+    <value>Shortcuts</value>
+  </data>
+  <data name="Enum.FindingGroup.Associations" xml:space="preserve">
+    <value>Associations</value>
+  </data>
+  <data name="Enum.FindingGroup.Firewall" xml:space="preserve">
+    <value>Firewall</value>
+  </data>
+  <data name="Enum.FindingGroup.AntiCheatDrivers" xml:space="preserve">
+    <value>Anti-cheat and drivers</value>
+  </data>
+  <data name="Enum.FindingGroup.Saves" xml:space="preserve">
+    <value>Saves</value>
+  </data>
+  <data name="Enum.FindingGroup.Skipped" xml:space="preserve">
+    <value>Skipped for safety</value>
+  </data>
+  <data name="Evidence.Unknown" xml:space="preserve">
+    <value>Related to the program</value>
+  </data>
+  <data name="Summary.Title.Removed" xml:space="preserve">
+    <value>{0} is removed</value>
+  </data>
+  <data name="Summary.Title.Unconfirmed" xml:space="preserve">
+    <value>Removal of {0} is not confirmed — it may still be installed</value>
+  </data>
+  <data name="Summary.Title.Errors" xml:space="preserve">
+    <value>Removal finished with errors</value>
+  </data>
+  <data name="Summary.Title.Interrupted" xml:space="preserve">
+    <value>Removal interrupted</value>
+  </data>
+  <data name="Summary.Title.NotFound" xml:space="preserve">
+    <value>No uninstaller found</value>
+  </data>
+  <data name="Summary.Scan.Completed" xml:space="preserve">
+    <value>Leftover search completed</value>
+  </data>
+  <data name="Summary.Scan.Nothing" xml:space="preserve">
+    <value>No leftovers found</value>
+  </data>
+  <data name="Summary.Scan.System" xml:space="preserve">
+    <value>Leftovers of system components are not searched for</value>
+  </data>
+  <data name="Summary.Scan.Cancelled" xml:space="preserve">
+    <value>The search was cancelled</value>
+  </data>
+  <data name="Summary.Scan.Failed" xml:space="preserve">
+    <value>The search failed</value>
+  </data>
+  <data name="Summary.NotRemoved" xml:space="preserve">
+    <value>Leftovers were not removed</value>
+  </data>
+  <data name="Summary.Reboot" xml:space="preserve">
+    <value>A restart is required</value>
+  </data>
+  <data name="Summary.Errors" xml:space="preserve">
+    <value>Errors</value>
+  </data>
+  <data name="Summary.Skipped" xml:space="preserve">
+    <value>Left in place</value>
+  </data>
+  <data name="Summary.Metric.Quarantined" xml:space="preserve">
+    <value>In quarantine</value>
+  </data>
+  <data name="Summary.Metric.Kept" xml:space="preserve"><value>Not erased or only partly erased, kept in quarantine</value></data>
+  <data name="Summary.Metric.AfterReboot" xml:space="preserve"><value>Deleted when the app starts after a reboot</value></data>
+  <data name="Summary.Metric.Permanent" xml:space="preserve">
+    <value>Deleted permanently</value>
+  </data>
+  <data name="Permanent.Later" xml:space="preserve">
+    <value>Close (to quarantine)</value>
+  </data>
+  <data name="Summary.Metric.Skipped" xml:space="preserve">
+    <value>Left in place</value>
+  </data>
+  <data name="Summary.Metric.Errors" xml:space="preserve">
+    <value>Errors</value>
+  </data>
+  <data name="Summary.Metric.NotExecuted" xml:space="preserve">
+    <value>Not done</value>
+  </data>
+  <data name="Summary.Failure.JournalUnavailable" xml:space="preserve">
+    <value>The journal cannot be written, so nothing was done</value>
+  </data>
+  <data name="Summary.Failure.PrepareFailed" xml:space="preserve">
+    <value>Preparation failed</value>
+  </data>
+  <data name="Summary.Failure.StepFailed" xml:space="preserve">
+    <value>A step failed</value>
+  </data>
+  <data name="Summary.Failure.CatalogRefreshFailed" xml:space="preserve">
+    <value>The list of programs could not be refreshed</value>
+  </data>
+  <data name="Summary.Failure.IndexBuildFailed" xml:space="preserve">
+    <value>The folders of other programs could not be checked</value>
+  </data>
+  <data name="Summary.Failure.ScanFailed" xml:space="preserve">
+    <value>The leftover search failed</value>
+  </data>
+  <data name="Summary.Failure.ManifestWriteFailed" xml:space="preserve">
+    <value>The quarantine record cannot be written</value>
+  </data>
+  <data name="Summary.Failure.StartFailed" xml:space="preserve">
+    <value>The uninstaller could not be started</value>
+  </data>
+  <data name="Summary.Failure.StartFailedRetry" xml:space="preserve">
+    <value>The uninstaller could not be started. Press "Uninstall" again to remove the program without it</value>
+  </data>
+  <data name="Summary.Failure.Busy" xml:space="preserve">
+    <value>Another uninstaller is still being waited for</value>
+  </data>
+  <data name="Summary.Failure.NotFound" xml:space="preserve">
+    <value>No uninstaller found</value>
+  </data>
+  <data name="Summary.Failure.Unexpected" xml:space="preserve">
+    <value>Something went wrong. Details are in the diagnostic log</value>
+  </data>
+  <data name="Removal.Reason.Other" xml:space="preserve">
+    <value>Could not be removed ({0})</value>
+  </data>
+  <data name="Removal.Reason.S-03" xml:space="preserve">
+    <value>Protected path</value>
+  </data>
+  <data name="Removal.Reason.S-04" xml:space="preserve">
+    <value>Protected registry key or registry link</value>
+  </data>
+  <data name="Removal.Reason.S-05" xml:space="preserve">
+    <value>Belongs to another program</value>
+  </data>
+  <data name="Removal.Reason.S-06" xml:space="preserve">
+    <value>May belong to another program</value>
+  </data>
+  <data name="Removal.Reason.S-08" xml:space="preserve">
+    <value>Shared registry key</value>
+  </data>
+  <data name="Removal.Reason.S-09" xml:space="preserve">
+    <value>Shared library</value>
+  </data>
+  <data name="Removal.Reason.S-10" xml:space="preserve">
+    <value>The contents are not fully verified</value>
+  </data>
+  <data name="Removal.Reason.S-12" xml:space="preserve">
+    <value>Quarantine is required</value>
+  </data>
+  <data name="Removal.Reason.S-13" xml:space="preserve">
+    <value>Symbolic link</value>
+  </data>
+  <data name="Removal.Reason.S-19" xml:space="preserve">
+    <value>Invalid path</value>
+  </data>
+  <data name="Removal.Reason.UnsupportedVolume" xml:space="preserve">
+    <value>Drive is not supported</value>
+  </data>
+  <data name="Removal.Reason.UnsupportedKind" xml:space="preserve">
+    <value>This kind of item cannot be removed yet</value>
+  </data>
+  <data name="Removal.Reason.CheckFailed" xml:space="preserve">
+    <value>The safety check failed</value>
+  </data>
+  <data name="Removal.Reason.MissingSafetyData" xml:space="preserve">
+    <value>No data for the safety check</value>
+  </data>
+  <data name="Removal.Reason.NotEmpty" xml:space="preserve">
+    <value>Not empty</value>
+  </data>
+  <data name="Removal.Reason.NotSelectable" xml:space="preserve">
+    <value>Not available for removal</value>
+  </data>
+  <data name="Removal.Reason.ObjectChanged" xml:space="preserve">
+    <value>Changed after the search</value>
+  </data>
+  <data name="Removal.Reason.SourceKept" xml:space="preserve">
+    <value>Startup entry kept, so its mark stays</value>
+  </data>
+  <data name="Removal.Reason.S-16" xml:space="preserve">
+    <value>Protected file association or verb</value>
+  </data>
+  <data name="Removal.Reason.ProtectedChoice" xml:space="preserve">
+    <value>Windows-protected file type choice (UserChoice)</value>
+  </data>
+  <data name="Removal.Reason.BindingRemains" xml:space="preserve">
+    <value>A file type is still bound to this handler</value>
+  </data>
+  <data name="Removal.Reason.UnknownOwner" xml:space="preserve">
+    <value>Unknown program</value>
+  </data>
+  <data name="Removal.Reason.AccessDenied" xml:space="preserve">
+    <value>Access denied</value>
+  </data>
+  <data name="Removal.Reason.Busy" xml:space="preserve">
+    <value>The file is used by another process</value>
+  </data>
+  <data name="Removal.Reason.BackupFailed" xml:space="preserve">
+    <value>The backup copy could not be made</value>
+  </data>
+  <data name="Removal.Reason.HandlerFailed" xml:space="preserve">
+    <value>Removal failed</value>
+  </data>
+  <data name="Removal.Reason.JournalUnavailable" xml:space="preserve">
+    <value>The journal cannot be written</value>
+  </data>
+  <data name="Removal.Reason.MultipleHardLinks" xml:space="preserve">
+    <value>The file has several hard links</value>
+  </data>
+  <data name="Removal.Reason.Partial" xml:space="preserve">
+    <value>Removed only partly</value>
+  </data>
+  <data name="Removal.Reason.PartiallyDeleted" xml:space="preserve">
+    <value>Removed only partly</value>
+  </data>
+  <data name="Removal.Reason.DiskFull" xml:space="preserve">
+    <value>The disk is full</value>
+  </data>
+  <data name="Removal.Reason.HasDependents" xml:space="preserve">
+    <value>Other running services depend on this service</value>
+  </data>
+  <data name="Removal.Reason.StopTimeout" xml:space="preserve">
+    <value>The service did not stop in 30 seconds, so it was not removed</value>
+  </data>
+  <data name="Removal.Reason.StopRefused" xml:space="preserve">
+    <value>The service does not accept a stop, so it was not removed</value>
+  </data>
+  <data name="Removal.Reason.StopFailed" xml:space="preserve">
+    <value>The service could not be stopped</value>
+  </data>
+  <data name="Removal.Reason.CannotRestoreFully" xml:space="preserve">
+    <value>It cannot be fully restored, so it was not removed</value>
+  </data>
+  <data name="Removal.Reason.MarkedForDeletion" xml:space="preserve">
+    <value>Marked for deletion by Windows; it goes when it is no longer in use</value>
+  </data>
+  <data name="Removal.Reason.DeleteFailed" xml:space="preserve">
+    <value>It could not be deleted</value>
+  </data>
+  <data name="Removal.Reason.TaskRunning" xml:space="preserve">
+    <value>The task is running now, so it was not removed</value>
+  </data>
+  <data name="Space.KnownPart" xml:space="preserve">
+    <value>{0} (known part)</value>
+  </data>
+  <data name="Space.Unknown" xml:space="preserve">
+    <value>size unknown</value>
+  </data>
+  <data name="Results.FreedNow" xml:space="preserve">
+    <value>Freed now: {0}</value>
+  </data>
+  <data name="Results.FreedLater" xml:space="preserve">
+    <value>After the quarantine is emptied: {0}</value>
+  </data>
+  <data name="Permanent.Title" xml:space="preserve">
+    <value>Quarantine or delete permanently?</value>
+  </data>
+  <data name="Permanent.Message" xml:space="preserve">
+    <value>The selected files and folders are large: {0}. Choose what to do with them.
+
+Quarantine (recommended, can be restored): freed now {1}; after the quarantine is emptied {2}.
+
+Delete permanently (cannot be restored): freed now {3}; after the quarantine is emptied {4}. Only single files are deleted permanently. Folders always go to quarantine.</value>
+  </data>
+  <data name="Permanent.Quarantine" xml:space="preserve">
+    <value>Move to quarantine</value>
+  </data>
+  <data name="Permanent.Permanent" xml:space="preserve">
+    <value>Delete files permanently</value>
+  </data>
+  <data name="Force.Refused.Stale" xml:space="preserve">
+    <value>The program changed or disappeared since you selected it. Nothing was changed. Select it again</value>
+  </data>
+  <data name="Force.Refused.Protected" xml:space="preserve">
+    <value>This is a system component or a protected package. Its traces are not searched and nothing was changed</value>
+  </data>
+  <data name="Force.Refused.NotIdentifiable" xml:space="preserve">
+    <value>The program cannot be identified reliably. Nothing was changed</value>
+  </data>
+  <data name="Force.Refused.StoreUnavailable" xml:space="preserve">
+    <value>The app is temporarily unavailable (for example, a disk is disconnected). Nothing was changed, try again later</value>
+  </data>
+  <data name="Summary.Native.Skipped" xml:space="preserve">
+    <value>The uninstaller was not run</value>
+  </data>
+  <data name="Summary.Title.Forced" xml:space="preserve">
+    <value>Traces of {0} processed. The program's own uninstaller was not run</value>
+  </data>
+  <data name="Summary.Failure.Forced.Stale" xml:space="preserve">
+    <value>The program changed while the removal was being prepared. Nothing more was changed</value>
+  </data>
+  <data name="Summary.Failure.Forced.Protected" xml:space="preserve">
+    <value>This is a system component or a protected package. Nothing was changed</value>
+  </data>
+  <data name="Summary.Failure.Forced.NotIdentifiable" xml:space="preserve">
+    <value>The program cannot be identified reliably. Nothing was changed</value>
+  </data>
+  <data name="Summary.Failure.Forced.StoreUnavailable" xml:space="preserve">
+    <value>The app is temporarily unavailable. Nothing was changed, try again later</value>
+  </data>
+  <data name="Summary.Failure.ForcedUnavailable" xml:space="preserve">
+    <value>Removal without the uninstaller is not available. Nothing was changed</value>
+  </data>
+  <data name="Summary.Failure.SelfProtected" xml:space="preserve"><value>This app cannot remove itself. Use "Apps" in Windows settings. Nothing was changed</value></data>
+  <data name="Quarantine.Title" xml:space="preserve">
+    <value>Quarantine</value>
+  </data>
+  <data name="Disks.OfTotal" xml:space="preserve">
+    <value>free of {0}</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Button" xml:space="preserve">
+    <value>Empty quarantine</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Title" xml:space="preserve">
+    <value>Empty the quarantine</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Message" xml:space="preserve">
+    <value>Records: {0}. {1}, {2} will be deleted for good. Restoring them will not be possible.</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Confirm" xml:space="preserve">
+    <value>Delete for good</value>
+  </data>
+  <data name="Quarantine.Held" xml:space="preserve">
+    <value>In quarantine: {0}</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Kept" xml:space="preserve">
+    <value>Records that will stay (busy or waiting for a restart): {0}.</value>
+  </data>
+  <data name="Extras.Title" xml:space="preserve">
+    <value>Extras</value>
+  </data>
+  <data name="Extras.Loading" xml:space="preserve">
+    <value>Reading…</value>
+  </data>
+  <data name="Extras.Working" xml:space="preserve">
+    <value>{0}: Windows is making the change. This can take a few minutes.</value>
+  </data>
+  <data name="Extras.State.On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Extras.State.Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Extras.TurnOn" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
+  <data name="Extras.TurnOff" xml:space="preserve">
+    <value>Turn off</value>
+  </data>
+  <data name="Extras.TurnOn.Title" xml:space="preserve">
+    <value>Turn on “{0}”?</value>
+  </data>
+  <data name="Extras.TurnOn.Text" xml:space="preserve">
+    <value>Windows may download the component from the internet and turn on others it depends on.</value>
+  </data>
+  <data name="Extras.TurnOff.Title" xml:space="preserve">
+    <value>Turn off “{0}”?</value>
+  </data>
+  <data name="Extras.TurnOff.Text" xml:space="preserve">
+    <value>Programs that need this component will stop working with it. You can turn it on again here; Windows may download it then.</value>
+  </data>
+  <data name="Extras.Result.Done" xml:space="preserve">
+    <value>{0}: done</value>
+  </data>
+  <data name="Extras.Result.DoneAfterReboot" xml:space="preserve">
+    <value>{0}: the change is completed after a restart</value>
+  </data>
+  <data name="Extras.Result.Refused" xml:space="preserve">
+    <value>{0}: nothing was changed, the state is not the one shown any more</value>
+  </data>
+  <data name="Extras.Result.JournalUnavailable" xml:space="preserve">
+    <value>The journal cannot be written, so nothing was changed</value>
+  </data>
+  <data name="Extras.Result.Failed" xml:space="preserve">
+    <value>{0}: Windows could not make the change</value>
+  </data>
+  <data name="Extras.Components.Title" xml:space="preserve">
+    <value>Windows components</value>
+  </data>
+  <data name="Extras.Components.About" xml:space="preserve">
+    <value>Optional parts of Windows that most programs do not need. They are turned off, not deleted, and can be turned on again. Components that Windows or programs depend on (.NET, ordinary printing, search) are not listed.</value>
+  </data>
+  <data name="Extras.Components.Empty" xml:space="preserve">
+    <value>This Windows has no optional components from our list.</value>
+  </data>
+  <data name="Extras.Components.Error" xml:space="preserve">
+    <value>The components of Windows could not be read.</value>
+  </data>
+  <data name="Extras.Lost.Title" xml:space="preserve">
+    <value>Programs without an entry in Windows</value>
+  </data>
+  <data name="Extras.Lost.About" xml:space="preserve">
+    <value>These folders look like programs that Windows no longer knows about: the uninstaller of the program is still there, but we found nothing that uses the folder. This happens after a failed removal or after Windows was reinstalled. Such a program may still work, so check that you do not need it. Nothing is ticked in advance, and what you remove goes to quarantine.</value>
+  </data>
+  <data name="Extras.Lost.Again" xml:space="preserve">
+    <value>Search again</value>
+  </data>
+  <data name="Extras.Lost.Clean" xml:space="preserve">
+    <value>Find traces</value>
+  </data>
+  <data name="Extras.Lost.Searching" xml:space="preserve">
+    <value>Searching…</value>
+  </data>
+  <data name="Extras.Lost.Empty" xml:space="preserve">
+    <value>Nothing found.</value>
+  </data>
+  <data name="Extras.Lost.Error" xml:space="preserve">
+    <value>Could not check: some programs, services or tasks could not be read. Try again later.</value>
+  </data>
+  <data name="Extras.Lost.OtherUsers" xml:space="preserve">
+    <value>Another user of this computer is signed out. A program may be theirs, so the shared Program Files folders were not searched.</value>
+  </data>
+  <data name="Extras.Warning.Virtualization" xml:space="preserve">
+    <value>Without it, WSL 2, Docker Desktop, Android emulators and some virtual machines do not work.</value>
+  </data>
+  <data name="Extras.Warning.InternetPrinting" xml:space="preserve">
+    <value>Printers connected over the internet or IPP may stop working.</value>
+  </data>
+  <data name="Extras.Warning.InternetExplorer" xml:space="preserve">
+    <value>Internet Explorer mode in Edge and some old programs may stop working.</value>
+  </data>
+  <data name="Extras.Lost.Changed" xml:space="preserve">
+    <value>changed {0}</value>
+  </data>
+  <data name="Extras.Lost.NoLonger" xml:space="preserve">
+    <value>{0}: the folder has an owner now or is in use, so it is not touched</value>
+  </data>
+  <data name="Extras.Lost.Confirm.Title" xml:space="preserve">
+    <value>Clean up after “{0}”?</value>
+  </data>
+  <data name="Extras.Lost.Confirm.Text" xml:space="preserve">
+    <value>Windows has no entry for this program, but it may still work. Folder: {0}. First you will see what was found. Nothing is ticked in advance, and what you remove goes to quarantine.</value>
+  </data>
+  <data name="Extras.Lost.Confirm.Button" xml:space="preserve">
+    <value>Find traces</value>
+  </data>
+  <data name="Summary.Failure.LostHasOwner" xml:space="preserve">
+    <value>The folder now belongs to an installed program, is in use, or could not be checked. Nothing was removed.</value>
+  </data>
+  <data name="Summary.Failure.LostCheckFailed" xml:space="preserve">
+    <value>The folder now belongs to an installed program, is in use, or could not be checked. Nothing was removed.</value>
+  </data>
+  <data name="Quarantine.Nav" xml:space="preserve">
+    <value>Quarantine</value>
+  </data>
+  <data name="Quarantine.Reconciling" xml:space="preserve">
+    <value>Reconciling…</value>
+  </data>
+  <data name="Quarantine.Report" xml:space="preserve">
+    <value>Check at start: looked at {0}, moved {1}, still in place {2}, not found {3}, records skipped {4}</value>
+  </data>
+  <data name="Quarantine.Empty.Title" xml:space="preserve">
+    <value>Quarantine is empty</value>
+  </data>
+  <data name="Quarantine.Empty.Text" xml:space="preserve">
+    <value>When you remove a program, what it leaves is kept here first, so you can bring it back.</value>
+  </data>
+  <data name="Quarantine.Error" xml:space="preserve">
+    <value>The quarantine list could not be read.</value>
+  </data>
+  <data name="Quarantine.Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Quarantine.UnknownProgram" xml:space="preserve">
+    <value>Unknown program</value>
+  </data>
+  <data name="Quarantine.NoDate" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Quarantine.Items.One" xml:space="preserve">
+    <value>{0} item</value>
+  </data>
+  <data name="Quarantine.Items.Few" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="Quarantine.Items.Many" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="Quarantine.Badge.Damaged" xml:space="preserve">
+    <value>damaged</value>
+  </data>
+  <data name="Quarantine.Badge.Untrusted" xml:space="preserve">
+    <value>untrusted</value>
+  </data>
+  <data name="Quarantine.Badge.Incompatible" xml:space="preserve">
+    <value>incompatible version</value>
+  </data>
+  <data name="Quarantine.Badge.PendingReboot" xml:space="preserve">
+    <value>waits for restart</value>
+  </data>
+  <data name="Quarantine.Badge.InProgress" xml:space="preserve">
+    <value>in progress</value>
+  </data>
+  <data name="Quarantine.Block.Untrusted" xml:space="preserve">
+    <value>This record is untrusted: it is only shown. Nothing can be restored or purged.</value>
+  </data>
+  <data name="Quarantine.Block.Damaged" xml:space="preserve">
+    <value>This record is damaged: it is only shown. Nothing can be restored or purged.</value>
+  </data>
+  <data name="Quarantine.Block.IncompatibleVersion" xml:space="preserve">
+    <value>This record was made by a newer version of the program: it is only shown.</value>
+  </data>
+  <data name="Quarantine.Block.InUse" xml:space="preserve">
+    <value>This removal is still running in this session: wait until it ends.</value>
+  </data>
+  <data name="Quarantine.ItemState.Incomplete" xml:space="preserve">
+    <value>Not finished: cannot be restored or purged.</value>
+  </data>
+  <data name="Quarantine.ItemState.InQuarantine" xml:space="preserve">
+    <value>In quarantine.</value>
+  </data>
+  <data name="Quarantine.ItemState.PendingReboot" xml:space="preserve">
+    <value>Waits for a restart of Windows: cannot be restored or purged yet.</value>
+  </data>
+  <data name="Quarantine.ItemState.Failed" xml:space="preserve">
+    <value>Was not moved to quarantine: nothing to restore.</value>
+  </data>
+  <data name="Quarantine.ItemState.DeletedPermanently" xml:space="preserve">
+    <value>Deleted permanently: nothing to restore.</value>
+  </data>
+  <data name="Quarantine.ItemState.PartiallyDeleted" xml:space="preserve">
+    <value>Partly deleted: it can be restored, but not purged.</value>
+  </data>
+  <data name="Quarantine.ItemState.Restored" xml:space="preserve">
+    <value>Already restored.</value>
+  </data>
+  <data name="Quarantine.ItemState.Purged" xml:space="preserve">
+    <value>Already purged: nothing to restore.</value>
+  </data>
+  <data name="Quarantine.ParentKeyAlso" xml:space="preserve">
+    <value>The parent key is selected too.</value>
+  </data>
+  <data name="Quarantine.Metric.Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="Quarantine.Metric.Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Quarantine.Metric.Mode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="Quarantine.Metric.Volumes" xml:space="preserve">
+    <value>Volumes</value>
+  </data>
+  <data name="Quarantine.Action.Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Quarantine.Action.Purge" xml:space="preserve">
+    <value>Purge</value>
+  </data>
+  <data name="Quarantine.Action.RemoveRecord" xml:space="preserve">
+    <value>Remove record</value>
+  </data>
+  <data name="Quarantine.Action.Cancel" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Quarantine.Inspector.Items" xml:space="preserve">
+    <value>Items</value>
+  </data>
+  <data name="Quarantine.Inspector.Nothing" xml:space="preserve">
+    <value>Select a record to see what it holds.</value>
+  </data>
+  <data name="Quarantine.Progress.Restore" xml:space="preserve">
+    <value>Restoring: {0} of {1}</value>
+  </data>
+  <data name="Quarantine.Progress.Purge" xml:space="preserve">
+    <value>Purging: {0} of {1}</value>
+  </data>
+  <data name="Quarantine.Purge.Title" xml:space="preserve">
+    <value>Purge permanently?</value>
+  </data>
+  <data name="Quarantine.Purge.Message" xml:space="preserve">
+    <value>“{0}”: {1}, {2}, will be deleted for good. They cannot be restored afterwards.</value>
+  </data>
+  <data name="Quarantine.Purge.Confirm" xml:space="preserve">
+    <value>Purge permanently</value>
+  </data>
+  <data name="Quarantine.RemoveRecord.Title" xml:space="preserve">
+    <value>Remove the record?</value>
+  </data>
+  <data name="Quarantine.RemoveRecord.Message" xml:space="preserve">
+    <value>Everything of “{0}” is already restored or purged. The empty record will be removed for good.</value>
+  </data>
+  <data name="Quarantine.RemoveRecord.Confirm" xml:space="preserve">
+    <value>Remove record</value>
+  </data>
+  <data name="Quarantine.RemoveRecord.Failed" xml:space="preserve">
+    <value>The record was not removed: something is still in it or it is in use.</value>
+  </data>
+  <data name="Quarantine.ActionFailed" xml:space="preserve">
+    <value>The action failed. Details are in the log.</value>
+  </data>
+  <data name="Quarantine.Result.RestoreTitle" xml:space="preserve">
+    <value>Restore result</value>
+  </data>
+  <data name="Quarantine.Result.PurgeTitle" xml:space="preserve">
+    <value>Purge result</value>
+  </data>
+  <data name="Quarantine.Result.Counter" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Quarantine.Result.Freed" xml:space="preserve">
+    <value>freed {0}</value>
+  </data>
+  <data name="Quarantine.Result.More" xml:space="preserve">
+    <value>…and {0} more</value>
+  </data>
+  <data name="Quarantine.Result.None" xml:space="preserve">
+    <value>Nothing was done.</value>
+  </data>
+  <data name="Quarantine.Result.Cancelled" xml:space="preserve">
+    <value>Stopped.</value>
+  </data>
+  <data name="Quarantine.Result.PurgeStopped" xml:space="preserve">
+    <value>The run was stopped because the manifest or the journal could not be written.</value>
+  </data>
+  <data name="Quarantine.Result.RetryKeepBoth" xml:space="preserve">
+    <value>Retry conflicting files with “Keep both”</value>
+  </data>
+  <data name="Quarantine.Result.RetryCatalog" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Quarantine.Result.SavedAs" xml:space="preserve">
+    <value>saved as {0}</value>
+  </data>
+  <data name="Quarantine.Reason.Other" xml:space="preserve">
+    <value>reason: {0}</value>
+  </data>
+  <data name="Quarantine.Reason.PathExists" xml:space="preserve">
+    <value>the path is taken</value>
+  </data>
+  <data name="Quarantine.Reason.NameTaken" xml:space="preserve">
+    <value>the name is taken</value>
+  </data>
+  <data name="Quarantine.Reason.KeyExists" xml:space="preserve">
+    <value>the key exists</value>
+  </data>
+  <data name="Quarantine.Reason.ValueExists" xml:space="preserve">
+    <value>the value exists</value>
+  </data>
+  <data name="Quarantine.Reason.IndexUnavailable" xml:space="preserve">
+    <value>rejected (S-05): the list of programs is not loaded yet, so the owner of the path cannot be checked. Press “Retry” to load it again.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgramListUnavailable" xml:space="preserve">
+    <value>the list of programs is not loaded</value>
+  </data>
+  <data name="Quarantine.Reason.MarkNotRestored" xml:space="preserve">
+    <value>the startup mark did not come back, so the entry is left alone</value>
+  </data>
+  <data name="Quarantine.Reason.ForeignPath" xml:space="preserve">
+    <value>the path belongs to another program</value>
+  </data>
+  <data name="Quarantine.Reason.WindowsPath" xml:space="preserve">
+    <value>the path belongs to Windows</value>
+  </data>
+  <data name="Quarantine.Reason.WindowsTask" xml:space="preserve">
+    <value>the task belongs to Windows</value>
+  </data>
+  <data name="Quarantine.Reason.VolumeChanged" xml:space="preserve">
+    <value>the volume changed or is not available</value>
+  </data>
+  <data name="Quarantine.Reason.MissingSlot" xml:space="preserve">
+    <value>the stored copy is missing</value>
+  </data>
+  <data name="Quarantine.Reason.UnsafeSlot" xml:space="preserve">
+    <value>the stored copy is not safe to use</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidSlot" xml:space="preserve">
+    <value>the stored copy is invalid</value>
+  </data>
+  <data name="Quarantine.Reason.CheckFailed" xml:space="preserve">
+    <value>the safety check failed</value>
+  </data>
+  <data name="Quarantine.Reason.UnknownItem" xml:space="preserve">
+    <value>the item is not in the record</value>
+  </data>
+  <data name="Quarantine.Reason.MissingRecord" xml:space="preserve">
+    <value>the record is gone</value>
+  </data>
+  <data name="Quarantine.Reason.EmptyRecord" xml:space="preserve">
+    <value>the record is empty</value>
+  </data>
+  <data name="Quarantine.Reason.Untrusted" xml:space="preserve">
+    <value>the record is untrusted</value>
+  </data>
+  <data name="Quarantine.Reason.NoHeader" xml:space="preserve">
+    <value>the record has no readable header</value>
+  </data>
+  <data name="Quarantine.Reason.IncompatibleVersion" xml:space="preserve">
+    <value>the record is from a newer version</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidHeader" xml:space="preserve">
+    <value>the record header is invalid</value>
+  </data>
+  <data name="Quarantine.Reason.OperationInUse" xml:space="preserve">
+    <value>a removal or a restore of this record is still in progress</value>
+  </data>
+  <data name="Quarantine.Reason.JournalUnavailable" xml:space="preserve">
+    <value>the journal could not be written</value>
+  </data>
+  <data name="Quarantine.Reason.InterruptedNotMoved" xml:space="preserve">
+    <value>the move was interrupted: the item stayed in place</value>
+  </data>
+  <data name="Quarantine.Reason.InterruptedNotFound" xml:space="preserve">
+    <value>the move was interrupted: the item was not found</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.Directory" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.Link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.RegistryKey" xml:space="preserve">
+    <value>Registry key</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.RegistryValue" xml:space="preserve">
+    <value>Registry value</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.Service" xml:space="preserve">
+    <value>Windows service</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.ScheduledTask" xml:space="preserve">
+    <value>Scheduled task</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.FirewallRule" xml:space="preserve">
+    <value>Firewall rule</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Incomplete" xml:space="preserve">
+    <value>Not finished</value>
+  </data>
+  <data name="Enum.QuarantineItemState.InQuarantine" xml:space="preserve">
+    <value>In quarantine</value>
+  </data>
+  <data name="Enum.QuarantineItemState.PendingReboot" xml:space="preserve">
+    <value>Waits for restart</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Failed" xml:space="preserve">
+    <value>Not moved</value>
+  </data>
+  <data name="Enum.QuarantineItemState.DeletedPermanently" xml:space="preserve">
+    <value>Deleted permanently</value>
+  </data>
+  <data name="Enum.QuarantineItemState.PartiallyDeleted" xml:space="preserve">
+    <value>Partly deleted</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Restored" xml:space="preserve">
+    <value>Put back</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Purged" xml:space="preserve">
+    <value>Purged for good</value>
+  </data>
+  <data name="Enum.QuarantineMode.Quarantine" xml:space="preserve">
+    <value>Through quarantine</value>
+  </data>
+  <data name="Enum.QuarantineMode.PermanentByUserChoice" xml:space="preserve">
+    <value>Permanent, by your choice</value>
+  </data>
+  <data name="Enum.RestoreStatus.Restored" xml:space="preserve">
+    <value>Put back</value>
+  </data>
+  <data name="Enum.RestoreStatus.Renamed" xml:space="preserve">
+    <value>Restored under another name</value>
+  </data>
+  <data name="Enum.RestoreStatus.Conflict" xml:space="preserve">
+    <value>Conflict</value>
+  </data>
+  <data name="Enum.RestoreStatus.Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="Enum.RestoreStatus.Unsupported" xml:space="preserve">
+    <value>Not supported</value>
+  </data>
+  <data name="Enum.RestoreStatus.Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="Enum.RestoreStatus.Corrupt" xml:space="preserve">
+    <value>Damaged</value>
+  </data>
+  <data name="Enum.RestoreStatus.Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="Enum.RestoreStatus.VolumeChanged" xml:space="preserve">
+    <value>Volume changed</value>
+  </data>
+  <data name="Enum.RestoreStatus.Partial" xml:space="preserve">
+    <value>Partly restored</value>
+  </data>
+  <data name="Enum.RestoreStatus.Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Purged" xml:space="preserve">
+    <value>Purged for good</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Busy" xml:space="preserve">
+    <value>Busy</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Corrupt" xml:space="preserve">
+    <value>Damaged</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Skipped" xml:space="preserve">
+    <value>Not eligible</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.ManifestWriteFailed" xml:space="preserve">
+    <value>Manifest not written</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.JournalFailed" xml:space="preserve">
+    <value>Journal not written</value>
+  </data>
+  <data name="Quarantine.Progress.Catalog" xml:space="preserve">
+    <value>Loading the list of programs…</value>
+  </data>
+  <data name="Settings.Title" xml:space="preserve"><value>Settings</value></data>
+  <data name="Settings.Open" xml:space="preserve"><value>Settings (Ctrl+,)</value></data>
+  <data name="Batch.Toast" xml:space="preserve"><value>Programs removed: {0}</value></data>
+  <data name="Theme.ToLight" xml:space="preserve"><value>Switch to the light theme</value></data>
+  <data name="Theme.ToDark" xml:space="preserve"><value>Switch to the dark theme</value></data>
+  <data name="Settings.Group.General" xml:space="preserve"><value>General</value></data>
+  <data name="Settings.Group.List" xml:space="preserve"><value>Program list</value></data>
+  <data name="Settings.Group.Removal" xml:space="preserve"><value>Removal</value></data>
+  <data name="Settings.Group.Quarantine" xml:space="preserve"><value>Quarantine</value></data>
+  <data name="Settings.Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Settings.Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="Settings.AutoRefresh" xml:space="preserve"><value>Refresh the list automatically</value></data>
+  <data name="Settings.ShowSystemComponents" xml:space="preserve"><value>Show system components</value></data>
+  <data name="Settings.ShowLowConfidence" xml:space="preserve"><value>Show low-confidence findings</value></data>
+  <data name="Settings.ShowOtherPrograms" xml:space="preserve"><value>Show leftovers of other programs (view only)</value></data>
+  <data name="Settings.SilentUninstall" xml:space="preserve">
+    <value>Uninstall without extra windows (where possible)</value>
+  </data>
+  <data name="Settings.CloseProcesses" xml:space="preserve"><value>Close the program's processes</value></data>
+  <data name="Settings.RetentionDays" xml:space="preserve"><value>Retention period, days</value></data>
+  <data name="Settings.LimitGb" xml:space="preserve"><value>Size limit, GB</value></data>
+  <data name="Settings.UseFileQuarantine" xml:space="preserve"><value>Use quarantine for files</value></data>
+  <data name="Settings.Hint.UseFileQuarantine" xml:space="preserve"><value>When off, everything is deleted at once with no extra question. Files, saves and registry entries cannot be restored: no copies are kept.</value></data>
+  <data name="Settings.Threshold" xml:space="preserve"><value>"Quarantine or permanent" threshold</value></data>
+  <data name="Settings.Unit.Mb" xml:space="preserve"><value>MB</value></data>
+  <data name="Settings.Unit.Gb" xml:space="preserve"><value>GB</value></data>
+  <data name="Settings.Folder" xml:space="preserve"><value>Quarantine folder (system volume only)</value></data>
+  <data name="Settings.Browse" xml:space="preserve"><value>Browse...</value></data>
+  <data name="Settings.Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Settings.Hint.NextPurge" xml:space="preserve"><value>Applies at the next quarantine cleanup.</value></data>
+  <data name="Settings.Hint.FolderLocked" xml:space="preserve"><value>Available after the running operation ends.</value></data>
+  <data name="Settings.Hint.PreviousFolders" xml:space="preserve"><value>Previous folders: {0}. Records in them stay where they are.</value></data>
+  <data name="Settings.Error.Range" xml:space="preserve"><value>Enter a whole number from {0} to {1}.</value></data>
+  <data name="Settings.Folder.ParentMissing" xml:space="preserve"><value>The parent folder does not exist.</value></data>
+  <data name="Settings.Folder.CheckFailed" xml:space="preserve"><value>The folder could not be checked.</value></data>
+  <data name="Settings.Folder.OperationRunning" xml:space="preserve"><value>An operation is running now. Change the folder after it ends.</value></data>
+  <data name="Settings.FolderReason.NotNormalizable" xml:space="preserve"><value>This is not a valid folder path.</value></data>
+  <data name="Settings.FolderReason.VolumeRoot" xml:space="preserve"><value>The root of a drive cannot be used.</value></data>
+  <data name="Settings.FolderReason.Protected" xml:space="preserve"><value>This folder is protected.</value></data>
+  <data name="Settings.FolderReason.NotSystemVolume" xml:space="preserve"><value>Only a folder on the system drive is allowed.</value></data>
+  <data name="Settings.FolderReason.InsideQuarantine" xml:space="preserve"><value>The folder is inside the current quarantine.</value></data>
+  <data name="Settings.FolderReason.Link" xml:space="preserve"><value>A link cannot be used as the quarantine folder.</value></data>
+  <data name="Settings.FolderReason.Other" xml:space="preserve"><value>This folder cannot be used.</value></data>
+  <data name="Settings.Save.InvalidFolder" xml:space="preserve"><value>The quarantine folder was rejected. Nothing was saved.</value></data>
+  <data name="Settings.Save.DataDirectory" xml:space="preserve"><value>The settings folder is not usable. Nothing was saved.</value></data>
+  <data name="Settings.Save.WriteFailed" xml:space="preserve"><value>The settings could not be written. Nothing was saved.</value></data>
+  <data name="Settings.Save.TempBlocked" xml:space="preserve"><value>The temporary settings file is blocked. Nothing was saved.</value></data>
+  <data name="Settings.Save.Failed" xml:space="preserve"><value>Could not save the settings.</value></data>
+  <data name="Settings.Confirm.Title" xml:space="preserve"><value>Change the quarantine folder?</value></data>
+  <data name="Settings.Confirm.Message" xml:space="preserve"><value>New operations will use the folder {0}. Records in the previous folder stay there, remain visible in the quarantine and can be restored; the previous folder stays protected.</value></data>
+  <data name="Settings.Confirm.Accept" xml:space="preserve"><value>Change folder</value></data>
+  <data name="Flow.Step.games" xml:space="preserve"><value>Remove chosen games</value></data>
+  <data name="Library.Title" xml:space="preserve"><value>Games of the launcher</value></data>
+  <data name="Library.Message" xml:space="preserve"><value>{0} has {1} installed game(s), {2}. Uninstaller does not touch them unless you choose them, but the launcher's own uninstaller may delete the games without the quarantine.</value></data>
+  <data name="Library.Size.AtLeast" xml:space="preserve"><value>at least {0}</value></data>
+  <data name="Library.Size.Unknown" xml:space="preserve"><value>size unknown</value></data>
+  <data name="Library.Keep" xml:space="preserve"><value>Continue without choosing games</value></data>
+  <data name="Library.Choose" xml:space="preserve"><value>Choose games to remove…</value></data>
+  <data name="Library.Choice.Title" xml:space="preserve"><value>Games to remove</value></data>
+  <data name="Library.Choice.Message" xml:space="preserve"><value>No game is checked. Checked games are removed before the launcher.</value></data>
+  <data name="Library.Choice.SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="Library.Choice.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Library.Choice.Confirm" xml:space="preserve"><value>Remove the launcher and {0} game(s)</value></data>
+  <data name="Library.Choice.Selected" xml:space="preserve"><value>Checked: {0} of {1}</value></data>
+  <data name="Summary.Metric.GamesRemoved" xml:space="preserve"><value>Games removed</value></data>
+  <data name="Summary.Metric.GamesKept" xml:space="preserve"><value>Games not chosen</value></data>
+  <data name="Summary.Metric.GamesNotRemoved" xml:space="preserve"><value>Games not removed</value></data>
+  <data name="Summary.Metric.GameNotRemoved" xml:space="preserve"><value>Not removed</value></data>
+  <data name="Summary.Metric.GameFindings" xml:space="preserve"><value>Checked leftovers of games</value></data>
+
+
+  <!-- F-076: batch uninstall. -->
+  <data name="Batch.Mode.On" xml:space="preserve"><value>Select several</value></data>
+  <data name="Batch.Mode.Off" xml:space="preserve"><value>Cancel selection</value></data>
+  <data name="Batch.Refusal.SystemComponent" xml:space="preserve"><value>System components, Windows updates, runtimes and drivers cannot be removed in a batch.</value></data>
+  <data name="Batch.Refusal.Busy" xml:space="preserve"><value>Another removal is in progress.</value></data>
+  <data name="Batch.Refusal.LimitReached" xml:space="preserve"><value>No more than {0} programs at a time.</value></data>
+  <data name="Batch.Selected" xml:space="preserve"><value>Selected: {0}</value></data>
+  <data name="Batch.Selected.Hint" xml:space="preserve"><value>Up to {0} programs; they are removed one by one.</value></data>
+  <data name="Batch.RemoveSelected" xml:space="preserve"><value>Remove selected</value></data>
+  <data name="Batch.ClearSelection" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="Batch.Confirm.Title" xml:space="preserve"><value>Remove {0} programs?</value></data>
+  <data name="Batch.Confirm.Intro" xml:space="preserve"><value>Programs are removed one after another. Then you will see one list of the leftovers of all of them, by program, and choose what to remove.</value></data>
+  <data name="Batch.Confirm.Remove" xml:space="preserve"><value>Remove {0} programs</value></data>
+  <data name="Batch.Confirm.NoUninstaller" xml:space="preserve"><value>The uninstaller was not found: this program will be skipped.</value></data>
+  <data name="Batch.Continue.Title" xml:space="preserve"><value>Continue the batch?</value></data>
+  <data name="Batch.Continue.Message" xml:space="preserve"><value>{0}: {1}. Continue with the next program or stop the batch?</value></data>
+  <data name="Batch.Continue.Next" xml:space="preserve"><value>Continue with the next</value></data>
+  <data name="Batch.Stop" xml:space="preserve"><value>Stop the batch</value></data>
+  <data name="Batch.Progress" xml:space="preserve"><value>Program {0} of {1}: {2}</value></data>
+  <data name="Batch.Progress.Preparing" xml:space="preserve"><value>Starting: {0} programs</value></data>
+  <data name="Batch.Panel.Title" xml:space="preserve"><value>Batch removal</value></data>
+  <data name="Batch.Status.Pending" xml:space="preserve"><value>Waiting</value></data>
+  <data name="Batch.Status.Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Batch.Status.Removed" xml:space="preserve"><value>Program removed</value></data>
+  <data name="Batch.Status.AlreadyRemoved" xml:space="preserve"><value>Already removed</value></data>
+  <data name="Batch.Status.Skipped" xml:space="preserve"><value>Skipped (no uninstaller)</value></data>
+  <data name="Batch.Status.Failed" xml:space="preserve"><value>Failed to remove</value></data>
+  <data name="Batch.Status.Cancelled" xml:space="preserve"><value>Stopped</value></data>
+  <data name="Batch.Status.NotProcessed" xml:space="preserve"><value>Not processed</value></data>
+  <data name="Batch.Summary.Title.Completed" xml:space="preserve"><value>Batch removal finished</value></data>
+  <data name="Batch.Summary.Title.Stopped" xml:space="preserve"><value>Batch removal stopped</value></data>
+  <data name="Batch.Summary.Title.Cancelled" xml:space="preserve"><value>Batch removal cancelled</value></data>
+  <data name="Batch.Summary.Title.Failed" xml:space="preserve"><value>Batch removal did not start</value></data>
+  <data name="Batch.Summary.Totals" xml:space="preserve"><value>{0} removed, {1} skipped, {2} with errors, {3} in quarantine</value></data>
+  <data name="Batch.Summary.NotProcessed" xml:space="preserve"><value>{0} not completed</value></data>
+  <data name="Batch.Summary.Reboot" xml:space="preserve"><value>Restart Windows to finish removing some programs.</value></data>
+  <data name="Batch.Summary.Restore" xml:space="preserve"><value>Every program has its own records in the quarantine; restore each one separately on the Quarantine screen. Permanently deleted files cannot be restored.</value></data>
+  <data name="Batch.Failure.JournalUnavailable" xml:space="preserve"><value>The journal is unavailable, so nothing was started.</value></data>
+  <data name="Batch.Row.Permanent" xml:space="preserve"><value>deleted permanently: {0} ({1})</value></data>
+  <data name="Batch.Row.Kept" xml:space="preserve"><value>not erased or only partly, kept in quarantine: {0}</value></data>
+  <data name="Batch.Row.AfterReboot" xml:space="preserve"><value>deleted after a reboot: {0}</value></data>
+  <data name="Batch.Row.Quarantined" xml:space="preserve"><value>{0} leftovers in quarantine ({1})</value></data>
+  <data name="Batch.Row.Errors" xml:space="preserve"><value>{0} leftovers could not be removed</value></data>
+  <data name="Batch.Row.NoLeftovers" xml:space="preserve"><value>leftovers were not removed</value></data>
+  <data name="Batch.Row.Reboot" xml:space="preserve"><value>restart required</value></data>
+  <data name="ExplorerMenu.Item" xml:space="preserve"><value>Uninstall with Uninstaller</value></data>
+  <data name="ExplorerMenu.Title" xml:space="preserve"><value>Uninstall with Uninstaller</value></data>
+  <data name="ExplorerMenu.Busy" xml:space="preserve"><value>Finish the current removal first.</value></data>
+  <data name="ExplorerMenu.Refused.NotFound" xml:space="preserve"><value>No program in the list owns this file. Nothing was changed.</value></data>
+  <data name="ExplorerMenu.Refused.Ambiguous" xml:space="preserve"><value>This file belongs to more than one program, so none is chosen. Nothing was changed.</value></data>
+  <data name="ExplorerMenu.Refused.SystemComponent" xml:space="preserve"><value>This file belongs to a system component, which cannot be removed here. Nothing was changed.</value></data>
+  <data name="ExplorerMenu.Refused.ProtectedPath" xml:space="preserve"><value>This file is in a protected Windows location. Nothing was changed.</value></data>
+  <data name="ExplorerMenu.Refused.BrokenShortcut" xml:space="preserve"><value>The target of the shortcut was not found or is not a program file. Nothing was changed.</value></data>
+  <data name="ExplorerMenu.Refused.ListUnavailable" xml:space="preserve"><value>The list of programs could not be read. Try again. Nothing was changed.</value></data>
+  <data name="Settings.Group.Explorer" xml:space="preserve"><value>Explorer</value></data>
+  <data name="Settings.ExplorerMenu" xml:space="preserve"><value>Item in the Explorer menu</value></data>
+  <data name="Settings.Hint.ExplorerMenu" xml:space="preserve"><value>Adds "Uninstall with Uninstaller" to the right-click menu of programs and shortcuts. The removal is always confirmed first.</value></data>
+  <data name="Settings.Hint.ExplorerMenuUnavailable" xml:space="preserve"><value>The item can be set up only when the application runs under your own account.</value></data>
+  <data name="Startup.RequestNotSent" xml:space="preserve"><value>The request could not be passed to the running Uninstaller. Close it and try again.</value></data>
+  <data name="Update.CurrentVersion" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="Update.Banner.Available" xml:space="preserve"><value>Version {0} is available</value></data>
+  <data name="Update.Banner.Ready" xml:space="preserve"><value>Version {0} is downloaded and verified</value></data>
+  <data name="Update.Download" xml:space="preserve"><value>Update</value></data>
+  <data name="Update.Later" xml:space="preserve"><value>Later</value></data>
+  <data name="Update.Skip" xml:space="preserve"><value>Skip this version</value></data>
+  <data name="Update.Install" xml:space="preserve"><value>Install and restart</value></data>
+  <data name="Update.Installing.Title" xml:space="preserve"><value>Installing the update</value></data>
+  <data name="Update.Installing.Message" xml:space="preserve"><value>Version {0} is being installed. The application will close and open again by itself.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Installation is not available while a removal or a quarantine operation is running.</value></data>
+  <data name="Update.Error.Damaged" xml:space="preserve"><value>The package is damaged. It was deleted.</value></data>
+  <data name="Update.Error.Download" xml:space="preserve"><value>The update could not be downloaded.</value></data>
+  <data name="Update.Error.Start" xml:space="preserve"><value>The installer could not be started.</value></data>
+  <data name="Update.Error.Install" xml:space="preserve"><value>The update could not be installed.</value></data>
+  <data name="Update.Error.Folder" xml:space="preserve"><value>The updates folder contains other files. Delete them and try again: {0}</value></data>
+  <data name="Update.Check.Available" xml:space="preserve"><value>Version {0} is available</value></data>
+  <data name="Update.Check.None" xml:space="preserve"><value>No updates</value></data>
+  <data name="Update.Check.Failed" xml:space="preserve"><value>Could not check for updates</value></data>
+  <data name="Update.LastCheck" xml:space="preserve"><value>Last check: {0}</value></data>
+  <data name="Update.LastCheck.Never" xml:space="preserve"><value>Not checked yet</value></data>
+  <data name="Settings.Group.Updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="Settings.CheckUpdates" xml:space="preserve"><value>Check for updates automatically</value></data>
+  <data name="Settings.CheckUpdatesNow" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Uninstall.Reason.PackageToolNotFound" xml:space="preserve">
+    <value>the package manager was not found</value>
+  </data>
+  <data name="Uninstall.Reason.PackageToolUnsafe" xml:space="preserve">
+    <value>files of the package manager can be changed by more than administrators, so it is not safe to start it</value>
+  </data>
+  <data name="Uninstall.Reason.PackageForAllUsers" xml:space="preserve">
+    <value>it is installed in Scoop for all users; remove it with "scoop uninstall -g"</value>
+  </data>
+  <data name="Uninstall.Reason.PackageToolNotStarted" xml:space="preserve">
+    <value>the package manager could not be started</value>
+  </data>
+  <data name="Uninstall.Reason.ProductNotRegistered" xml:space="preserve">
+    <value>Windows Installer does not know this program</value>
+  </data>
+  <data name="Force.Refused.Unclear" xml:space="preserve">
+    <value>It is not certain whether the program has its own uninstaller. Nothing was changed. Refresh the list and try again</value>
+  </data>
+  <data name="Summary.Failure.Forced.Unclear" xml:space="preserve">
+    <value>It is not certain whether the program has its own uninstaller. Nothing more was changed</value>
+  </data>
+  <data name="Confirm.Warning.Launcher" xml:space="preserve">
+    <value>The launcher's own uninstaller may also delete the games installed with it. They will not go to the quarantine</value>
+  </data>
+  <data name="Batch.Progress.Leftovers" xml:space="preserve"><value>Leftovers of the removed programs</value></data>
+  <data name="Batch.Leftovers.Programs" xml:space="preserve"><value>Programs: {0}</value></data>
+  <data name="Batch.Failure.LeftoversFailed" xml:space="preserve"><value>The programs were removed, but their leftovers could not be checked. No leftovers were removed.</value></data>
+  <data name="Batch.Row.NotSearched" xml:space="preserve"><value>the removal is not confirmed, leftovers were not searched</value></data>
+  <data name="Batch.Row.StillInstalled" xml:space="preserve"><value>leftovers were not searched: the program or a part of it is still installed</value></data>
+</root>

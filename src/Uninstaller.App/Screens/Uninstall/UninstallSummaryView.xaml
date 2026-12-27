@@ -1,0 +1,98 @@
+<UserControl x:Class="Uninstaller.App.Screens.Uninstall.UninstallSummaryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:Uninstaller.App.Localization"
+             xmlns:controls="clr-namespace:Uninstaller.App.Controls"
+             Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <!-- A line that disappears without a text. -->
+        <Style x:Key="Summary.Line" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="Summary.Item">
+            <StackPanel Margin="0,4" ToolTip="{Binding Item}">
+                <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding Item}" TextWrapping="Wrap" />
+                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding Reason}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DataTemplate>
+        <Style x:Key="Summary.List" TargetType="ListBox">
+            <Setter Property="MaxHeight" Value="180" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="ItemTemplate" Value="{StaticResource Summary.Item}" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="0,0,12,0" MaxWidth="420">
+            <Border Width="60" Height="60" CornerRadius="30" Background="{DynamicResource Brush.SuccessBackground}" Margin="0,8,0,16"
+                    controls:Motion.Pop="True" Visibility="{Binding ProgramRemoved, Converter={StaticResource BoolToVisibility}}">
+                <ui:SymbolIcon Symbol="Checkmark24" FontSize="30" Foreground="{DynamicResource Brush.Success}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding NativeText}" />
+            <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding ScanText}" />
+            <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding FailureText}" />
+            <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding NoRemovalText}" />
+
+            <ItemsControl ItemsSource="{Binding Metrics}" Focusable="False" Margin="0,4,0,8">
+                <ItemsControl.Style>
+                    <!-- Two in a row; a single number takes the whole width instead of standing on the left. -->
+                    <Style TargetType="ItemsControl">
+                        <Setter Property="ItemsPanel">
+                            <Setter.Value>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Metrics.Count}" Value="1">
+                                <Setter Property="ItemsPanel">
+                                    <Setter.Value>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="1" />
+                                        </ItemsPanelTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ItemsControl.Style>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <HeaderedContentControl Style="{DynamicResource Metric.Cell}" Header="{Binding Label}" Content="{Binding Value}" Margin="0,0,6,6" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Background="{DynamicResource Brush.WarningBackground}" CornerRadius="{DynamicResource Radius.ModalGroup}" Padding="12,8"
+                    Margin="0,0,0,8" Visibility="{Binding RebootRequired, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Warning24" Margin="0,0,8,0" Foreground="{DynamicResource Brush.Warning}" />
+                    <TextBlock Style="{DynamicResource Text.Body}" Text="{l:Loc Summary.Reboot}" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
+            <Expander Header="{l:Loc Summary.Errors}" Margin="0,0,0,6"
+                      Visibility="{Binding HasErrors, Converter={StaticResource BoolToVisibility}}">
+                <ListBox Style="{StaticResource Summary.List}" ItemsSource="{Binding Errors}" />
+            </Expander>
+            <Expander Header="{l:Loc Summary.Skipped}" Visibility="{Binding HasSkipped, Converter={StaticResource BoolToVisibility}}">
+                <ListBox Style="{StaticResource Summary.List}" ItemsSource="{Binding Skipped}" />
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

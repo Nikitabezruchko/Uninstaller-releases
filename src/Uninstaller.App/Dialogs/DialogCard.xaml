@@ -1,0 +1,133 @@
+<UserControl x:Class="Uninstaller.App.Dialogs.DialogCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:Uninstaller.App.Localization"
+             xmlns:controls="clr-namespace:Uninstaller.App.Controls"
+             xmlns:dialogs="clr-namespace:Uninstaller.App.Dialogs"
+             Width="{DynamicResource Size.Modal.Width}"
+             Focusable="False"
+             KeyboardNavigation.TabNavigation="Cycle"
+             KeyboardNavigation.ControlTabNavigation="Cycle"
+             KeyboardNavigation.DirectionalNavigation="Cycle">
+    <UserControl.Resources>
+        <!-- Dialog button caption: up to two lines (F-014 edge case), colours inherited from the button. -->
+        <DataTemplate x:Key="Dialog.ButtonText">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                       LineHeight="17" LineStackingStrategy="BlockLineHeight" MaxHeight="34" Margin="0,2"
+                       Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource TemplatedParent}}"
+                       FontFamily="{Binding Path=(TextElement.FontFamily), RelativeSource={RelativeSource TemplatedParent}}"
+                       FontSize="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource TemplatedParent}}"
+                       FontWeight="{Binding Path=(TextElement.FontWeight), RelativeSource={RelativeSource TemplatedParent}}" />
+        </DataTemplate>
+
+        <!-- Default body: severity icon, text, group block with the explanations of the options. -->
+        <DataTemplate DataType="{x:Type dialogs:DialogTextBody}">
+            <StackPanel>
+                <DockPanel>
+                    <ui:SymbolIcon x:Name="SeverityIcon" DockPanel.Dock="Left" FontSize="24" Margin="0,0,12,0" VerticalAlignment="Top"
+                                   Symbol="Info24" Foreground="{DynamicResource Brush.Icon}" />
+                    <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center">
+                        <TextBlock.Visibility>
+                            <Binding Path="HasMessage">
+                                <Binding.Converter>
+                                    <BooleanToVisibilityConverter />
+                                </Binding.Converter>
+                            </Binding>
+                        </TextBlock.Visibility>
+                    </TextBlock>
+                </DockPanel>
+                <Border x:Name="Group" Style="{DynamicResource Block.Group}" Margin="0,12,0,0" Visibility="Collapsed">
+                    <ItemsControl ItemsSource="{Binding Details}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock Style="{DynamicResource Text.MetricValue}" Text="{Binding Label}" TextWrapping="Wrap" />
+                                    <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding Explanation}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasDetails}" Value="True">
+                    <Setter TargetName="Group" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="{x:Null}">
+                    <Setter TargetName="SeverityIcon" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                    <Setter TargetName="SeverityIcon" Property="Symbol" Value="Warning24" />
+                    <Setter TargetName="SeverityIcon" Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="Error">
+                    <Setter TargetName="SeverityIcon" Property="Symbol" Value="ErrorCircle24" />
+                    <Setter TargetName="SeverityIcon" Property="Foreground" Value="{DynamicResource Brush.Error}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- One dialog button: go (primary), chip, or a chip with the Error foreground (dangerous). -->
+        <DataTemplate x:Key="Dialog.Button" DataType="{x:Type dialogs:DialogButtonViewModel}">
+            <Button x:Name="Item" Content="{Binding Label}" Command="{Binding Command}" Margin="8,0,0,0"
+                    Height="NaN" MinHeight="{DynamicResource Size.DialogButton.Height}" IsDefault="False"
+                    Style="{DynamicResource Button.Chip.Dialog}" ContentTemplate="{StaticResource Dialog.ButtonText}" />
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsPrimary}" Value="True">
+                    <Setter TargetName="Item" Property="Style" Value="{DynamicResource Button.Go.Dialog}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDanger}" Value="True">
+                    <Setter TargetName="Item" Property="Style" Value="{DynamicResource Button.Chip.Dialog}" />
+                    <Setter TargetName="Item" Property="Foreground" Value="{DynamicResource Brush.Error}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border x:Name="Card" Background="{DynamicResource Brush.Modal}" BorderBrush="{DynamicResource Brush.Edge}" BorderThickness="1"
+            CornerRadius="{DynamicResource Radius.Modal}" SnapsToDevicePixels="True">
+        <Grid>
+            <Grid Margin="20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <TextBlock Style="{DynamicResource Text.SectionTitle}" Text="{Binding Title}" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" Margin="52,0"
+                               TextTrimming="CharacterEllipsis" LineStackingStrategy="BlockLineHeight" LineHeight="24" MaxHeight="48"
+                               ToolTip="{Binding Title}" />
+                    <Button x:Name="CloseButton" Style="{DynamicResource Button.Chip.Icon}" controls:Frost.Icon="Dismiss16"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Width="36" Command="{Binding CancelCommand}"
+                            ToolTip="{l:Loc Dialog.Close}" />
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <ContentControl x:Name="BodyHost" Content="{Binding Body}" Focusable="False" />
+                </ScrollViewer>
+
+                <ItemsControl x:Name="ButtonsHost" Grid.Row="2" Margin="0,16,0,0" ItemsSource="{Binding Buttons}"
+                              ItemTemplate="{StaticResource Dialog.Button}" Focusable="False" HorizontalAlignment="Right">
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Style.Triggers>
+                                <!-- F-062: the settings window has no buttons. -->
+                                <Trigger Property="HasItems" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <controls:RightWrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

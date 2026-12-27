@@ -1,0 +1,126 @@
+<UserControl x:Class="Uninstaller.App.Screens.Inspector.InspectorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Uninstaller.App.Localization"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Uninstaller.App.Controls"
+             Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="Inspector.Empty" TargetType="TextBlock" BasedOn="{StaticResource Text.Subtitle}">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="20" />
+            <Setter Property="Visibility" Value="Visible" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasProgram}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Inspector.Empty}" />
+
+        <Grid Margin="14" controls:Motion.AppearKey="{Binding Facts.Name}" Visibility="{Binding HasProgram, Converter={StaticResource BoolToVisibility}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- A long folder path wraps: the facts scroll, the actions never leave the panel. -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Pill and the publisher site chip. -->
+            <Grid Grid.Row="0">
+                <ContentControl Style="{DynamicResource Badge.Status}" Content="{Binding Facts.Badge}" HorizontalAlignment="Left" />
+                <Button Style="{DynamicResource Button.Chip.Icon}" controls:Frost.Icon="Globe24" HorizontalAlignment="Right"
+                        Command="{Binding OpenSiteCommand}" ToolTip="{Binding SiteTip}" ToolTipService.ShowOnDisabled="True" />
+            </Grid>
+
+            <!-- Icon, name (up to 3 lines) and publisher. -->
+            <StackPanel Grid.Row="1" Margin="0,12,0,12">
+                <controls:IconTile Letter="{Binding Facts.Letter}" Image="{Binding Icon}" controls:Frost.TileIndex="{Binding Facts.TileIndex}"
+                                   Width="48" Height="48" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,8" />
+                <TextBlock Text="{Binding Facts.Name}" ToolTip="{Binding Facts.Name}" FontSize="20" FontWeight="Bold"
+                           FontFamily="{DynamicResource Font.Ui}" Foreground="{DynamicResource Brush.Text}"
+                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="75" LineStackingStrategy="BlockLineHeight" LineHeight="25" />
+                <TextBlock Text="{Binding Facts.Publisher}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Subtitle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Facts.Publisher}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding Facts.Signature}" ToolTip="{Binding Facts.Signature}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Subtitle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Facts.Signature}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+
+            <!-- Metrics: two columns. -->
+            <ItemsControl Grid.Row="2" ItemsSource="{Binding Facts.Metrics}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <HeaderedContentControl Style="{DynamicResource Metric.Cell}" Header="{Binding Label}" Content="{Binding Value}" controls:Frost.Icon="{Binding Icon}" Margin="0,0,6,6" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Install folder, full width. -->
+            <Border Grid.Row="3" Padding="{DynamicResource Space.Metric}" Background="{DynamicResource Brush.Chip}"
+                    BorderBrush="{DynamicResource Brush.Edge}" BorderThickness="1" CornerRadius="{DynamicResource Radius.Metric}"
+                    ToolTip="{Binding Facts.FolderFull}" Margin="0,0,6,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Folder24" FontSize="13" Margin="0,0,5,0" Foreground="{DynamicResource Brush.Icon}" />
+                        <TextBlock Text="{l:Loc Inspector.Folder}" FontSize="12" Foreground="{DynamicResource Brush.Sub}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Facts.FolderText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            </Grid>
+            </ScrollViewer>
+
+            <!-- Actions: [remove | folder]. -->
+            <Grid Grid.Row="1" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="72" />
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0" Style="{DynamicResource Button.Go.Action}" controls:Frost.Icon="Delete24" Content="{l:Loc Inspector.Remove}"
+                        Command="{Binding RemoveCommand}" ToolTip="{Binding RemoveTip}" ToolTipService.ShowOnDisabled="True" Margin="0,0,6,0" />
+                <Button Grid.Column="1" Style="{DynamicResource Button.Chip.Action}" controls:Frost.Icon="Folder24"
+                        Command="{Binding OpenFolderCommand}" ToolTip="{Binding FolderTip}" ToolTipService.ShowOnDisabled="True" />
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

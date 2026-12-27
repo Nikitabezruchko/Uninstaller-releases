@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- LibraryImport source generator (Shell/Native.cs) emits unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <!-- ADR-017: a user environment variable (DOTNET_STARTUP_HOOKS) must not load code into the elevated process. -->
+    <StartupHookSupport>false</StartupHookSupport>
+  </PropertyGroup>
+  <!-- F-081 / ADR-016: empty by default, the feature is inactive; a release passes -p:UpdateManifestUrl=... -p:UpdatePublicKey=... -->
+  <ItemGroup>
+    <AssemblyMetadata Include="UpdateManifestUrl" Value="$(UpdateManifestUrl)" Condition="'$(UpdateManifestUrl)' != ''" />
+    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" Condition="'$(UpdatePublicKey)' != ''" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <ProjectReference Include="..\Uninstaller.Core\Uninstaller.Core.csproj" />
+    <ProjectReference Include="..\Uninstaller.Platform\Uninstaller.Platform.csproj" />
+    <InternalsVisibleTo Include="Uninstaller.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Content Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- The component gallery exists in Debug builds only (F-012 FR-13). -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Gallery\**" />
+    <Page Remove="Gallery\**" />
+  </ItemGroup>
+</Project>

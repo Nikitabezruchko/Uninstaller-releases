@@ -1,0 +1,11 @@
+<UserControl x:Class="Uninstaller.App.Dialogs.DialogHostView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dialogs="clr-namespace:Uninstaller.App.Dialogs"
+             Visibility="Collapsed" Focusable="False">
+    <!-- The backdrop swallows clicks: a click outside the card neither closes the dialog nor chooses anything (FR-11). -->
+    <Grid x:Name="Overlay" Background="{DynamicResource Brush.Backdrop}" MouseDown="OnBackdropMouseDown">
+        <dialogs:DialogCard x:Name="Card" Margin="0,24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            RenderTransformOrigin="0.5,0.5" />
+    </Grid>
+</UserControl>

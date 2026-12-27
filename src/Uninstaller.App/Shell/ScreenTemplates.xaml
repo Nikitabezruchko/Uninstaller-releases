@@ -1,0 +1,45 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:shell="clr-namespace:Uninstaller.App.Shell"
+                    xmlns:programs="clr-namespace:Uninstaller.App.Screens.Programs"
+                    xmlns:inspector="clr-namespace:Uninstaller.App.Screens.Inspector"
+                    xmlns:categories="clr-namespace:Uninstaller.App.Screens.Categories"
+                    xmlns:quarantine="clr-namespace:Uninstaller.App.Screens.Quarantine"
+                    xmlns:extras="clr-namespace:Uninstaller.App.Screens.Extras"
+                    xmlns:l="clr-namespace:Uninstaller.App.Localization">
+    <!-- A screen is a ViewModel; its view is chosen by type (ADR-007 p.3). Later features add their templates here. -->
+    <DataTemplate DataType="{x:Type shell:EmptyScreenViewModel}">
+        <Grid />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type programs:ProgramsScreenViewModel}">
+        <programs:ProgramsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type categories:ProgramCategoriesViewModel}">
+        <categories:CategoriesView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type inspector:InspectorViewModel}">
+        <inspector:InspectorView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type quarantine:QuarantineScreenViewModel}">
+        <quarantine:QuarantineView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type quarantine:QuarantineInspectorViewModel}">
+        <quarantine:QuarantineInspectorView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type quarantine:QuarantineNavViewModel}">
+        <quarantine:QuarantineNavView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type extras:ExtrasScreenViewModel}">
+        <extras:ExtrasView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type extras:ExtrasInspectorViewModel}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="14">
+                <TextBlock Text="{l:Loc Extras.Lost.Title}" Style="{DynamicResource Text.InspectorTitle}" TextWrapping="Wrap" />
+                <TextBlock Text="{l:Loc Extras.Lost.About}" Style="{DynamicResource Text.Subtitle}" TextWrapping="Wrap" Margin="0,8,0,20" />
+                <TextBlock Text="{l:Loc Extras.Components.Title}" Style="{DynamicResource Text.InspectorTitle}" TextWrapping="Wrap" />
+                <TextBlock Text="{l:Loc Extras.Components.About}" Style="{DynamicResource Text.Subtitle}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+    </DataTemplate>
+</ResourceDictionary>

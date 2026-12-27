@@ -1,0 +1,174 @@
+<Window x:Class="Uninstaller.App.Shell.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:l="clr-namespace:Uninstaller.App.Localization"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:controls="clr-namespace:Uninstaller.App.Controls"
+        xmlns:dialogs="clr-namespace:Uninstaller.App.Dialogs"
+        xmlns:updates="clr-namespace:Uninstaller.App.Updates"
+        xmlns:disks="clr-namespace:Uninstaller.App.Screens.Disks"
+        Title="{l:Loc MainWindow.Title}"
+        Width="{DynamicResource Size.Window.Width}" Height="{DynamicResource Size.Window.Height}"
+        MinWidth="{DynamicResource Size.Window.MinWidth}" MinHeight="{DynamicResource Size.Window.MinHeight}"
+        Background="{DynamicResource Brush.WindowBackground}"
+        Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{DynamicResource Font.Ui}"
+        TextOptions.TextFormattingMode="Display"
+        WindowStyle="None" ResizeMode="CanResize" AllowsTransparency="False"
+        WindowStartupLocation="CenterScreen">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="1" CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding OpenSettingsCommand}" />
+    </Window.InputBindings>
+
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static SystemCommands.MinimizeWindowCommand}" Executed="OnMinimize" />
+        <CommandBinding Command="{x:Static SystemCommands.MaximizeWindowCommand}" Executed="OnMaximize" />
+        <CommandBinding Command="{x:Static SystemCommands.RestoreWindowCommand}" Executed="OnRestore" />
+        <CommandBinding Command="{x:Static SystemCommands.CloseWindowCommand}" Executed="OnClose" />
+    </Window.CommandBindings>
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ScreenTemplates.xaml" />
+                <ResourceDictionary Source="../Screens/Uninstall/UninstallTemplates.xaml" />
+                <ResourceDictionary Source="../Screens/Batch/BatchTemplates.xaml" />
+                <ResourceDictionary Source="../SettingsWindow/SettingsTemplates.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid>
+        <ContentControl x:Name="Layer" Style="{DynamicResource Window.Layer}">
+            <DockPanel>
+                <!-- Title bar: drag area and the caption buttons. -->
+                <Grid x:Name="TitleBar" DockPanel.Dock="Top" Height="{DynamicResource Size.TitleBar.Height}" Background="Transparent"
+                      MouseLeftButtonDown="OnTitleBarMouseLeftButtonDown" MouseRightButtonUp="OnTitleBarMouseRightButtonUp">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Style="{DynamicResource Button.Window}" controls:Frost.Icon="Subtract16"
+                                Command="{x:Static SystemCommands.MinimizeWindowCommand}" ToolTip="{l:Loc Window.Minimize}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                        <Button x:Name="MaximizeButton" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource Button.Window}">
+                                    <!-- Defaults live in the style: a local value would win over the trigger. -->
+                                    <Setter Property="controls:Frost.Icon" Value="Square16" />
+                                    <Setter Property="Command" Value="{x:Static SystemCommands.MaximizeWindowCommand}" />
+                                    <Setter Property="ToolTip" Value="{l:Loc Window.Maximize}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                            <Setter Property="controls:Frost.Icon" Value="SquareMultiple16" />
+                                            <Setter Property="Command" Value="{x:Static SystemCommands.RestoreWindowCommand}" />
+                                            <Setter Property="ToolTip" Value="{l:Loc Window.Restore}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Style="{DynamicResource Button.Window}" controls:Frost.Icon="Dismiss16"
+                                Command="{x:Static SystemCommands.CloseWindowCommand}" ToolTip="{l:Loc Window.Close}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Below the title bar: the grid (the shell content) and, over the same area, the dialog overlay. -->
+                <Grid>
+                    <Grid x:Name="ContentLayer">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Style.Triggers>
+                                    <!-- Disabled only while a dialog is open; the backdrop of the overlay dims it (F-014 NFR-3). -->
+                                    <DataTrigger Binding="{Binding Dialogs.HasDialog}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <DockPanel>
+                            <!-- F-081 FR-4: the update banner, a row above the content. -->
+                            <updates:UpdateBannerView DockPanel.Dock="Top" DataContext="{Binding Updates}">
+                                <updates:UpdateBannerView.Style>
+                                    <Style TargetType="updates:UpdateBannerView">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsVisible}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </updates:UpdateBannerView.Style>
+                            </updates:UpdateBannerView>
+                            <Grid DockPanel.Dock="Left" Width="{DynamicResource Size.Sidebar.Width}">
+                                <!-- The fill of the side panel; its content lies over it. -->
+                                <ContentControl Style="{DynamicResource Panel.Glass}" />
+                                <!-- Docked in the order of priority: the footer, the menu (scrolls only when even alone it does not fit), then the
+                                     drives take what is left and scroll. TabIndex keeps the menu first for the keyboard. -->
+                                <DockPanel KeyboardNavigation.TabNavigation="Local">
+                                <StackPanel x:Name="SidebarBottom" DockPanel.Dock="Bottom" Margin="10,0,10,10"
+                                            KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
+                                    <ContentControl x:Name="SidebarFooter" Focusable="False" Content="{Binding SidebarFooter}"
+                                                    IsEnabled="{Binding IsSidebarEnabled}" />
+                                    <!-- F-062: the gear is outside the part that is disabled during a removal (the folder is locked by FR-8 instead). -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button x:Name="SettingsButton" Style="{DynamicResource Button.Chip.Icon}" controls:Frost.Icon="Settings24"
+                                                Width="36" Command="{Binding OpenSettingsCommand}" ToolTip="{l:Loc Settings.Open}"
+                                                AutomationProperties.AutomationId="SettingsButton" />
+                                        <Button x:Name="ThemeButton" Width="36" Margin="6,0,0,0" Command="{Binding Theme.ToggleCommand}"
+                                                AutomationProperties.AutomationId="ThemeButton" controls:Motion.TurnKey="{Binding Theme.IsLight}"
+                                                AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource Button.Chip.Icon}">
+                                                    <Setter Property="controls:Frost.Icon" Value="WeatherSunny24" />
+                                                    <Setter Property="ToolTip" Value="{l:Loc Theme.ToLight}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Theme.IsLight}" Value="True">
+                                                            <Setter Property="controls:Frost.Icon" Value="WeatherMoon24" />
+                                                            <Setter Property="ToolTip" Value="{l:Loc Theme.ToDark}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                                <ContentControl x:Name="Sidebar" DockPanel.Dock="Top" Focusable="False" Content="{Binding SidebarContent}"
+                                                IsEnabled="{Binding IsSidebarEnabled}"
+                                                KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0" />
+                                <disks:DisksView x:Name="SidebarDisks" VerticalAlignment="Bottom" Margin="10,0"
+                                                 DataContext="{Binding SidebarFooter.Disks}"
+                                                 IsEnabled="{Binding DataContext.IsSidebarEnabled, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                </DockPanel>
+                            </Grid>
+                            <ContentControl x:Name="Inspector" DockPanel.Dock="Right" Style="{DynamicResource Panel.Glass}"
+                                            Width="{DynamicResource Size.Inspector.Width}" Margin="10,0,0,0"
+                                            Content="{Binding InspectorContent}" />
+                            <ContentControl x:Name="Center" Content="{Binding CurrentScreen}" controls:Motion.AppearKey="{Binding CurrentScreen}" Focusable="False" />
+                        </DockPanel>
+                    </Grid>
+                    <!-- A short message after an action; never takes the focus and hides by itself. -->
+                    <Border x:Name="Toast" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12"
+                            Background="{DynamicResource Brush.Sel}" BorderBrush="{DynamicResource Brush.Edge}" BorderThickness="1" CornerRadius="20"
+                            Padding="16,5,5,5" MaxWidth="520" MouseEnter="OnToastEnter" MouseLeave="OnToastLeave">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{DynamicResource Button.Chip}" Content="{l:Loc Dialog.Close}" Height="30"
+                                    Command="{Binding Notices.DismissCommand}" Margin="12,0,0,0" />
+                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="CheckmarkCircle20" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Brush.Success}" />
+                            <TextBlock x:Name="ToastText" Text="{Binding Notices.Toast}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Notices.Toast}" Style="{DynamicResource Text.Body}" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
+                    </Border>
+                    <!-- Over the padding of the layer too: the backdrop reaches the edges of the window. -->
+                    <dialogs:DialogHostView DataContext="{Binding Dialogs}" Margin="-10,0,-10,-10" />
+                </Grid>
+            </DockPanel>
+        </ContentControl>
+    </Grid>
+</Window>

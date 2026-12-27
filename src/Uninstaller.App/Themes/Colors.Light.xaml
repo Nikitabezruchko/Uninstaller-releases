@@ -1,0 +1,79 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    mc:Ignorable="po">
+    <!-- The light theme (docs/ui/DESIGN.md): flat calm surfaces, one periwinkle brand color. Every Color.X has a matching Brush.X.
+         Accent fills buttons and switches (text on it is OnAccent); Icon is the same hue readable as an icon on a panel.
+         Tile1..8: placeholder icons, picked by the hash of the program name (F-022 FR-4). -->
+
+    <Color x:Key="Color.Text">#FF22252B</Color>
+    <Color x:Key="Color.Sub">#FF5B606B</Color>
+    <Color x:Key="Color.Accent">#FF5566C0</Color>
+    <Color x:Key="Color.OnAccent">#FFFFFFFF</Color>
+    <Color x:Key="Color.Icon">#FF4C5CB5</Color>
+    <Color x:Key="Color.Chip">#FFE9EBF2</Color>
+    <Color x:Key="Color.ChipHover">#FFDFE2EC</Color>
+    <Color x:Key="Color.Hover">#FFE5E8F3</Color>
+    <Color x:Key="Color.Sel">#FFDDE0F1</Color>
+    <Color x:Key="Color.Edge">#171C232F</Color>
+    <Color x:Key="Color.Track">#FFD5D9DF</Color>
+    <Color x:Key="Color.PillText">#FF555A66</Color>
+    <Color x:Key="Color.PillBackground">#FFE9EBF2</Color>
+    <Color x:Key="Color.Success">#FF2C7044</Color>
+    <Color x:Key="Color.SuccessText">#FF2C7044</Color>
+    <Color x:Key="Color.SuccessBackground">#262C7044</Color>
+    <Color x:Key="Color.Warning">#FF7A5A0C</Color>
+    <Color x:Key="Color.WarningBackground">#2680600F</Color>
+    <Color x:Key="Color.Error">#FFA83C33</Color>
+    <Color x:Key="Color.Backdrop">#6630363F</Color>
+    <Color x:Key="Color.WindowBackground">#FFEEF0F5</Color>
+    <Color x:Key="Color.Panel">#FFFAFBFD</Color>
+    <Color x:Key="Color.Modal">#FFFAFBFD</Color>
+    <Color x:Key="Color.GoBorder">#1FFFFFFF</Color>
+    <Color x:Key="Color.GoHoverOverlay">#1FFFFFFF</Color>
+    <Color x:Key="Color.SwitchKnob">#FFFFFFFF</Color>
+    <Color x:Key="Color.Tile1">#FF4C5CB5</Color>
+    <Color x:Key="Color.Tile2">#FF6F4BA8</Color>
+    <Color x:Key="Color.Tile3">#FFA8446A</Color>
+    <Color x:Key="Color.Tile4">#FFA8503F</Color>
+    <Color x:Key="Color.Tile5">#FF7A6212</Color>
+    <Color x:Key="Color.Tile6">#FF3C7550</Color>
+    <Color x:Key="Color.Tile7">#FF25708C</Color>
+    <Color x:Key="Color.Tile8">#FF8A5A20</Color>
+
+    <SolidColorBrush x:Key="Brush.Text" Color="{StaticResource Color.Text}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Sub" Color="{StaticResource Color.Sub}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Accent" Color="{StaticResource Color.Accent}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.OnAccent" Color="{StaticResource Color.OnAccent}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Icon" Color="{StaticResource Color.Icon}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Chip" Color="{StaticResource Color.Chip}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.ChipHover" Color="{StaticResource Color.ChipHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Hover" Color="{StaticResource Color.Hover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Sel" Color="{StaticResource Color.Sel}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Edge" Color="{StaticResource Color.Edge}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Track" Color="{StaticResource Color.Track}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.PillText" Color="{StaticResource Color.PillText}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.PillBackground" Color="{StaticResource Color.PillBackground}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Success" Color="{StaticResource Color.Success}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.SuccessText" Color="{StaticResource Color.SuccessText}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.SuccessBackground" Color="{StaticResource Color.SuccessBackground}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Warning" Color="{StaticResource Color.Warning}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.WarningBackground" Color="{StaticResource Color.WarningBackground}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Error" Color="{StaticResource Color.Error}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Backdrop" Color="{StaticResource Color.Backdrop}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.WindowBackground" Color="{StaticResource Color.WindowBackground}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Panel" Color="{StaticResource Color.Panel}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Modal" Color="{StaticResource Color.Modal}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.GoBorder" Color="{StaticResource Color.GoBorder}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.GoHoverOverlay" Color="{StaticResource Color.GoHoverOverlay}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.SwitchKnob" Color="{StaticResource Color.SwitchKnob}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Tile1" Color="{StaticResource Color.Tile1}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Tile2" Color="{StaticResource Color.Tile2}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Tile3" Color="{StaticResource Color.Tile3}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Tile4" Color="{StaticResource Color.Tile4}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Tile5" Color="{StaticResource Color.Tile5}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Tile6" Color="{StaticResource Color.Tile6}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Tile7" Color="{StaticResource Color.Tile7}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Brush.Tile8" Color="{StaticResource Color.Tile8}" po:Freeze="True" />
+</ResourceDictionary>

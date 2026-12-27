@@ -1,0 +1,3 @@
+# ADR-014: the only pairs "banned Win32 API + file" allowed by CheckBannedNativeApis. Format: <API>;<path relative to the project>.
+# A new line is a safety decision: it fails AllowedNativeApiExceptions_AreExactlyTheApproved until the safety review changes that test.
+MoveFileExW;Interop/PendingFileRenameNative.cs

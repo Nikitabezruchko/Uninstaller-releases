@@ -1,0 +1,470 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+using Uninstaller.Core.Abstractions;
+using Uninstaller.Core.Anchors;
+using Uninstaller.Core.Findings;
+using Uninstaller.Core.Journal;
+using Uninstaller.Core.Paths;
+using Uninstaller.Core.Quarantine;
+using Uninstaller.Core.Safety;
+using Uninstaller.Core.Scanning;
+
+namespace Uninstaller.Core.Removal;
+
+public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISystemEnvironment environment,
+    PathNormalizer normalizer, ISafetyGuard guard, IQuarantineStore quarantine, IJournal journal,
+    IEnumerable<IRemovalHandler> handlers, ILogger<RemovalExecutor> log, PendingRebootQuarantine? pending = null) : IRemovalExecutor
+{
+    private readonly IRemovalHandler[] _handlers = [.. handlers];
+
+    public Task<RemovalSummary> ExecuteAsync(RemovalPlan plan, ForeignInstallIndex? index,
+        IProgress<RemovalProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        Task.Run(() => ExecutePlanAsync(plan, index, progress, cancellationToken));
+
+    private async Task<RemovalSummary> ExecutePlanAsync(RemovalPlan plan, ForeignInstallIndex? index,
+        IProgress<RemovalProgress>? progress, CancellationToken token)
+    {
+        // F-055 FR-2: the permanent mode is accepted only with the one-time consent of exactly this selection and a confirmed reason.
+        var permanent = plan.Mode == QuarantineMode.PermanentByUserChoice && plan.Consent is { } consent
+            && consent.Matches(plan.Selected) && PermanentDeleteGate.Assess(plan.Selected, consent.Assessment.ThresholdBytes, consent.Assessment.QuarantineDisabled) == consent.Assessment
+            && PermanentDeleteGate.Warrants(plan.Selected, consent.Assessment)
+            && consent.TryUse() ? consent : null;
+        if ((plan.Mode != QuarantineMode.Quarantine && permanent is null) || plan.Selected.IsDefaultOrEmpty)
+        {
+            return new([], Totals([]), new Dictionary<RemovalTarget, RemovalTotals>(), false,
+                plan.Mode == QuarantineMode.Quarantine ? null : "UnsupportedMode");
+        }
+
+        var audit = new RemovalJournal(journal, quarantine, permanent);
+        var content = index?.Targets == plan.Targets
+            ? new RemovalContent(files, registry, environment, normalizer, guard, index, plan.Selected, log, plan.ExpectedKeys) : null;
+        var run = new Run(files, _handlers, audit, content, plan, pending, permanent, log);
+        var items = new RemovalItemResult[plan.Selected.Length];
+        var clock = Stopwatch.StartNew();
+        var last = TimeSpan.Zero;
+        var current = 0;
+        var cancelled = false;
+        string? failure = null;
+        try
+        {
+            foreach (var i in Enumerable.Range(0, items.Length).OrderBy(n => Order(plan.Selected[n].Target)))
+            {
+                var finding = plan.Selected[i];
+                if (failure is null && token.IsCancellationRequested)
+                {
+                    cancelled = true;
+                }
+
+                var outcome = failure is not null || cancelled
+                    ? new RemovalOutcome(RemovalStatus.NotExecuted, failure ?? "Cancelled")
+                    : await run.ItemAsync(finding);
+                if (!audit.Unavailable && !await audit.ItemAsync(JournalActionKind.RemovalItemResult, finding, finding.Target,
+                        (outcome.Status == RemovalStatus.NotExecuted ? null : run.Size) ?? finding.SizeBytes ?? 0, outcome)
+                    && outcome.Status is RemovalStatus.AlreadyAbsent or RemovalStatus.Skipped)
+                {
+                    outcome = JournalFailure;
+                }
+
+                if (audit.Unavailable || outcome.StopOperation)
+                {
+                    failure = audit.Unavailable ? "JournalUnavailable" : "ManifestWriteFailed";
+                }
+
+                items[i] = new(finding, outcome.Status, outcome.ReasonCode, outcome.MovedBytes, outcome.Moved, outcome.Remaining, outcome.Detail);
+                current++;
+                if (progress is not null && (current == items.Length || clock.Elapsed - last >= TimeSpan.FromMilliseconds(50)))
+                {
+                    try
+                    {
+                        progress.Report(new(current, items.Length, finding.Target));
+                    }
+                    catch (Exception e)
+                    {
+                        log.LogWarning(e, "Removal progress observer failed.");
+                    }
+
+                    last = clock.Elapsed;
+                }
+            }
+        }
+        finally
+        {
+            await audit.FinishAsync(items.OfType<RemovalItemResult>(), cancelled, failure);
+        }
+
+        IReadOnlyDictionary<RemovalTarget, ErasureTotals> erasure = new Dictionary<RemovalTarget, ErasureTotals>();
+        if (permanent is { Assessment.QuarantineDisabled: true })
+        {
+            (erasure, items) = await OwnRunErasure.RunAsync(files, quarantine, audit.Operations, permanent.Identities, items,
+                !cancelled && failure is null && !audit.Unavailable, log, token, progress);
+        }
+
+        var byTarget = items.GroupBy(i => i.Finding.Owner).ToDictionary(g => g.Key, g => Totals(g));
+        return new(items, Totals(items), byTarget, cancelled, audit.Unavailable ? "JournalUnavailable" : failure,
+            erasure.Values.Sum(e => e.Kept), erasure.Values.Sum(e => e.AfterReboot), erasure.Values.Sum(e => e.ErasedBytes))
+        {
+            Erasure = erasure,
+        };
+    }
+
+    private static int Order(FindingTarget target) => target switch
+    {
+        ServiceTarget => 0,
+        ScheduledTaskTarget => 1,
+        FirewallRuleTarget => 2,
+
+        // F-036 FR-4: an association reset goes BEFORE the removal of its ProgID tree (keys, 5).
+        AssociationResetTarget => 3,
+
+        // F-031: App Paths "Path" before the default value of its entry (FR-2); a SharedDLLs counter after its file (FR-3).
+        RegistryValueTarget v when SharedRegistryLocations.IsAppPathsPath(v.Key, v.ValueName) => 3,
+        RegistryValueTarget v when SharedRegistryLocations.Classify(v.Key) == SharedLocation.AppPathsEntry && v.ValueName.Length == 0 => 5,
+        RegistryValueTarget v when SharedRegistryLocations.Classify(v.Key) == SharedLocation.SharedDlls => 7,
+
+        // F-034 FR-4: a StartupApproved mark goes after every source (values 4, keys 5, files 6).
+        RegistryValueTarget v when StartupLocations.MarkKindOf(v.Key) is not null => 7,
+        RegistryValueTarget => 4,
+        RegistryKeyTarget => 5,
+        FileSystemTarget => 6,
+        _ => 8,
+    };
+
+    internal static RemovalTotals Totals(IEnumerable<RemovalItemResult> items)
+    {
+        var counts = Enum.GetValues<RemovalStatus>().ToDictionary(s => s, _ => 0);
+        long bytes = 0;
+        foreach (var item in items)
+        {
+            counts[item.Status]++;
+            bytes += item.MovedBytes;
+        }
+
+        return new(counts, bytes);
+    }
+
+    private static RemovalOutcome JournalFailure => new(RemovalStatus.Failed, "JournalUnavailable", StopOperation: true);
+    private static RemovalOutcome Skip(string reason) => new(RemovalStatus.Skipped, reason);
+
+    private sealed class Run(IFileSystem fs, IRemovalHandler[] handlers, RemovalJournal audit, RemovalContent? content, RemovalPlan plan,
+        PendingRebootQuarantine? pending, PermanentDeleteConsent? consent, ILogger log)
+    {
+        private static bool Gone(RemovalStatus status) => status is RemovalStatus.Quarantined or RemovalStatus.DeletedPermanently;
+
+        private readonly Dictionary<FindingTarget, RemovalOutcome> _attempts = [];
+        private readonly List<FindingTarget> _movedTrees = [];
+        private readonly FindingTarget[] _blocked = plan.Selected.Where(f => !f.IsSelectable).Select(f => f.Target).ToArray();
+        public long? Size { get; private set; }
+
+        public async Task<RemovalOutcome> ItemAsync(Finding finding)
+        {
+            Size = null;
+            if (content is null)
+            {
+                return Skip("MissingSafetyData");
+            }
+
+            if (!finding.IsSelectable)
+            {
+                return Skip("NotSelectable");
+            }
+
+            if (!plan.Targets.Contains(finding.Owner))
+            {
+                return Skip("UnknownOwner");
+            }
+
+            // F-034 FR-4: a StartupApproved mark only after its source was moved to quarantine in THIS run; otherwise it stays.
+            if (finding.Target is RegistryValueTarget mark && StartupLocations.MarkKindOf(mark.Key) is { } kind && !SourceQuarantined(finding, mark, kind))
+            {
+                return Skip("SourceKept");
+            }
+
+            return await AttemptAsync(finding, finding.Target, child: false);
+        }
+
+        private bool SourceQuarantined(Finding finding, RegistryValueTarget mark, StartupMarkKind kind)
+        {
+            var proof = finding.Evidence.FirstOrDefault(e => e.Kind == EvidenceKind.StartupMark && e.Program == finding.Owner.Program && e.Data.ContainsKey(EvidenceDataKeys.SourceLocation));
+            if (proof is null)
+            {
+                return false;
+            }
+
+            var location = proof.Data[EvidenceDataKeys.SourceLocation];
+            return _attempts.Any(a => Gone(a.Value.Status) && a.Key switch
+            {
+                FileSystemTarget f => kind == StartupMarkKind.StartupFolder && f.Path.Value.Equals(location, StringComparison.OrdinalIgnoreCase),
+                RegistryValueTarget v => kind != StartupMarkKind.StartupFolder && v.Key.Hive == mark.Key.Hive
+                    && v.Key.PhysicalSubKey.Equals(location, StringComparison.OrdinalIgnoreCase)
+                    && v.ValueName.Equals(mark.ValueName, StringComparison.OrdinalIgnoreCase),
+                _ => false,
+            });
+        }
+
+        private async Task<RemovalOutcome> AttemptAsync(Finding finding, FindingTarget target, bool child,
+            FileObjectIdentity? expected = null)
+        {
+            if (_blocked.Any(t => target == t || RemovalContent.Inside(target, t)))
+            {
+                return Skip("NotSelectable");
+            }
+
+            if (_attempts.TryGetValue(target, out var previous))
+            {
+                return Gone(previous.Status)
+                    ? new(RemovalStatus.AlreadyAbsent) : previous with { Moved = 0, MovedBytes = 0 };
+            }
+
+            if (_movedTrees.Any(t => RemovalContent.Inside(target, t)))
+            {
+                return new(RemovalStatus.AlreadyAbsent);
+            }
+
+            RemovalOutcome result;
+            try
+            {
+                var handler = handlers.FirstOrDefault(h => h.CanHandle(target));
+                if (handler is null)
+                {
+                    return Skip("UnsupportedKind");
+                }
+
+                var inspection = content!.Inspect(finding, target, child, expected);
+                if (!child)
+                {
+                    Size = inspection.Action?.SizeBytes;
+                }
+
+                if (!child && finding.Contents?.Mode == ContentMode.ElementWise && !inspection.Children.IsDefault)
+                {
+                    result = await ChildrenAsync(finding, inspection, handler);
+                }
+                else if (inspection.Refusal is { } refusal)
+                {
+                    result = refusal;
+                }
+                else
+                {
+                    var action = inspection.Action!;
+                    if (action.Kind is QuarantineItemKind.Directory or QuarantineItemKind.RegistryKey
+                        && finding.Contents?.Mode == ContentMode.Whole && !child
+                        && inspection.Children.Any(t => _attempts.ContainsKey(t) || _blocked.Contains(t)))
+                    {
+                        return Skip("ObjectChanged");
+                    }
+
+                    result = await ActAsync(action, handler);
+                    if (!child && action.Kind == QuarantineItemKind.Directory && !inspection.Children.IsDefaultOrEmpty
+                        && result is { Status: RemovalStatus.Failed, ReasonCode: "Busy" or "AccessDenied", StopOperation: false }
+                        && !audit.Unavailable)
+                    {
+                        result = await ChildrenAsync(finding, inspection, handler);
+                    }
+                }
+            }
+            catch (SystemIoException e) when (e.Kind == IoErrorKind.AccessDenied)
+            {
+                result = new(RemovalStatus.Failed, "AccessDenied");
+            }
+            catch (Exception e)
+            {
+                result = CheckFailed(e, target);
+            }
+
+            _attempts[target] = result;
+            if (Gone(result.Status) && (child || finding.Contents?.Mode != ContentMode.ElementWise)
+                && target is FileSystemTarget { IsDirectory: true } or RegistryKeyTarget)
+            {
+                _movedTrees.Add(target);
+            }
+
+            return result;
+        }
+
+        private async Task<RemovalOutcome> ChildrenAsync(Finding finding, Inspection inspection, IRemovalHandler handler)
+        {
+            var moved = 0;
+            var remaining = 0;
+            long bytes = 0;
+            var waiting = 0;
+            RemovalOutcome? problem = null;
+            bool Eligible(FindingTarget c) => RemovalContent.Inside(c, finding.Target) && !finding.Contents!.Excluded.Any(e =>
+                c == e.Target || RemovalContent.Inside(c, e.Target));
+            for (var n = 0; n < inspection.Children.Length; n++)
+            {
+                var child = inspection.Children[n];
+
+                if (!Eligible(child))
+                {
+                    continue;
+                }
+
+                var id = child is FileSystemTarget file ? inspection.Identities?.GetValueOrDefault(file.Path.Value) : null;
+                var outcome = await AttemptAsync(finding, child, true, id);
+                moved += outcome.Moved;
+                bytes += outcome.MovedBytes;
+                if (outcome.Status == RemovalStatus.PendingReboot)
+                {
+                    waiting++;
+                }
+
+                if (outcome.Status is RemovalStatus.Failed or RemovalStatus.Skipped)
+                {
+                    if (outcome.ReasonCode != "NotEmpty")
+                    {
+                        remaining++;
+                        problem ??= outcome;
+                    }
+
+                    if (!audit.Unavailable && !_attemptedAction.Contains(child))
+                    {
+                        await audit.ItemAsync(JournalActionKind.RemovalActionResult, finding, child, 0, outcome);
+                    }
+                }
+
+                if (outcome.StopOperation || audit.Unavailable)
+                {
+                    return new(RemovalStatus.Failed, moved > 0 ? "Partial" : outcome.ReasonCode, bytes, moved, remaining, true);
+                }
+            }
+
+            var parent = inspection.Refusal ?? Skip("NotEmpty");
+            if (problem is null && inspection.Action is { } root)
+            {
+                try
+                {
+                    var empty = content!.Inspect(finding, finding.Target, child: true, root.Identity);
+                    parent = empty.Refusal ?? await ActAsync(empty.Action!, handler);
+                }
+                catch (Exception e)
+                {
+                    parent = CheckFailed(e, finding.Target);
+                }
+            }
+
+            // F-053: files waiting for the reboot keep their folder in place; nothing else went wrong. Remaining = the waiting files.
+            if (waiting > 0 && problem is null && parent.Status != RemovalStatus.Failed)
+            {
+                return new(RemovalStatus.PendingReboot, MovedBytes: bytes, Moved: moved, Remaining: waiting, StopOperation: parent.StopOperation);
+            }
+
+            // An ElementWise container may stay by design. A Whole fallback must account for its root too.
+            var incomplete = finding.Contents!.Mode == ContentMode.Whole && parent.Status == RemovalStatus.Skipped;
+            if (problem is not null || parent.Status == RemovalStatus.Failed || incomplete)
+            {
+                var error = problem ?? parent;
+                return moved == 0 ? error : new(RemovalStatus.Failed, "Partial", bytes, moved, Math.Max(1, remaining), error.StopOperation);
+            }
+
+            return moved == 0 ? parent : new(RemovalStatus.Quarantined, MovedBytes: bytes,
+                Moved: moved + parent.Moved, StopOperation: parent.StopOperation);
+        }
+
+        /// <summary>F-055 FR-3 / S1-1: only a top-level FILE or link whose identity equals the one in the consent (read at the question; quarantine off: at the end of the scan) is deleted
+        /// permanently; no record -> quarantine (restorable); another object at the path -> skipped. Folders and their content never.
+        /// With the quarantine switched off (P-77) nothing is deleted here: everything is moved and erased by <see cref="OwnRunErasure"/>.</summary>
+        private RemovalOutcome? PermanentGate(ref RemovalAction action)
+        {
+            if (consent is null || action.Target != action.Finding.Target || action.Target is not FileSystemTarget { IsDirectory: false } file
+                || action.Kind is not (QuarantineItemKind.File or QuarantineItemKind.Link)
+                || !consent.Identities.TryGetValue(file.Path.Value, out var seen))
+            {
+                return null;
+            }
+
+            if (action.Identity != seen)
+            {
+                return Skip("ObjectChanged");
+            }
+
+            action = action with { Permanent = !consent.Assessment.QuarantineDisabled };
+            return null;
+        }
+
+        /// <summary>P-77: only the very file recorded in the consent of a switched-off quarantine is marked for erasing after the reboot.</summary>
+        private bool ErasedAfterReboot(RemovalAction action) => consent is { Assessment.QuarantineDisabled: true }
+            && action.Target is FileSystemTarget file && action.Identity is { } now && consent.Identities.TryGetValue(file.Path.Value, out var seen)
+            && now.VolumeSerialNumber == seen.VolumeSerialNumber && now.FileId == seen.FileId;
+
+        private readonly HashSet<FindingTarget> _attemptedAction = [];
+
+        private async Task<RemovalOutcome> ActAsync(RemovalAction action, IRemovalHandler handler)
+        {
+            var finding = action.Finding;
+            var target = action.Target;
+            _attemptedAction.Add(target);
+            RemovalOutcome result;
+            try
+            {
+                var session = await audit.StartAsync(finding.Owner);
+                if (session is null || !await audit.ItemAsync(JournalActionKind.RemovalPlanned, finding, target, action.SizeBytes, null))
+                {
+                    return JournalFailure;
+                }
+
+                result = CheckIdentity(action) ?? PermanentGate(ref action) ?? await handler.RemoveAsync(action, session);
+                if (pending is not null && result is { Status: RemovalStatus.Failed, ReasonCode: "Busy", StopOperation: false }
+                    && target is FileSystemTarget { IsDirectory: false } && action.Identity is not null && action.Kind == QuarantineItemKind.File)
+                {
+                    result = await PendingAsync(action, session);
+                }
+            }
+            catch (Exception e)
+            {
+                log.LogError(e, "Removal: the handler of {Target} failed.", target);
+                result = new(RemovalStatus.Failed, "HandlerFailed");
+            }
+
+            await audit.ItemAsync(JournalActionKind.RemovalActionResult, finding, target, action.SizeBytes, result);
+            return result;
+        }
+
+        /// <summary>F-053 FR-1: only a confirmed lock (Busy — an access error is not one). F-049 is repeated on the same file and identity.</summary>
+        private async Task<RemovalOutcome> PendingAsync(RemovalAction action, QuarantineSession session)
+        {
+            try
+            {
+                var again = content!.Inspect(action.Finding, action.Target, child: true, action.Identity);
+                if (again.Refusal is { } refusal)
+                {
+                    return refusal;
+                }
+
+                var outcome = await pending!.TryScheduleAsync(again.Action!, session, eraseAfterReboot: ErasedAfterReboot(again.Action!));
+
+                // R1-6: the stage "requested" gets its own journal record (how the call ended, what the queue showed).
+                if (outcome.Detail is not null)
+                {
+                    await audit.ItemAsync(JournalActionKind.PendingRebootMove, action.Finding, action.Target, action.SizeBytes, outcome);
+                    outcome = outcome with { Detail = null };
+                }
+
+                return outcome;
+            }
+            catch (Exception e)
+            {
+                return CheckFailed(e, action.Target);
+            }
+        }
+
+        /// <summary>Any doubt = the object stays (S-14); the reason goes to the diagnostic log.</summary>
+        private RemovalOutcome CheckFailed(Exception e, FindingTarget target)
+        {
+            log.LogWarning(e, "Removal: {Target} cannot be checked; it stays.", target);
+            return Skip("CheckFailed");
+        }
+
+        private RemovalOutcome? CheckIdentity(RemovalAction action)
+        {
+            try
+            {
+                return action.Target is FileSystemTarget file && fs.GetQuarantineSourceIdentity(file.Path.Value) != action.Identity
+                    ? Skip("ObjectChanged") : null;
+            }
+            catch (Exception e)
+            {
+                return CheckFailed(e, action.Target);
+            }
+        }
+    }
+}

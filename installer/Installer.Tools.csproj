@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ADR-017: only restores the Inno Setup compiler into the NuGet cache; nothing is built. Not part of Uninstaller.slnx. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- safety-1 O-6: packages.lock.json pins the content hash; build.ps1 restores in locked mode. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Tools.InnoSetup" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

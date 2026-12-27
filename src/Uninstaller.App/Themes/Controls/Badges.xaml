@@ -1,0 +1,54 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <DataTemplate x:Key="Badge.Text">
+        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"
+                   Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource TemplatedParent}}"
+                   FontFamily="{Binding Path=(TextElement.FontFamily), RelativeSource={RelativeSource TemplatedParent}}"
+                   FontSize="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource TemplatedParent}}"
+                   FontWeight="{Binding Path=(TextElement.FontWeight), RelativeSource={RelativeSource TemplatedParent}}" />
+    </DataTemplate>
+
+    <Style x:Key="Badge.Status" TargetType="ContentControl">
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Background" Value="{DynamicResource Brush.PillBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.PillText}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontFamily" Value="{DynamicResource Font.Ui}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="ContentTemplate" Value="{StaticResource Badge.Text}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10">
+                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Badge.Confidence.High" TargetType="ContentControl" BasedOn="{StaticResource Badge.Status}">
+        <Setter Property="Background" Value="{DynamicResource Brush.SuccessBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.SuccessText}" />
+    </Style>
+
+    <Style x:Key="Badge.Confidence.Medium" TargetType="ContentControl" BasedOn="{StaticResource Badge.Status}">
+        <Setter Property="Background" Value="{DynamicResource Brush.WarningBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+    </Style>
+
+    <Style x:Key="Badge.Confidence.Low" TargetType="ContentControl" BasedOn="{StaticResource Badge.Status}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Sub}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Sub}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+</ResourceDictionary>

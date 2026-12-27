@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="BannedSymbols.txt" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Uninstaller.App/Uninstaller.App.csproj" />
+    <Project Path="src/Uninstaller.Core/Uninstaller.Core.csproj" />
+    <Project Path="src/Uninstaller.Platform/Uninstaller.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <File Path="tests/Directory.Build.props" />
+    <Project Path="tests/Uninstaller.App.Tests/Uninstaller.App.Tests.csproj" />
+    <Project Path="tests/Uninstaller.Core.Tests/Uninstaller.Core.Tests.csproj" />
+    <Project Path="tests/Uninstaller.Platform.IntegrationTests/Uninstaller.Platform.IntegrationTests.csproj" />
+    <Project Path="tests/Uninstaller.Testing/Uninstaller.Testing.csproj" />
+    <Project Path="tests/Uninstaller.ProcessHelper/Uninstaller.ProcessHelper.csproj" />
+  </Folder>
+</Solution>

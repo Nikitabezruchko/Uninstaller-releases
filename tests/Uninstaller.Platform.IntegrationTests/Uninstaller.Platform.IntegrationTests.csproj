@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- Raw Win32 setup helpers of the S-17 sandbox (junctions, registry links, subst). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="NSubstitute.Analyzers.CSharp" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\Uninstaller.Core\Uninstaller.Core.csproj" />
+    <ProjectReference Include="..\..\src\Uninstaller.Platform\Uninstaller.Platform.csproj" />
+    <ProjectReference Include="..\Uninstaller.Testing\Uninstaller.Testing.csproj" />
+    <ProjectReference Include="..\Uninstaller.ProcessHelper\Uninstaller.ProcessHelper.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- F-003 FR-14: the contract test set shared with Core.Tests (sources, not a project). -->
+    <Compile Include="..\Uninstaller.Contracts\**\*.cs" Link="Contracts\Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="CopyProcessHelper" AfterTargets="Build">
+    <ItemGroup>
+      <HelperFiles Include="..\Uninstaller.ProcessHelper\bin\$(Configuration)\net10.0\Uninstaller.ProcessHelper.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(HelperFiles)" DestinationFolder="$(TargetDir)ProcessHelper" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

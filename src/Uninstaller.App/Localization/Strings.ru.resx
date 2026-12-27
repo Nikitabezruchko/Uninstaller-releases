@@ -1,0 +1,1832 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian UI strings (F-006 FR-1): the same keys and placeholders as Strings.resx. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MainWindow.Title" xml:space="preserve">
+    <value>Деинсталлятор</value>
+  </data>
+  <data name="Size.B" xml:space="preserve">
+    <value>Б</value>
+  </data>
+  <data name="Size.KB" xml:space="preserve">
+    <value>КБ</value>
+  </data>
+  <data name="Size.MB" xml:space="preserve">
+    <value>МБ</value>
+  </data>
+  <data name="Size.GB" xml:space="preserve">
+    <value>ГБ</value>
+  </data>
+  <data name="Size.TB" xml:space="preserve">
+    <value>ТБ</value>
+  </data>
+  <data name="Programs.Count.One" xml:space="preserve">
+    <value>{0} программа</value>
+  </data>
+  <data name="Programs.Count.Few" xml:space="preserve">
+    <value>{0} программы</value>
+  </data>
+  <data name="Programs.Count.Many" xml:space="preserve">
+    <value>{0} программ</value>
+  </data>
+  <data name="Enum.AppTheme.Dark" xml:space="preserve">
+    <value>Тёмная</value>
+  </data>
+  <data name="Enum.AppTheme.Light" xml:space="preserve">
+    <value>Светлая</value>
+  </data>
+  <data name="Enum.AppTheme.System" xml:space="preserve">
+    <value>Как в Windows</value>
+  </data>
+  <data name="Enum.AppLanguage.Ru" xml:space="preserve">
+    <value>Русский</value>
+  </data>
+  <data name="Enum.AppLanguage.En" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Enum.AppLanguage.De" xml:space="preserve">
+    <value>Deutsch</value>
+  </data>
+  <data name="Enum.AppLanguage.Es" xml:space="preserve">
+    <value>Español</value>
+  </data>
+  <data name="Enum.AppLanguage.Fr" xml:space="preserve">
+    <value>Français</value>
+  </data>
+  <data name="Enum.AppLanguage.Uk" xml:space="preserve">
+    <value>Українська</value>
+  </data>
+  <data name="Window.Minimize" xml:space="preserve">
+    <value>Свернуть</value>
+  </data>
+  <data name="Window.Maximize" xml:space="preserve">
+    <value>Развернуть</value>
+  </data>
+  <data name="Window.Restore" xml:space="preserve">
+    <value>Восстановить</value>
+  </data>
+  <data name="Window.Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="Dialog.Ok" xml:space="preserve">
+    <value>ОК</value>
+  </data>
+  <data name="Dialog.Cancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="Dialog.Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Произошла ошибка</value>
+  </data>
+  <data name="Error.Message" xml:space="preserve">
+    <value>В приложении произошла непредвиденная ошибка. Подробности сохранены в журнале.</value>
+  </data>
+  <data name="Error.LogsPath" xml:space="preserve">
+    <value>Папка журнала: {0}</value>
+  </data>
+  <data name="Error.OpenLogs" xml:space="preserve">
+    <value>Открыть папку журнала</value>
+  </data>
+  <data name="Error.Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="Startup.LaunchBlocked" xml:space="preserve">
+    <value>Запуск заблокирован. Возможно, Uninstaller уже открыт.</value>
+  </data>
+  <data name="Startup.Visibility" xml:space="preserve">
+    <value>Какие программы видны?</value>
+  </data>
+  <data name="Startup.OtherAdministrator" xml:space="preserve">
+    <value>Приложение запущено от имени другого администратора. Видны общие программы и программы этого администратора. Программы, установленные только для вашей учётной записи, и их остатки не видны.</value>
+  </data>
+  <data name="Startup.UnknownAccount" xml:space="preserve">
+    <value>Не удалось определить владельца сеанса Windows. Программы, установленные только для вашей учётной записи, и их остатки могут быть не видны.</value>
+  </data>
+  <data name="Startup.Understood" xml:space="preserve">
+    <value>Понятно</value>
+  </data>
+  <data name="Startup.Failure" xml:space="preserve">
+    <value>Не удалось запустить Uninstaller. Подробности — в папке журнала: {0}</value>
+  </data>
+  <data name="Programs.Column.Name" xml:space="preserve">
+    <value>Название</value>
+  </data>
+  <data name="Programs.Column.Publisher" xml:space="preserve">
+    <value>Издатель</value>
+  </data>
+  <data name="Programs.Column.Size" xml:space="preserve">
+    <value>Размер</value>
+  </data>
+  <data name="Programs.Column.Date" xml:space="preserve">
+    <value>Дата установки</value>
+  </data>
+  <data name="Programs.Loading" xml:space="preserve">
+    <value>Загрузка программ…</value>
+  </data>
+  <data name="Programs.Empty" xml:space="preserve">
+    <value>Программы не найдены</value>
+  </data>
+  <data name="Programs.Error" xml:space="preserve">
+    <value>Не удалось прочитать список программ</value>
+  </data>
+  <data name="Programs.Retry" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
+  <data name="Programs.NoMatches" xml:space="preserve">
+    <value>Ничего не найдено по запросу «{0}»</value>
+  </data>
+  <data name="Badge.Launcher" xml:space="preserve">
+    <value>Лаунчер</value>
+  </data>
+  <data name="Badge.AntiCheat" xml:space="preserve">
+    <value>Античит</value>
+  </data>
+  <data name="Badge.X86" xml:space="preserve">
+    <value>32-бит</value>
+  </data>
+  <data name="Badge.New" xml:space="preserve">
+    <value>Новое</value>
+  </data>
+  <data name="Badge.Missing" xml:space="preserve">
+    <value>Нет на диске</value>
+  </data>
+  <data name="Search.Placeholder" xml:space="preserve">
+    <value>Поиск</value>
+  </data>
+  <data name="Search.Clear" xml:space="preserve">
+    <value>Очистить поиск</value>
+  </data>
+  <data name="Sort.Descending" xml:space="preserve">
+    <value>По убыванию</value>
+  </data>
+  <data name="Inspector.Empty" xml:space="preserve">
+    <value>Выберите программу в списке</value>
+  </data>
+  <data name="Inspector.Badge.Missing" xml:space="preserve">
+    <value>Нет на диске</value>
+  </data>
+  <data name="Inspector.Badge.System" xml:space="preserve">
+    <value>Системная</value>
+  </data>
+  <data name="Inspector.Badge.Hidden" xml:space="preserve">
+    <value>Скрытая</value>
+  </data>
+  <data name="Inspector.Badge.Store" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Inspector.Badge.Program" xml:space="preserve">
+    <value>Программа</value>
+  </data>
+  <data name="Inspector.Metric.Version" xml:space="preserve">
+    <value>Версия</value>
+  </data>
+  <data name="Inspector.Metric.Size" xml:space="preserve">
+    <value>Размер</value>
+  </data>
+  <data name="Inspector.Metric.Date" xml:space="preserve">
+    <value>Дата установки</value>
+  </data>
+  <data name="Inspector.Metric.Installer" xml:space="preserve">
+    <value>Установщик</value>
+  </data>
+  <data name="Inspector.Metric.Msi" xml:space="preserve">
+    <value>Состояние MSI</value>
+  </data>
+  <data name="Inspector.Installer.Msi" xml:space="preserve">
+    <value>MSI</value>
+  </data>
+  <data name="Inspector.Installer.Store" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Inspector.Installer.InnoSetup" xml:space="preserve">
+    <value>Inno Setup</value>
+  </data>
+  <data name="Inspector.Installer.Nsis" xml:space="preserve">
+    <value>NSIS</value>
+  </data>
+  <data name="Inspector.Installer.InstallShield" xml:space="preserve">
+    <value>InstallShield</value>
+  </data>
+  <data name="Inspector.Installer.Burn" xml:space="preserve">
+    <value>WiX Burn</value>
+  </data>
+  <data name="Inspector.Installer.Scoop" xml:space="preserve">
+    <value>Scoop</value>
+  </data>
+  <data name="Inspector.Installer.Chocolatey" xml:space="preserve">
+    <value>Chocolatey</value>
+  </data>
+  <data name="Inspector.Installer.Unknown" xml:space="preserve">
+    <value>Не определён</value>
+  </data>
+  <data name="Inspector.Msi.Registered" xml:space="preserve">
+    <value>Зарегистрирован</value>
+  </data>
+  <data name="Inspector.Msi.NotRegistered" xml:space="preserve">
+    <value>Не зарегистрирован</value>
+  </data>
+  <data name="Inspector.Msi.NotChecked" xml:space="preserve">
+    <value>Не проверено</value>
+  </data>
+  <data name="Inspector.Metric.LastUsed" xml:space="preserve">
+    <value>Открывали</value>
+  </data>
+  <data name="Inspector.Ago.Today" xml:space="preserve">
+    <value>сегодня</value>
+  </data>
+  <data name="Inspector.Ago.Yesterday" xml:space="preserve">
+    <value>вчера</value>
+  </data>
+  <data name="Inspector.Ago.Days" xml:space="preserve">
+    <value>{0} дн. назад</value>
+  </data>
+  <data name="Inspector.Ago.Months" xml:space="preserve">
+    <value>{0} мес. назад</value>
+  </data>
+  <data name="Inspector.Ago.Years" xml:space="preserve">
+    <value>{0} г. назад</value>
+  </data>
+  <data name="Inspector.Signature.By" xml:space="preserve">
+    <value>✓ Подписано: {0}</value>
+  </data>
+  <data name="Inspector.Signature.None" xml:space="preserve">
+    <value>Подпись не найдена</value>
+  </data>
+  <data name="Inspector.Folder" xml:space="preserve">
+    <value>Папка установки</value>
+  </data>
+  <data name="Inspector.Remove" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="Inspector.Tip.Soon" xml:space="preserve">
+    <value>Будет доступно в следующей версии</value>
+  </data>
+  <data name="Inspector.Tip.OpenFolder" xml:space="preserve">
+    <value>Открыть папку</value>
+  </data>
+  <data name="Inspector.Tip.FolderNotSpecified" xml:space="preserve">
+    <value>Папка не указана</value>
+  </data>
+  <data name="Inspector.Tip.FolderNotFound" xml:space="preserve">
+    <value>Папка не найдена</value>
+  </data>
+  <data name="Inspector.Tip.SiteNone" xml:space="preserve">
+    <value>Сайт издателя не указан</value>
+  </data>
+  <data name="Error.OpenFailed.Title" xml:space="preserve">
+    <value>Не удалось открыть</value>
+  </data>
+  <data name="Error.OpenFailed.Message" xml:space="preserve">
+    <value>Не удалось открыть. Подробности — в журнале.</value>
+  </data>
+  <data name="Category.Group" xml:space="preserve">
+    <value>Программы</value>
+  </data>
+  <data name="Category.All" xml:space="preserve">
+    <value>Все программы</value>
+  </data>
+  <data name="Category.Apps" xml:space="preserve">
+    <value>Приложения</value>
+  </data>
+  <data name="Category.EmptyApps" xml:space="preserve">
+    <value>Приложения не найдены</value>
+  </data>
+  <data name="Category.Recent" xml:space="preserve">
+    <value>Недавние</value>
+  </data>
+  <data name="Category.Large" xml:space="preserve">
+    <value>Большие</value>
+  </data>
+  <data name="Category.Games" xml:space="preserve">
+    <value>Игры</value>
+  </data>
+  <data name="Category.Store" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Category.System" xml:space="preserve">
+    <value>Системные</value>
+  </data>
+  <data name="Category.Hidden" xml:space="preserve">
+    <value>Скрытые</value>
+  </data>
+  <data name="Category.New" xml:space="preserve">
+    <value>Новые</value>
+  </data>
+  <data name="Category.Broken" xml:space="preserve">
+    <value>Битые записи</value>
+  </data>
+  <data name="Category.Empty" xml:space="preserve">
+    <value>В этой категории нет программ</value>
+  </data>
+  <data name="Category.EmptyGames" xml:space="preserve">
+    <value>Игры не найдены</value>
+  </data>
+  <data name="Category.StoreFailed" xml:space="preserve">
+    <value>Не удалось загрузить приложения Microsoft Store</value>
+  </data>
+  <data name="Programs.Refresh.Tip" xml:space="preserve">
+    <value>Обновить список (F5)</value>
+  </data>
+  <data name="Programs.Refreshing" xml:space="preserve">
+    <value>Обновление…</value>
+  </data>
+  <data name="Evidence.PathInsideInstallRoot" xml:space="preserve">
+    <value>Внутри папки установки программы</value>
+  </data>
+  <data name="Evidence.ValueReferencesProgramExe" xml:space="preserve">
+    <value>Указывает на исполняемый файл программы</value>
+  </data>
+  <data name="Evidence.MsiProductCode" xml:space="preserve">
+    <value>Код продукта Windows Installer программы</value>
+  </data>
+  <data name="Evidence.PackageFamilyName" xml:space="preserve">
+    <value>Пакет Microsoft Store программы</value>
+  </data>
+  <data name="Evidence.ExactProgramName" xml:space="preserve">
+    <value>Точное имя программы в стандартном расположении</value>
+  </data>
+  <data name="Evidence.ExactPublisherName" xml:space="preserve">
+    <value>Папка или ключ издателя</value>
+  </data>
+  <data name="Evidence.CommonPublisherName" xml:space="preserve">
+    <value>Имя распространённого издателя</value>
+  </data>
+  <data name="Evidence.NameToken" xml:space="preserve">
+    <value>Частичное совпадение имени</value>
+  </data>
+  <data name="Evidence.SaveGameLocation" xml:space="preserve">
+    <value>Расположение сохранений игры</value>
+  </data>
+  <data name="Evidence.SavesContainer" xml:space="preserve">
+    <value>Содержит сохранения игры</value>
+  </data>
+  <data name="Evidence.AntiCheatShared" xml:space="preserve">
+    <value>Общий компонент античита, который использовала удалённая игра</value>
+  </data>
+  <data name="Evidence.SteamEmulatorAppId" xml:space="preserve">
+    <value>AppID эмулятора</value>
+  </data>
+  <data name="Evidence.ElectronUpdaterCache" xml:space="preserve">
+    <value>Папка обновлений, указанная самой программой</value>
+  </data>
+  <data name="Evidence.ElectronUpdaterByName" xml:space="preserve">
+    <value>Папка обновлений с точным названием программы</value>
+  </data>
+  <data name="Evidence.UserConfigFolder" xml:space="preserve">
+    <value>Настройки и данные в папке вашего профиля: там могут быть ваши файлы</value>
+  </data>
+  <data name="Results.Saves.Warning" xml:space="preserve">
+    <value>Сохранения будут перемещены в карантин и удалены безвозвратно после его срока; если карантин выключен в настройках, они удалятся навсегда сразу. Облачные копии (Steam Cloud, Epic, GOG, Ubisoft, Xbox) этой операцией не затрагиваются и могут вернуть данные при следующей установке, но это не гарантировано.</value>
+  </data>
+  <data name="Results.Saves.OneDrive" xml:space="preserve">
+    <value>Синхронизируется с OneDrive: удаление распространится на облако</value>
+  </data>
+  <data name="Evidence.UninstallEntryKey" xml:space="preserve">
+    <value>Запись удаления программы</value>
+  </data>
+  <data name="Evidence.ValueReferencesInstallRoot" xml:space="preserve">
+    <value>Значение указывает в папку установки программы</value>
+  </data>
+  <data name="Evidence.VirtualStoreMirror" xml:space="preserve">
+    <value>Виртуализированная копия папки установки (VirtualStore)</value>
+  </data>
+  <data name="Evidence.ShortcutTargetsProgramFile" xml:space="preserve">
+    <value>Ярлык на файл программы</value>
+  </data>
+  <data name="Evidence.StartupMark" xml:space="preserve">
+    <value>Отметка Windows об автозагрузке программы</value>
+  </data>
+  <data name="Evidence.AssociationHandler" xml:space="preserve">
+    <value>Обработчик типа файла или протокола программы</value>
+  </data>
+  <data name="Evidence.ServiceExecutable" xml:space="preserve">
+    <value>Служба, запускающая файл программы</value>
+  </data>
+  <data name="Evidence.TaskAction" xml:space="preserve">
+    <value>Действие задачи, запускающее файл программы</value>
+  </data>
+  <data name="Evidence.FirewallApplication" xml:space="preserve">
+    <value>Правило брандмауэра для файла программы</value>
+  </data>
+  <data name="Evidence.PathInsideUnconfirmedRoot" xml:space="preserve">
+    <value>Внутри неподтверждённой папки установки</value>
+  </data>
+  <data name="Inspector.Tip.Busy" xml:space="preserve">
+    <value>Идёт удаление другой программы</value>
+  </data>
+  <data name="Confirm.Title" xml:space="preserve">
+    <value>Удалить {0}?</value>
+  </data>
+  <data name="Confirm.Action.Uninstaller" xml:space="preserve">
+    <value>Запустится деинсталлятор программы</value>
+  </data>
+  <data name="Confirm.Action.Scan" xml:space="preserve">
+    <value>Uninstaller найдёт оставшиеся файлы и записи реестра</value>
+  </data>
+  <data name="Confirm.Action.Choose" xml:space="preserve">
+    <value>Вы выберете, что удалить. Удалённое попадёт в карантин, а если карантин выключен в настройках — удалится навсегда</value>
+  </data>
+  <data name="Confirm.WillRun" xml:space="preserve">
+    <value>Будет запущено: {0}</value>
+  </data>
+  <data name="Confirm.Checking" xml:space="preserve">
+    <value>Проверяем деинсталлятор…</value>
+  </data>
+  <data name="Confirm.Remove" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="Confirm.Warning.StoreRefused" xml:space="preserve">
+    <value>Удалить приложение сейчас нельзя. Причина: {0}</value>
+  </data>
+  <data name="Confirm.WillRemovePackage" xml:space="preserve">
+    <value>Будет удалён пакет: {0}</value>
+  </data>
+  <data name="Confirm.Warning.NotFound" xml:space="preserve">
+    <value>Удалить программу сейчас нельзя. Причина: {0}</value>
+  </data>
+  <data name="Confirm.Warning.System" xml:space="preserve">
+    <value>Будет запущен только деинсталлятор. Остатки системных компонентов не ищутся</value>
+  </data>
+  <data name="Confirm.Warning.Forced" xml:space="preserve">
+    <value>Собственный деинсталлятор программы использовать нельзя: {0}. Uninstaller сам найдёт её файлы и записи; часть компонентов может остаться</value>
+  </data>
+  <data name="Confirm.Warning.StartFailed" xml:space="preserve">
+    <value>В прошлый раз деинсталлятор программы не запустился. Uninstaller удалит её без него: сам найдёт файлы и записи; часть компонентов может остаться</value>
+  </data>
+  <data name="Uninstall.Reason.UnsupportedSource" xml:space="preserve">
+    <value>удаление приложений этого типа пока не поддерживается</value>
+  </data>
+  <data name="Uninstall.Reason.MissingCommand" xml:space="preserve">
+    <value>у программы нет команды удаления</value>
+  </data>
+  <data name="Uninstall.Reason.UnexpandedPath" xml:space="preserve">
+    <value>в команде есть неизвестная переменная</value>
+  </data>
+  <data name="Uninstall.Reason.InvalidFormat" xml:space="preserve">
+    <value>команду удаления не удаётся разобрать</value>
+  </data>
+  <data name="Uninstall.Reason.RelativePath" xml:space="preserve">
+    <value>в команде нет полного пути</value>
+  </data>
+  <data name="Uninstall.Reason.UnsupportedType" xml:space="preserve">
+    <value>такой тип файла нельзя запустить как деинсталлятор</value>
+  </data>
+  <data name="Uninstall.Reason.MissingFile" xml:space="preserve">
+    <value>файл не существует</value>
+  </data>
+  <data name="Uninstall.Reason.VerificationFailed" xml:space="preserve">
+    <value>не удалось подтвердить запись программы или файл деинсталлятора</value>
+  </data>
+  <data name="Uninstall.Reason.UnknownRegistration" xml:space="preserve">
+    <value>запись программы в реестре не определена</value>
+  </data>
+  <data name="Uninstall.Reason.JournalUnavailable" xml:space="preserve">
+    <value>не удаётся записать журнал</value>
+  </data>
+  <data name="Uninstall.Reason.SystemError" xml:space="preserve">
+    <value>Windows сообщила об ошибке</value>
+  </data>
+  <data name="Uninstall.Reason.WaitFailed" xml:space="preserve">
+    <value>не удалось дождаться деинсталлятора</value>
+  </data>
+  <data name="Uninstall.Reason.CheckError" xml:space="preserve">
+    <value>ошибка проверки</value>
+  </data>
+  <data name="Uninstall.Reason.PackageChanged" xml:space="preserve">
+    <value>приложение изменилось после выбора — обновите список</value>
+  </data>
+  <data name="Uninstall.Reason.PackageProtected" xml:space="preserve">
+    <value>Windows запрещает удалять это приложение</value>
+  </data>
+  <data name="Uninstall.Reason.PackageUnavailable" xml:space="preserve">
+    <value>приложение временно недоступно (например, отключён диск) — повторите позже</value>
+  </data>
+  <data name="Uninstall.Reason.PackageStateUnknown" xml:space="preserve">
+    <value>не удаётся определить состояние приложения — повторите позже</value>
+  </data>
+  <data name="Uninstall.Reason.LauncherNotFound" xml:space="preserve">
+    <value>лаунчер не найден</value>
+  </data>
+  <data name="Uninstall.Reason.NoLauncherMethod" xml:space="preserve">
+    <value>у лаунчера нет способа удалить эту игру</value>
+  </data>
+  <data name="Uninstall.Reason.InvalidGameId" xml:space="preserve">
+    <value>идентификатор игры небезопасно передавать лаунчеру</value>
+  </data>
+  <data name="Uninstall.Reason.UnelevatedRequired" xml:space="preserve">
+    <value>лаунчер нужно запускать без прав администратора, здесь это невозможно</value>
+  </data>
+  <data name="Uninstall.Outcome.Removed" xml:space="preserve">
+    <value>Деинсталлятор: программа удалена</value>
+  </data>
+  <data name="Uninstall.Outcome.RemovedRebootRequired" xml:space="preserve">
+    <value>Деинсталлятор: удалена, нужна перезагрузка</value>
+  </data>
+  <data name="Uninstall.Outcome.Unconfirmed" xml:space="preserve">
+    <value>Деинсталлятор: удаление не подтверждено</value>
+  </data>
+  <data name="Uninstall.Outcome.PendingReboot" xml:space="preserve">
+    <value>Деинсталлятор: завершится после перезагрузки</value>
+  </data>
+  <data name="Uninstall.Outcome.UserCancelled" xml:space="preserve">
+    <value>Деинсталлятор: отменено пользователем</value>
+  </data>
+  <data name="Uninstall.Outcome.Error" xml:space="preserve">
+    <value>Деинсталлятор: завершился с ошибкой</value>
+  </data>
+  <data name="Uninstall.Outcome.NotFound" xml:space="preserve">
+    <value>Деинсталлятор: не найден</value>
+  </data>
+  <data name="Uninstall.Outcome.AlreadyRemoved" xml:space="preserve">
+    <value>Деинсталлятор: программа уже удалена</value>
+  </data>
+  <data name="Uninstall.Outcome.StartFailed" xml:space="preserve">
+    <value>Деинсталлятор: не удалось запустить</value>
+  </data>
+  <data name="Uninstall.Outcome.WaitStopped" xml:space="preserve">
+    <value>Деинсталлятор: ожидание прекращено</value>
+  </data>
+  <data name="Uninstall.Outcome.Busy" xml:space="preserve">
+    <value>Деинсталлятор: ещё выполняется другое удаление</value>
+  </data>
+  <data name="Question.Title" xml:space="preserve">
+    <value>Проверьте результат</value>
+  </data>
+  <data name="Question.Package.Unconfirmed" xml:space="preserve">
+    <value>Менеджер пакетов не удалил программу. Возможно, она запущена: закройте её и попробуйте ещё раз.</value>
+  </data>
+  <data name="Question.Unconfirmed" xml:space="preserve">
+    <value>Запись программы осталась в списке. Возможно, удаление было отменено в окне деинсталлятора</value>
+  </data>
+  <data name="Question.UserCancelled" xml:space="preserve">
+    <value>Удаление отменено в окне деинсталлятора</value>
+  </data>
+  <data name="Question.Error" xml:space="preserve">
+    <value>Деинсталлятор завершился с ошибкой</value>
+  </data>
+  <data name="Question.PendingReboot" xml:space="preserve">
+    <value>Деинсталлятор сообщил, что удаление завершится после перезагрузки</value>
+  </data>
+  <data name="Question.WaitStopped" xml:space="preserve">
+    <value>Деинсталлятор может ещё работать; найденное может быть неполным</value>
+  </data>
+  <data name="Question.Code" xml:space="preserve">
+    <value>(код {0})</value>
+  </data>
+  <data name="Question.Store.Unconfirmed" xml:space="preserve">
+    <value>Удаление не подтверждено: приложение может оставаться в Windows</value>
+  </data>
+  <data name="Question.Store.Error" xml:space="preserve">
+    <value>Windows не смогла удалить приложение</value>
+  </data>
+  <data name="Question.Store.WaitStopped" xml:space="preserve">
+    <value>Windows может ещё удалять приложение; найденное может быть неполным</value>
+  </data>
+  <data name="Question.Recheck" xml:space="preserve">
+    <value>Проверить снова</value>
+  </data>
+  <data name="Question.Search" xml:space="preserve">
+    <value>Искать остатки</value>
+  </data>
+  <data name="Question.Finish" xml:space="preserve">
+    <value>Завершить</value>
+  </data>
+  <data name="Close.Title" xml:space="preserve">
+    <value>Закрыть Uninstaller?</value>
+  </data>
+  <data name="Close.Message" xml:space="preserve">
+    <value>Удаление не завершено. Закрыть Uninstaller?</value>
+  </data>
+  <data name="Close.Removing" xml:space="preserve">
+    <value>Идёт удаление остатков. Остановить после текущего элемента и закрыть?</value>
+  </data>
+  <data name="Close.Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="Close.Stay" xml:space="preserve">
+    <value>Остаться</value>
+  </data>
+  <data name="Close.StopAndClose" xml:space="preserve">
+    <value>Остановить и закрыть</value>
+  </data>
+  <data name="Close.Continue" xml:space="preserve">
+    <value>Продолжить</value>
+  </data>
+  <data name="Flow.Step.closeProcesses" xml:space="preserve">
+    <value>Закрытие приложений</value>
+  </data>
+  <data name="Flow.Process.Title" xml:space="preserve">
+    <value>Запущенные приложения</value>
+  </data>
+  <data name="Flow.Process.Warning" xml:space="preserve">
+    <value>Сохраните изменения перед закрытием этих приложений. Несохранённые данные могут быть потеряны.</value>
+  </data>
+  <data name="Flow.Process.Remaining" xml:space="preserve">
+    <value>Не удалось подтвердить закрытие этих приложений. Продолжить без закрытия?</value>
+  </data>
+  <data name="Flow.Process.Close" xml:space="preserve">
+    <value>Закрыть перечисленные</value>
+  </data>
+  <data name="Flow.Process.Skip" xml:space="preserve">
+    <value>Продолжить без закрытия</value>
+  </data>
+  <data name="Flow.Step.prepare" xml:space="preserve">
+    <value>Подготовка</value>
+  </data>
+  <data name="Flow.Step.uninstaller" xml:space="preserve">
+    <value>Деинсталлятор</value>
+  </data>
+  <data name="Flow.Step.scan" xml:space="preserve">
+    <value>Поиск остатков</value>
+  </data>
+  <data name="Flow.Step.selection" xml:space="preserve">
+    <value>Выбор</value>
+  </data>
+  <data name="Flow.Step.removal" xml:space="preserve">
+    <value>Удаление остатков</value>
+  </data>
+  <data name="Flow.Step.summary" xml:space="preserve">
+    <value>Итог</value>
+  </data>
+  <data name="Flow.State.Pending" xml:space="preserve">
+    <value>Ожидает</value>
+  </data>
+  <data name="Flow.State.Running" xml:space="preserve">
+    <value>Выполняется</value>
+  </data>
+  <data name="Flow.State.Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="Flow.State.Skipped" xml:space="preserve">
+    <value>Пропущено</value>
+  </data>
+  <data name="Flow.State.Failed" xml:space="preserve">
+    <value>Ошибка</value>
+  </data>
+  <data name="Flow.State.Cancelled" xml:space="preserve">
+    <value>Отменено</value>
+  </data>
+  <data name="Flow.Waiting" xml:space="preserve">
+    <value>Ожидание деинсталлятора {0}</value>
+  </data>
+  <data name="Flow.WaitingHint" xml:space="preserve">
+    <value>Завершите удаление в окне деинсталлятора</value>
+  </data>
+  <data name="Flow.WaitingHintBackground" xml:space="preserve">
+    <value>Деинсталлятор работает в фоне, это может занять несколько минут. Если появится его окно, завершите удаление в нём</value>
+  </data>
+  <data name="Flow.StopWaiting" xml:space="preserve">
+    <value>Перестать ждать</value>
+  </data>
+  <data name="Flow.Scanned" xml:space="preserve">
+    <value>Проверено типов: {0} из {1}</value>
+  </data>
+  <data name="Flow.CancelScan" xml:space="preserve">
+    <value>Отменить поиск</value>
+  </data>
+  <data name="Flow.Removing" xml:space="preserve">
+    <value>Удаление остатков…</value>
+  </data>
+  <data name="Flow.Stopping" xml:space="preserve">
+    <value>Остановка после текущего элемента…</value>
+  </data>
+  <data name="Flow.ErasingCount" xml:space="preserve"><value>Стирание навсегда: {0} из {1}</value></data>
+  <data name="Flow.RemovalCount" xml:space="preserve">
+    <value>{0} из {1}</value>
+  </data>
+  <data name="Flow.Stop" xml:space="preserve">
+    <value>Остановить</value>
+  </data>
+  <data name="Flow.Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="Results.Title" xml:space="preserve">
+    <value>Найдено остатков: {0}</value>
+  </data>
+  <data name="Results.ShowLow" xml:space="preserve">
+    <value>Показывать находки низкой уверенности</value>
+  </data>
+  <data name="Results.HiddenLow" xml:space="preserve">
+    <value>Скрыто находок низкой уверенности: {0}</value>
+  </data>
+  <data name="Results.Selected" xml:space="preserve">
+    <value>Выбрано: {0} · {1}</value>
+  </data>
+  <data name="Results.Remove" xml:space="preserve">
+    <value>Удалить выбранное ({0})</value>
+  </data>
+  <data name="Results.Keep" xml:space="preserve">
+    <value>Не удалять остатки</value>
+  </data>
+  <data name="Results.Empty" xml:space="preserve">
+    <value>Остатков не найдено</value>
+  </data>
+  <data name="Results.GroupCount" xml:space="preserve">
+    <value>выбрано {0} из {1}</value>
+  </data>
+  <data name="Results.AdditionalNote" xml:space="preserve">
+    <value>по умолчанию не отмечено</value>
+  </data>
+  <data name="Results.Incomplete" xml:space="preserve">
+    <value>Поиск неполный</value>
+  </data>
+  <data name="Results.IncompleteGroups" xml:space="preserve">
+    <value>Поиск неполный: не проверено — {0}</value>
+  </data>
+  <data name="Results.Confidence.High" xml:space="preserve">
+    <value>Высокая</value>
+  </data>
+  <data name="Results.Confidence.Medium" xml:space="preserve">
+    <value>Средняя</value>
+  </data>
+  <data name="Results.Confidence.Low" xml:space="preserve">
+    <value>Низкая</value>
+  </data>
+  <data name="Results.DefaultValue" xml:space="preserve">
+    <value>(по умолчанию)</value>
+  </data>
+  <data name="Results.Skip.OtherProgram" xml:space="preserve">
+    <value>Возможно принадлежит {0}</value>
+  </data>
+  <data name="Results.Skip.VolumeNotSupported" xml:space="preserve">
+    <value>Том не поддерживается</value>
+  </data>
+  <data name="Results.Skip.AntiCheatInUse" xml:space="preserve">
+    <value>Античит ещё используется: {0}</value>
+  </data>
+  <data name="Results.Skip.AntiCheatCatalogIncomplete" xml:space="preserve">
+    <value>Список программ неполный</value>
+  </data>
+  <data name="Results.Skip.AntiCheatCannotVerify" xml:space="preserve">
+    <value>Не удалось проверить: {0}</value>
+  </data>
+  <data name="Results.Skip.AntiCheatDriver" xml:space="preserve">
+    <value>Драйвер: не удаляется автоматически, будет убран при удалении античита его родным способом или после перезагрузки</value>
+  </data>
+  <data name="Results.Note.HiddenInside" xml:space="preserve">
+    <value>Внутри есть скрытые находки низкой уверенности: включите их показ, чтобы отметить</value>
+  </data>
+  <data name="Results.Note.PartKept" xml:space="preserve">
+    <value>Часть содержимого будет сохранена</value>
+  </data>
+  <data name="Results.Kept.Item" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Results.Kept.Unchecked" xml:space="preserve">
+    <value>Внутри {0} есть элементы, которые будут сохранены</value>
+  </data>
+  <data name="Results.Kept.More" xml:space="preserve">
+    <value>И ещё {0}</value>
+  </data>
+  <data name="Results.Exclusion.ProgramRoot" xml:space="preserve">
+    <value>папка другой программы</value>
+  </data>
+  <data name="Results.Exclusion.OtherTarget" xml:space="preserve">
+    <value>относится к другой удаляемой программе</value>
+  </data>
+  <data name="Results.Exclusion.PossiblyOwnedByOtherProgram" xml:space="preserve">
+    <value>возможно принадлежит другой программе</value>
+  </data>
+  <data name="Results.Exclusion.SafetyRule" xml:space="preserve">
+    <value>защищено правилами безопасности</value>
+  </data>
+  <data name="Results.Exclusion.Inaccessible" xml:space="preserve">
+    <value>не удалось прочитать</value>
+  </data>
+  <data name="Results.Exclusion.RegistryLink" xml:space="preserve">
+    <value>ссылка реестра</value>
+  </data>
+  <data name="Results.Exclusion.NotWalked" xml:space="preserve">
+    <value>том не проверялся</value>
+  </data>
+  <data name="Results.Exclusion.OwnSaves" xml:space="preserve">
+    <value>сохранения игры (отмечаются отдельно)</value>
+  </data>
+  <data name="Enum.FindingGroup.Files" xml:space="preserve">
+    <value>Файлы и папки</value>
+  </data>
+  <data name="Enum.FindingGroup.Registry" xml:space="preserve">
+    <value>Реестр</value>
+  </data>
+  <data name="Enum.FindingGroup.Services" xml:space="preserve">
+    <value>Службы</value>
+  </data>
+  <data name="Enum.FindingGroup.Tasks" xml:space="preserve">
+    <value>Задачи</value>
+  </data>
+  <data name="Enum.FindingGroup.Startup" xml:space="preserve">
+    <value>Автозагрузка</value>
+  </data>
+  <data name="Enum.FindingGroup.Shortcuts" xml:space="preserve">
+    <value>Ярлыки</value>
+  </data>
+  <data name="Enum.FindingGroup.Associations" xml:space="preserve">
+    <value>Ассоциации</value>
+  </data>
+  <data name="Enum.FindingGroup.Firewall" xml:space="preserve">
+    <value>Брандмауэр</value>
+  </data>
+  <data name="Enum.FindingGroup.AntiCheatDrivers" xml:space="preserve">
+    <value>Античиты и драйверы</value>
+  </data>
+  <data name="Enum.FindingGroup.Saves" xml:space="preserve">
+    <value>Сохранения</value>
+  </data>
+  <data name="Enum.FindingGroup.Skipped" xml:space="preserve">
+    <value>Пропущено для безопасности</value>
+  </data>
+  <data name="Evidence.Unknown" xml:space="preserve">
+    <value>Связано с программой</value>
+  </data>
+  <data name="Summary.Title.Removed" xml:space="preserve">
+    <value>{0} удалена</value>
+  </data>
+  <data name="Summary.Title.Unconfirmed" xml:space="preserve">
+    <value>Удаление {0} не подтверждено — программа может быть ещё установлена</value>
+  </data>
+  <data name="Summary.Title.Errors" xml:space="preserve">
+    <value>Удаление завершено с ошибками</value>
+  </data>
+  <data name="Summary.Title.Interrupted" xml:space="preserve">
+    <value>Удаление прервано</value>
+  </data>
+  <data name="Summary.Title.NotFound" xml:space="preserve">
+    <value>Деинсталлятор не найден</value>
+  </data>
+  <data name="Summary.Scan.Completed" xml:space="preserve">
+    <value>Поиск остатков выполнен</value>
+  </data>
+  <data name="Summary.Scan.Nothing" xml:space="preserve">
+    <value>Остатков не найдено</value>
+  </data>
+  <data name="Summary.Scan.System" xml:space="preserve">
+    <value>Остатки системных компонентов не ищутся</value>
+  </data>
+  <data name="Summary.Scan.Cancelled" xml:space="preserve">
+    <value>Поиск отменён</value>
+  </data>
+  <data name="Summary.Scan.Failed" xml:space="preserve">
+    <value>Ошибка поиска</value>
+  </data>
+  <data name="Summary.NotRemoved" xml:space="preserve">
+    <value>Остатки не удалялись</value>
+  </data>
+  <data name="Summary.Reboot" xml:space="preserve">
+    <value>Требуется перезагрузка</value>
+  </data>
+  <data name="Summary.Errors" xml:space="preserve">
+    <value>Ошибки</value>
+  </data>
+  <data name="Summary.Skipped" xml:space="preserve">
+    <value>Пропущено</value>
+  </data>
+  <data name="Summary.Metric.Quarantined" xml:space="preserve">
+    <value>В карантине</value>
+  </data>
+  <data name="Summary.Metric.Kept" xml:space="preserve"><value>Не стёрто или стёрто не полностью, осталось в карантине</value></data>
+  <data name="Summary.Metric.AfterReboot" xml:space="preserve"><value>Удалится при запуске приложения после перезагрузки</value></data>
+  <data name="Summary.Metric.Permanent" xml:space="preserve">
+    <value>Удалено навсегда</value>
+  </data>
+  <data name="Permanent.Later" xml:space="preserve">
+    <value>Закрыть (в карантин)</value>
+  </data>
+  <data name="Summary.Metric.Skipped" xml:space="preserve">
+    <value>Пропущено</value>
+  </data>
+  <data name="Summary.Metric.Errors" xml:space="preserve">
+    <value>Ошибки</value>
+  </data>
+  <data name="Summary.Metric.NotExecuted" xml:space="preserve">
+    <value>Не выполнено</value>
+  </data>
+  <data name="Summary.Failure.JournalUnavailable" xml:space="preserve">
+    <value>Не удаётся записать журнал, поэтому действия не выполнялись</value>
+  </data>
+  <data name="Summary.Failure.PrepareFailed" xml:space="preserve">
+    <value>Не удалось подготовить удаление</value>
+  </data>
+  <data name="Summary.Failure.StepFailed" xml:space="preserve">
+    <value>Шаг завершился ошибкой</value>
+  </data>
+  <data name="Summary.Failure.CatalogRefreshFailed" xml:space="preserve">
+    <value>Не удалось обновить список программ</value>
+  </data>
+  <data name="Summary.Failure.IndexBuildFailed" xml:space="preserve">
+    <value>Не удалось проверить папки других программ</value>
+  </data>
+  <data name="Summary.Failure.ScanFailed" xml:space="preserve">
+    <value>Ошибка поиска остатков</value>
+  </data>
+  <data name="Summary.Failure.ManifestWriteFailed" xml:space="preserve">
+    <value>Не удаётся записать сведения карантина</value>
+  </data>
+  <data name="Summary.Failure.StartFailed" xml:space="preserve">
+    <value>Не удалось запустить деинсталлятор</value>
+  </data>
+  <data name="Summary.Failure.StartFailedRetry" xml:space="preserve">
+    <value>Не удалось запустить деинсталлятор. Нажмите «Удалить» ещё раз: программа будет удалена без него</value>
+  </data>
+  <data name="Summary.Failure.Busy" xml:space="preserve">
+    <value>Ещё выполняется другое удаление</value>
+  </data>
+  <data name="Summary.Failure.NotFound" xml:space="preserve">
+    <value>Деинсталлятор не найден</value>
+  </data>
+  <data name="Summary.Failure.Unexpected" xml:space="preserve">
+    <value>Что-то пошло не так. Подробности — в диагностическом логе</value>
+  </data>
+  <data name="Removal.Reason.Other" xml:space="preserve">
+    <value>Не удалось удалить ({0})</value>
+  </data>
+  <data name="Removal.Reason.S-03" xml:space="preserve">
+    <value>Защищённый путь</value>
+  </data>
+  <data name="Removal.Reason.S-04" xml:space="preserve">
+    <value>Защищённый ключ или ссылка реестра</value>
+  </data>
+  <data name="Removal.Reason.S-05" xml:space="preserve">
+    <value>Принадлежит другой программе</value>
+  </data>
+  <data name="Removal.Reason.S-06" xml:space="preserve">
+    <value>Возможно принадлежит другой программе</value>
+  </data>
+  <data name="Removal.Reason.S-08" xml:space="preserve">
+    <value>Общий ключ реестра</value>
+  </data>
+  <data name="Removal.Reason.S-09" xml:space="preserve">
+    <value>Общая библиотека</value>
+  </data>
+  <data name="Removal.Reason.S-10" xml:space="preserve">
+    <value>Содержимое проверено не полностью</value>
+  </data>
+  <data name="Removal.Reason.S-12" xml:space="preserve">
+    <value>Требуется карантин</value>
+  </data>
+  <data name="Removal.Reason.S-13" xml:space="preserve">
+    <value>Символическая ссылка</value>
+  </data>
+  <data name="Removal.Reason.S-19" xml:space="preserve">
+    <value>Недопустимый путь</value>
+  </data>
+  <data name="Removal.Reason.UnsupportedVolume" xml:space="preserve">
+    <value>Том не поддерживается</value>
+  </data>
+  <data name="Removal.Reason.UnsupportedKind" xml:space="preserve">
+    <value>Такие элементы пока не удаляются</value>
+  </data>
+  <data name="Removal.Reason.CheckFailed" xml:space="preserve">
+    <value>Проверка безопасности не пройдена</value>
+  </data>
+  <data name="Removal.Reason.MissingSafetyData" xml:space="preserve">
+    <value>Нет данных для проверки безопасности</value>
+  </data>
+  <data name="Removal.Reason.NotEmpty" xml:space="preserve">
+    <value>Внутри остались другие объекты</value>
+  </data>
+  <data name="Removal.Reason.NotSelectable" xml:space="preserve">
+    <value>Недоступно для удаления</value>
+  </data>
+  <data name="Removal.Reason.ObjectChanged" xml:space="preserve">
+    <value>Изменилось после поиска</value>
+  </data>
+  <data name="Removal.Reason.SourceKept" xml:space="preserve">
+    <value>Запись автозагрузки осталась, поэтому её отметка сохранена</value>
+  </data>
+  <data name="Removal.Reason.S-16" xml:space="preserve">
+    <value>Защищённая ассоциация файла или команда</value>
+  </data>
+  <data name="Removal.Reason.ProtectedChoice" xml:space="preserve">
+    <value>Защищённый выбор Windows для типа файла (UserChoice)</value>
+  </data>
+  <data name="Removal.Reason.BindingRemains" xml:space="preserve">
+    <value>Тип файла всё ещё привязан к этому обработчику</value>
+  </data>
+  <data name="Removal.Reason.UnknownOwner" xml:space="preserve">
+    <value>Неизвестная программа</value>
+  </data>
+  <data name="Removal.Reason.AccessDenied" xml:space="preserve">
+    <value>Нет доступа</value>
+  </data>
+  <data name="Removal.Reason.Busy" xml:space="preserve">
+    <value>Файл занят другим процессом</value>
+  </data>
+  <data name="Removal.Reason.BackupFailed" xml:space="preserve">
+    <value>Не удалось сделать резервную копию</value>
+  </data>
+  <data name="Removal.Reason.HandlerFailed" xml:space="preserve">
+    <value>Ошибка удаления</value>
+  </data>
+  <data name="Removal.Reason.JournalUnavailable" xml:space="preserve">
+    <value>Не удаётся записать журнал</value>
+  </data>
+  <data name="Removal.Reason.MultipleHardLinks" xml:space="preserve">
+    <value>У файла несколько жёстких ссылок</value>
+  </data>
+  <data name="Removal.Reason.Partial" xml:space="preserve">
+    <value>Удалено только частично</value>
+  </data>
+  <data name="Removal.Reason.PartiallyDeleted" xml:space="preserve">
+    <value>Удалено только частично</value>
+  </data>
+  <data name="Removal.Reason.DiskFull" xml:space="preserve">
+    <value>Диск заполнен</value>
+  </data>
+  <data name="Removal.Reason.HasDependents" xml:space="preserve">
+    <value>От этой службы зависят другие работающие службы</value>
+  </data>
+  <data name="Removal.Reason.StopTimeout" xml:space="preserve">
+    <value>Служба не остановилась за 30 секунд, поэтому не удалена</value>
+  </data>
+  <data name="Removal.Reason.StopRefused" xml:space="preserve">
+    <value>Служба не принимает остановку, поэтому не удалена</value>
+  </data>
+  <data name="Removal.Reason.StopFailed" xml:space="preserve">
+    <value>Не удалось остановить службу</value>
+  </data>
+  <data name="Removal.Reason.CannotRestoreFully" xml:space="preserve">
+    <value>Нельзя полностью восстановить, поэтому не удалено</value>
+  </data>
+  <data name="Removal.Reason.MarkedForDeletion" xml:space="preserve">
+    <value>Windows пометила службу на удаление; она исчезнет, когда перестанет использоваться</value>
+  </data>
+  <data name="Removal.Reason.DeleteFailed" xml:space="preserve">
+    <value>Не удалось удалить</value>
+  </data>
+  <data name="Removal.Reason.TaskRunning" xml:space="preserve">
+    <value>Задача сейчас выполняется, поэтому не удалена</value>
+  </data>
+  <data name="Space.KnownPart" xml:space="preserve">
+    <value>{0} (известная часть)</value>
+  </data>
+  <data name="Space.Unknown" xml:space="preserve">
+    <value>размер неизвестен</value>
+  </data>
+  <data name="Results.FreedNow" xml:space="preserve">
+    <value>Освободится сейчас: {0}</value>
+  </data>
+  <data name="Results.FreedLater" xml:space="preserve">
+    <value>После очистки карантина: {0}</value>
+  </data>
+  <data name="Permanent.Title" xml:space="preserve">
+    <value>В карантин или удалить навсегда?</value>
+  </data>
+  <data name="Permanent.Message" xml:space="preserve">
+    <value>Выбранные файлы и папки велики: {0}. Выберите, что с ними сделать.
+
+В карантин (рекомендуется, можно восстановить): сейчас освободится {1}; после очистки карантина {2}.
+
+Удалить навсегда (восстановить нельзя): сейчас освободится {3}; после очистки карантина {4}. Навсегда удаляются только отдельные файлы. Папки в любом случае уходят в карантин.</value>
+  </data>
+  <data name="Permanent.Quarantine" xml:space="preserve">
+    <value>Переместить в карантин</value>
+  </data>
+  <data name="Permanent.Permanent" xml:space="preserve">
+    <value>Удалить файлы навсегда</value>
+  </data>
+  <data name="Force.Refused.Stale" xml:space="preserve">
+    <value>Программа изменилась или исчезла с момента выбора. Ничего не изменено. Выберите её заново</value>
+  </data>
+  <data name="Force.Refused.Protected" xml:space="preserve">
+    <value>Это системный компонент или защищённый пакет. Его следы не ищутся, ничего не изменено</value>
+  </data>
+  <data name="Force.Refused.NotIdentifiable" xml:space="preserve">
+    <value>Программу не удаётся надёжно опознать. Ничего не изменено</value>
+  </data>
+  <data name="Force.Refused.StoreUnavailable" xml:space="preserve">
+    <value>Приложение временно недоступно (например, отключён диск). Ничего не изменено, повторите позже</value>
+  </data>
+  <data name="Summary.Native.Skipped" xml:space="preserve">
+    <value>Деинсталлятор не запускался</value>
+  </data>
+  <data name="Summary.Title.Forced" xml:space="preserve">
+    <value>Следы {0} обработаны. Деинсталлятор программы не запускался</value>
+  </data>
+  <data name="Summary.Failure.Forced.Stale" xml:space="preserve">
+    <value>Программа изменилась во время подготовки. Больше ничего не менялось</value>
+  </data>
+  <data name="Summary.Failure.Forced.Protected" xml:space="preserve">
+    <value>Это системный компонент или защищённый пакет. Ничего не изменено</value>
+  </data>
+  <data name="Summary.Failure.Forced.NotIdentifiable" xml:space="preserve">
+    <value>Программу не удаётся надёжно опознать. Ничего не изменено</value>
+  </data>
+  <data name="Summary.Failure.Forced.StoreUnavailable" xml:space="preserve">
+    <value>Приложение временно недоступно. Ничего не изменено, повторите позже</value>
+  </data>
+  <data name="Summary.Failure.ForcedUnavailable" xml:space="preserve">
+    <value>Удаление без деинсталлятора недоступно. Ничего не изменено</value>
+  </data>
+  <data name="Summary.Failure.SelfProtected" xml:space="preserve"><value>Приложение не удаляет само себя. Удалите его через «Приложения» в параметрах Windows. Ничего не изменено</value></data>
+  <data name="Quarantine.Title" xml:space="preserve">
+    <value>Карантин</value>
+  </data>
+  <data name="Disks.OfTotal" xml:space="preserve">
+    <value>свободно из {0}</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Button" xml:space="preserve">
+    <value>Очистить карантин</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Title" xml:space="preserve">
+    <value>Очистить карантин</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Message" xml:space="preserve">
+    <value>Записей: {0}. Будет удалено навсегда: {1}, {2}. Восстановить их будет нельзя.</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Confirm" xml:space="preserve">
+    <value>Удалить навсегда</value>
+  </data>
+  <data name="Quarantine.Held" xml:space="preserve">
+    <value>В карантине: {0}</value>
+  </data>
+  <data name="Quarantine.PurgeAll.Kept" xml:space="preserve">
+    <value>Останется записей (заняты или ждут перезагрузки): {0}.</value>
+  </data>
+  <data name="Extras.Title" xml:space="preserve">
+    <value>Дополнительно</value>
+  </data>
+  <data name="Extras.Loading" xml:space="preserve">
+    <value>Читаем…</value>
+  </data>
+  <data name="Extras.Working" xml:space="preserve">
+    <value>{0}: Windows вносит изменение. Это может занять несколько минут.</value>
+  </data>
+  <data name="Extras.State.On" xml:space="preserve">
+    <value>Включён</value>
+  </data>
+  <data name="Extras.State.Off" xml:space="preserve">
+    <value>Выключен</value>
+  </data>
+  <data name="Extras.TurnOn" xml:space="preserve">
+    <value>Включить</value>
+  </data>
+  <data name="Extras.TurnOff" xml:space="preserve">
+    <value>Выключить</value>
+  </data>
+  <data name="Extras.TurnOn.Title" xml:space="preserve">
+    <value>Включить «{0}»?</value>
+  </data>
+  <data name="Extras.TurnOn.Text" xml:space="preserve">
+    <value>Windows может скачать компонент из интернета и включить другие, от которых он зависит.</value>
+  </data>
+  <data name="Extras.TurnOff.Title" xml:space="preserve">
+    <value>Выключить «{0}»?</value>
+  </data>
+  <data name="Extras.TurnOff.Text" xml:space="preserve">
+    <value>Программы, которым нужен этот компонент, перестанут с ним работать. Включить его снова можно здесь же; возможно, Windows скачает его заново.</value>
+  </data>
+  <data name="Extras.Result.Done" xml:space="preserve">
+    <value>{0}: готово</value>
+  </data>
+  <data name="Extras.Result.DoneAfterReboot" xml:space="preserve">
+    <value>{0}: изменение завершится после перезагрузки</value>
+  </data>
+  <data name="Extras.Result.Refused" xml:space="preserve">
+    <value>{0}: ничего не изменено, состояние уже не то, что на экране</value>
+  </data>
+  <data name="Extras.Result.JournalUnavailable" xml:space="preserve">
+    <value>Журнал не записывается, поэтому ничего не изменено</value>
+  </data>
+  <data name="Extras.Result.Failed" xml:space="preserve">
+    <value>{0}: Windows не удалось внести изменение</value>
+  </data>
+  <data name="Extras.Components.Title" xml:space="preserve">
+    <value>Компоненты Windows</value>
+  </data>
+  <data name="Extras.Components.About" xml:space="preserve">
+    <value>Необязательные части Windows, без которых большинство программ работает. Они выключаются, а не удаляются, и их можно включить снова. Компонентов, от которых зависят Windows и программы (.NET, обычная печать, поиск), здесь нет.</value>
+  </data>
+  <data name="Extras.Components.Empty" xml:space="preserve">
+    <value>В этой Windows нет необязательных компонентов из нашего списка.</value>
+  </data>
+  <data name="Extras.Components.Error" xml:space="preserve">
+    <value>Не удалось прочитать компоненты Windows.</value>
+  </data>
+  <data name="Extras.Lost.Title" xml:space="preserve">
+    <value>Программы без записи в Windows</value>
+  </data>
+  <data name="Extras.Lost.About" xml:space="preserve">
+    <value>Эти папки похожи на программы, о которых Windows больше не знает: деинсталлятор программы на месте, но мы не нашли ничего, что использует эту папку. Так бывает после неудачного удаления или переустановки Windows. Такая программа может по-прежнему работать, поэтому проверьте, что она вам не нужна. Заранее ничего не отмечено, а удалённое попадает в карантин.</value>
+  </data>
+  <data name="Extras.Lost.Again" xml:space="preserve">
+    <value>Искать снова</value>
+  </data>
+  <data name="Extras.Lost.Clean" xml:space="preserve">
+    <value>Найти следы</value>
+  </data>
+  <data name="Extras.Lost.Searching" xml:space="preserve">
+    <value>Ищем…</value>
+  </data>
+  <data name="Extras.Lost.Empty" xml:space="preserve">
+    <value>Ничего не найдено.</value>
+  </data>
+  <data name="Extras.Lost.Error" xml:space="preserve">
+    <value>Не удалось проверить: часть программ, служб или задач прочитать не удалось. Попробуйте позже.</value>
+  </data>
+  <data name="Extras.Lost.OtherUsers" xml:space="preserve">
+    <value>На компьютере есть другой пользователь, который сейчас не вошёл в систему. Программа может быть его, поэтому общие папки Program Files не проверялись.</value>
+  </data>
+  <data name="Extras.Warning.Virtualization" xml:space="preserve">
+    <value>Без него не работают WSL 2, Docker Desktop, эмуляторы Android и некоторые виртуальные машины.</value>
+  </data>
+  <data name="Extras.Warning.InternetPrinting" xml:space="preserve">
+    <value>Принтеры, подключённые через интернет или по протоколу IPP, могут перестать работать.</value>
+  </data>
+  <data name="Extras.Warning.InternetExplorer" xml:space="preserve">
+    <value>Режим Internet Explorer в Edge и некоторые старые программы могут перестать работать.</value>
+  </data>
+  <data name="Extras.Lost.Changed" xml:space="preserve">
+    <value>изменена {0}</value>
+  </data>
+  <data name="Extras.Lost.NoLonger" xml:space="preserve">
+    <value>{0}: у папки появился владелец или она используется, поэтому мы её не трогаем</value>
+  </data>
+  <data name="Extras.Lost.Confirm.Title" xml:space="preserve">
+    <value>Убрать следы «{0}»?</value>
+  </data>
+  <data name="Extras.Lost.Confirm.Text" xml:space="preserve">
+    <value>Windows не знает об этой программе, но она может по-прежнему работать. Папка: {0}. Сначала вы увидите, что найдено. Заранее ничего не отмечено, а удалённое попадает в карантин.</value>
+  </data>
+  <data name="Extras.Lost.Confirm.Button" xml:space="preserve">
+    <value>Найти следы</value>
+  </data>
+  <data name="Summary.Failure.LostHasOwner" xml:space="preserve">
+    <value>Папка теперь принадлежит установленной программе, используется или её не удалось проверить. Ничего не удалено.</value>
+  </data>
+  <data name="Summary.Failure.LostCheckFailed" xml:space="preserve">
+    <value>Папка теперь принадлежит установленной программе, используется или её не удалось проверить. Ничего не удалено.</value>
+  </data>
+  <data name="Quarantine.Nav" xml:space="preserve">
+    <value>Карантин</value>
+  </data>
+  <data name="Quarantine.Reconciling" xml:space="preserve">
+    <value>Идёт сверка…</value>
+  </data>
+  <data name="Quarantine.Report" xml:space="preserve">
+    <value>Сверка при запуске: проверено {0}, перенесено {1}, на месте {2}, не найдено {3}, записей пропущено {4}</value>
+  </data>
+  <data name="Quarantine.Empty.Title" xml:space="preserve">
+    <value>Карантин пуст</value>
+  </data>
+  <data name="Quarantine.Empty.Text" xml:space="preserve">
+    <value>Когда вы удаляете программу, её файлы и записи сначала попадают сюда — их можно вернуть на место.</value>
+  </data>
+  <data name="Quarantine.Error" xml:space="preserve">
+    <value>Не удалось прочитать список карантина.</value>
+  </data>
+  <data name="Quarantine.Retry" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
+  <data name="Quarantine.UnknownProgram" xml:space="preserve">
+    <value>Неизвестная программа</value>
+  </data>
+  <data name="Quarantine.NoDate" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Quarantine.Items.One" xml:space="preserve">
+    <value>{0} элемент</value>
+  </data>
+  <data name="Quarantine.Items.Few" xml:space="preserve">
+    <value>{0} элемента</value>
+  </data>
+  <data name="Quarantine.Items.Many" xml:space="preserve">
+    <value>{0} элементов</value>
+  </data>
+  <data name="Quarantine.Badge.Damaged" xml:space="preserve">
+    <value>повреждена</value>
+  </data>
+  <data name="Quarantine.Badge.Untrusted" xml:space="preserve">
+    <value>недоверенная</value>
+  </data>
+  <data name="Quarantine.Badge.Incompatible" xml:space="preserve">
+    <value>несовместимая версия</value>
+  </data>
+  <data name="Quarantine.Badge.PendingReboot" xml:space="preserve">
+    <value>ожидает перезагрузки</value>
+  </data>
+  <data name="Quarantine.Badge.InProgress" xml:space="preserve">
+    <value>выполняется</value>
+  </data>
+  <data name="Quarantine.Block.Untrusted" xml:space="preserve">
+    <value>Запись недоверенная: она только показывается. Восстановить или очистить её нельзя.</value>
+  </data>
+  <data name="Quarantine.Block.Damaged" xml:space="preserve">
+    <value>Запись повреждена: она только показывается. Восстановить или очистить её нельзя.</value>
+  </data>
+  <data name="Quarantine.Block.IncompatibleVersion" xml:space="preserve">
+    <value>Запись создана более новой версией программы: она только показывается.</value>
+  </data>
+  <data name="Quarantine.Block.InUse" xml:space="preserve">
+    <value>Это удаление ещё выполняется в этом запуске: дождитесь его конца.</value>
+  </data>
+  <data name="Quarantine.ItemState.Incomplete" xml:space="preserve">
+    <value>Не завершён: восстановить или очистить нельзя.</value>
+  </data>
+  <data name="Quarantine.ItemState.InQuarantine" xml:space="preserve">
+    <value>В карантине.</value>
+  </data>
+  <data name="Quarantine.ItemState.PendingReboot" xml:space="preserve">
+    <value>Ожидает перезагрузки Windows: пока нельзя восстановить или очистить.</value>
+  </data>
+  <data name="Quarantine.ItemState.Failed" xml:space="preserve">
+    <value>В карантин не перенесён: восстанавливать нечего.</value>
+  </data>
+  <data name="Quarantine.ItemState.DeletedPermanently" xml:space="preserve">
+    <value>Удалён безвозвратно: восстанавливать нечего.</value>
+  </data>
+  <data name="Quarantine.ItemState.PartiallyDeleted" xml:space="preserve">
+    <value>Удалён частично: его можно восстановить, но не очистить.</value>
+  </data>
+  <data name="Quarantine.ItemState.Restored" xml:space="preserve">
+    <value>Уже восстановлен.</value>
+  </data>
+  <data name="Quarantine.ItemState.Purged" xml:space="preserve">
+    <value>Уже очищен: восстанавливать нечего.</value>
+  </data>
+  <data name="Quarantine.ParentKeyAlso" xml:space="preserve">
+    <value>Выбран также родительский ключ.</value>
+  </data>
+  <data name="Quarantine.Metric.Date" xml:space="preserve">
+    <value>Дата</value>
+  </data>
+  <data name="Quarantine.Metric.Size" xml:space="preserve">
+    <value>Размер</value>
+  </data>
+  <data name="Quarantine.Metric.Mode" xml:space="preserve">
+    <value>Режим</value>
+  </data>
+  <data name="Quarantine.Metric.Volumes" xml:space="preserve">
+    <value>Тома</value>
+  </data>
+  <data name="Quarantine.Action.Restore" xml:space="preserve">
+    <value>Восстановить</value>
+  </data>
+  <data name="Quarantine.Action.Purge" xml:space="preserve">
+    <value>Очистить</value>
+  </data>
+  <data name="Quarantine.Action.RemoveRecord" xml:space="preserve">
+    <value>Убрать запись</value>
+  </data>
+  <data name="Quarantine.Action.Cancel" xml:space="preserve">
+    <value>Остановить</value>
+  </data>
+  <data name="Quarantine.Inspector.Items" xml:space="preserve">
+    <value>Элементы</value>
+  </data>
+  <data name="Quarantine.Inspector.Nothing" xml:space="preserve">
+    <value>Выберите запись, чтобы увидеть, что в ней лежит.</value>
+  </data>
+  <data name="Quarantine.Progress.Restore" xml:space="preserve">
+    <value>Восстановление: {0} из {1}</value>
+  </data>
+  <data name="Quarantine.Progress.Purge" xml:space="preserve">
+    <value>Очистка: {0} из {1}</value>
+  </data>
+  <data name="Quarantine.Purge.Title" xml:space="preserve">
+    <value>Очистить безвозвратно?</value>
+  </data>
+  <data name="Quarantine.Purge.Message" xml:space="preserve">
+    <value>«{0}»: {1}, {2}, будут удалены насовсем. Восстановить их потом будет нельзя.</value>
+  </data>
+  <data name="Quarantine.Purge.Confirm" xml:space="preserve">
+    <value>Очистить безвозвратно</value>
+  </data>
+  <data name="Quarantine.RemoveRecord.Title" xml:space="preserve">
+    <value>Убрать запись?</value>
+  </data>
+  <data name="Quarantine.RemoveRecord.Message" xml:space="preserve">
+    <value>Всё из «{0}» уже восстановлено или очищено. Пустая запись будет убрана безвозвратно.</value>
+  </data>
+  <data name="Quarantine.RemoveRecord.Confirm" xml:space="preserve">
+    <value>Убрать запись</value>
+  </data>
+  <data name="Quarantine.RemoveRecord.Failed" xml:space="preserve">
+    <value>Запись не убрана: в ней что-то осталось или она используется.</value>
+  </data>
+  <data name="Quarantine.ActionFailed" xml:space="preserve">
+    <value>Действие не удалось. Подробности — в журнале приложения.</value>
+  </data>
+  <data name="Quarantine.Result.RestoreTitle" xml:space="preserve">
+    <value>Итог восстановления</value>
+  </data>
+  <data name="Quarantine.Result.PurgeTitle" xml:space="preserve">
+    <value>Итог очистки</value>
+  </data>
+  <data name="Quarantine.Result.Counter" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Quarantine.Result.Freed" xml:space="preserve">
+    <value>освобождено {0}</value>
+  </data>
+  <data name="Quarantine.Result.More" xml:space="preserve">
+    <value>…и ещё {0}</value>
+  </data>
+  <data name="Quarantine.Result.None" xml:space="preserve">
+    <value>Ничего не сделано.</value>
+  </data>
+  <data name="Quarantine.Result.Cancelled" xml:space="preserve">
+    <value>Остановлено.</value>
+  </data>
+  <data name="Quarantine.Result.PurgeStopped" xml:space="preserve">
+    <value>Очистка остановлена: не удалось записать манифест или журнал.</value>
+  </data>
+  <data name="Quarantine.Result.RetryKeepBoth" xml:space="preserve">
+    <value>Повторить конфликтные файлы с «Сохранить оба»</value>
+  </data>
+  <data name="Quarantine.Result.RetryCatalog" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
+  <data name="Quarantine.Result.SavedAs" xml:space="preserve">
+    <value>сохранён как {0}</value>
+  </data>
+  <data name="Quarantine.Reason.Other" xml:space="preserve">
+    <value>причина: {0}</value>
+  </data>
+  <data name="Quarantine.Reason.PathExists" xml:space="preserve">
+    <value>путь занят</value>
+  </data>
+  <data name="Quarantine.Reason.NameTaken" xml:space="preserve">
+    <value>имя занято</value>
+  </data>
+  <data name="Quarantine.Reason.KeyExists" xml:space="preserve">
+    <value>ключ существует</value>
+  </data>
+  <data name="Quarantine.Reason.ValueExists" xml:space="preserve">
+    <value>значение существует</value>
+  </data>
+  <data name="Quarantine.Reason.IndexUnavailable" xml:space="preserve">
+    <value>отклонено (S-05): список программ ещё не загружен, поэтому нельзя проверить, чей это путь. Нажмите «Повторить», чтобы загрузить его заново.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgramListUnavailable" xml:space="preserve">
+    <value>список программ не загружен</value>
+  </data>
+  <data name="Quarantine.Reason.MarkNotRestored" xml:space="preserve">
+    <value>метка автозагрузки не вернулась, поэтому запись не восстановлена</value>
+  </data>
+  <data name="Quarantine.Reason.ForeignPath" xml:space="preserve">
+    <value>путь принадлежит другой программе</value>
+  </data>
+  <data name="Quarantine.Reason.WindowsPath" xml:space="preserve">
+    <value>путь принадлежит Windows</value>
+  </data>
+  <data name="Quarantine.Reason.WindowsTask" xml:space="preserve">
+    <value>задача принадлежит Windows</value>
+  </data>
+  <data name="Quarantine.Reason.VolumeChanged" xml:space="preserve">
+    <value>том изменился или недоступен</value>
+  </data>
+  <data name="Quarantine.Reason.MissingSlot" xml:space="preserve">
+    <value>сохранённая копия отсутствует</value>
+  </data>
+  <data name="Quarantine.Reason.UnsafeSlot" xml:space="preserve">
+    <value>сохранённая копия небезопасна</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidSlot" xml:space="preserve">
+    <value>сохранённая копия некорректна</value>
+  </data>
+  <data name="Quarantine.Reason.CheckFailed" xml:space="preserve">
+    <value>проверка безопасности не прошла</value>
+  </data>
+  <data name="Quarantine.Reason.UnknownItem" xml:space="preserve">
+    <value>элемента нет в записи</value>
+  </data>
+  <data name="Quarantine.Reason.MissingRecord" xml:space="preserve">
+    <value>запись исчезла</value>
+  </data>
+  <data name="Quarantine.Reason.EmptyRecord" xml:space="preserve">
+    <value>запись пуста</value>
+  </data>
+  <data name="Quarantine.Reason.Untrusted" xml:space="preserve">
+    <value>запись недоверенная</value>
+  </data>
+  <data name="Quarantine.Reason.NoHeader" xml:space="preserve">
+    <value>у записи нет читаемого заголовка</value>
+  </data>
+  <data name="Quarantine.Reason.IncompatibleVersion" xml:space="preserve">
+    <value>запись от более новой версии</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidHeader" xml:space="preserve">
+    <value>заголовок записи некорректен</value>
+  </data>
+  <data name="Quarantine.Reason.OperationInUse" xml:space="preserve">
+    <value>с этой записью ещё идёт удаление или восстановление</value>
+  </data>
+  <data name="Quarantine.Reason.JournalUnavailable" xml:space="preserve">
+    <value>не удалось записать в журнал</value>
+  </data>
+  <data name="Quarantine.Reason.InterruptedNotMoved" xml:space="preserve">
+    <value>перенос прерван: элемент остался на месте</value>
+  </data>
+  <data name="Quarantine.Reason.InterruptedNotFound" xml:space="preserve">
+    <value>перенос прерван: элемент не найден</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.Unknown" xml:space="preserve">
+    <value>Неизвестный</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.File" xml:space="preserve">
+    <value>Файл</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.Directory" xml:space="preserve">
+    <value>Папка</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.Link" xml:space="preserve">
+    <value>Ссылка</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.RegistryKey" xml:space="preserve">
+    <value>Ключ реестра</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.RegistryValue" xml:space="preserve">
+    <value>Значение реестра</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.Service" xml:space="preserve">
+    <value>Служба</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.ScheduledTask" xml:space="preserve">
+    <value>Задача планировщика</value>
+  </data>
+  <data name="Enum.QuarantineItemKind.FirewallRule" xml:space="preserve">
+    <value>Правило брандмауэра</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Incomplete" xml:space="preserve">
+    <value>Не завершён</value>
+  </data>
+  <data name="Enum.QuarantineItemState.InQuarantine" xml:space="preserve">
+    <value>В карантине</value>
+  </data>
+  <data name="Enum.QuarantineItemState.PendingReboot" xml:space="preserve">
+    <value>Ожидает перезагрузки</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Failed" xml:space="preserve">
+    <value>Не перенесён</value>
+  </data>
+  <data name="Enum.QuarantineItemState.DeletedPermanently" xml:space="preserve">
+    <value>Удалён безвозвратно</value>
+  </data>
+  <data name="Enum.QuarantineItemState.PartiallyDeleted" xml:space="preserve">
+    <value>Удалён частично</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Restored" xml:space="preserve">
+    <value>Восстановлен</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Purged" xml:space="preserve">
+    <value>Очищен</value>
+  </data>
+  <data name="Enum.QuarantineMode.Quarantine" xml:space="preserve">
+    <value>Через карантин</value>
+  </data>
+  <data name="Enum.QuarantineMode.PermanentByUserChoice" xml:space="preserve">
+    <value>Безвозвратно, по вашему выбору</value>
+  </data>
+  <data name="Enum.RestoreStatus.Restored" xml:space="preserve">
+    <value>Восстановлено</value>
+  </data>
+  <data name="Enum.RestoreStatus.Renamed" xml:space="preserve">
+    <value>Восстановлено под другим именем</value>
+  </data>
+  <data name="Enum.RestoreStatus.Conflict" xml:space="preserve">
+    <value>Конфликт</value>
+  </data>
+  <data name="Enum.RestoreStatus.Rejected" xml:space="preserve">
+    <value>Отклонено</value>
+  </data>
+  <data name="Enum.RestoreStatus.Unsupported" xml:space="preserve">
+    <value>Не поддерживается</value>
+  </data>
+  <data name="Enum.RestoreStatus.Unavailable" xml:space="preserve">
+    <value>Недоступно</value>
+  </data>
+  <data name="Enum.RestoreStatus.Corrupt" xml:space="preserve">
+    <value>Повреждено</value>
+  </data>
+  <data name="Enum.RestoreStatus.Missing" xml:space="preserve">
+    <value>Отсутствует</value>
+  </data>
+  <data name="Enum.RestoreStatus.VolumeChanged" xml:space="preserve">
+    <value>Том изменился</value>
+  </data>
+  <data name="Enum.RestoreStatus.Partial" xml:space="preserve">
+    <value>Восстановлено частично</value>
+  </data>
+  <data name="Enum.RestoreStatus.Failed" xml:space="preserve">
+    <value>Ошибка</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Purged" xml:space="preserve">
+    <value>Очищено</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Busy" xml:space="preserve">
+    <value>Занято</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Corrupt" xml:space="preserve">
+    <value>Повреждено</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Skipped" xml:space="preserve">
+    <value>Пропущено</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.Failed" xml:space="preserve">
+    <value>Ошибка</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.ManifestWriteFailed" xml:space="preserve">
+    <value>Манифест не записан</value>
+  </data>
+  <data name="Enum.QuarantinePurgeStatus.JournalFailed" xml:space="preserve">
+    <value>Журнал не записан</value>
+  </data>
+  <data name="Quarantine.Progress.Catalog" xml:space="preserve">
+    <value>Загрузка списка программ…</value>
+  </data>
+  <data name="Settings.Title" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Settings.Open" xml:space="preserve"><value>Настройки (Ctrl+,)</value></data>
+  <data name="Batch.Toast" xml:space="preserve"><value>Удалено программ: {0}</value></data>
+  <data name="Theme.ToLight" xml:space="preserve"><value>Включить светлую тему</value></data>
+  <data name="Theme.ToDark" xml:space="preserve"><value>Включить тёмную тему</value></data>
+  <data name="Settings.Group.General" xml:space="preserve"><value>Общие</value></data>
+  <data name="Settings.Group.List" xml:space="preserve"><value>Список программ</value></data>
+  <data name="Settings.Group.Removal" xml:space="preserve"><value>Удаление</value></data>
+  <data name="Settings.Group.Quarantine" xml:space="preserve"><value>Карантин</value></data>
+  <data name="Settings.Language" xml:space="preserve"><value>Язык</value></data>
+  <data name="Settings.Theme" xml:space="preserve"><value>Тема</value></data>
+  <data name="Settings.AutoRefresh" xml:space="preserve"><value>Обновлять список автоматически</value></data>
+  <data name="Settings.ShowSystemComponents" xml:space="preserve"><value>Показывать системные компоненты</value></data>
+  <data name="Settings.ShowLowConfidence" xml:space="preserve"><value>Показывать находки низкой уверенности</value></data>
+  <data name="Settings.ShowOtherPrograms" xml:space="preserve"><value>Показывать чужое в остатках (только просмотр)</value></data>
+  <data name="Settings.SilentUninstall" xml:space="preserve">
+    <value>Удалять без лишних окон (где это возможно)</value>
+  </data>
+  <data name="Settings.CloseProcesses" xml:space="preserve"><value>Закрывать процессы программы</value></data>
+  <data name="Settings.RetentionDays" xml:space="preserve"><value>Срок хранения, дней</value></data>
+  <data name="Settings.LimitGb" xml:space="preserve"><value>Лимит размера, ГБ</value></data>
+  <data name="Settings.UseFileQuarantine" xml:space="preserve"><value>Использовать карантин для файлов</value></data>
+  <data name="Settings.Hint.UseFileQuarantine" xml:space="preserve"><value>Если выключить, всё удаляется сразу и без дополнительного вопроса. Вернуть файлы, сохранения и записи реестра будет нельзя: копии не сохраняются.</value></data>
+  <data name="Settings.Threshold" xml:space="preserve"><value>Порог «карантин или навсегда»</value></data>
+  <data name="Settings.Unit.Mb" xml:space="preserve"><value>МБ</value></data>
+  <data name="Settings.Unit.Gb" xml:space="preserve"><value>ГБ</value></data>
+  <data name="Settings.Folder" xml:space="preserve"><value>Папка карантина (только системный диск)</value></data>
+  <data name="Settings.Browse" xml:space="preserve"><value>Обзор…</value></data>
+  <data name="Settings.Default" xml:space="preserve"><value>По умолчанию</value></data>
+  <data name="Settings.Hint.NextPurge" xml:space="preserve"><value>Действует при следующей очистке карантина.</value></data>
+  <data name="Settings.Hint.FolderLocked" xml:space="preserve"><value>Доступно после завершения операции.</value></data>
+  <data name="Settings.Hint.PreviousFolders" xml:space="preserve"><value>Прежних папок: {0}. Записи в них остаются на месте.</value></data>
+  <data name="Settings.Error.Range" xml:space="preserve"><value>Введите целое число от {0} до {1}.</value></data>
+  <data name="Settings.Folder.ParentMissing" xml:space="preserve"><value>Родительская папка не существует.</value></data>
+  <data name="Settings.Folder.CheckFailed" xml:space="preserve"><value>Не удалось проверить папку.</value></data>
+  <data name="Settings.Folder.OperationRunning" xml:space="preserve"><value>Сейчас идёт операция. Смените папку после её завершения.</value></data>
+  <data name="Settings.FolderReason.NotNormalizable" xml:space="preserve"><value>Это недопустимый путь к папке.</value></data>
+  <data name="Settings.FolderReason.VolumeRoot" xml:space="preserve"><value>Корень диска использовать нельзя.</value></data>
+  <data name="Settings.FolderReason.Protected" xml:space="preserve"><value>Эта папка защищена.</value></data>
+  <data name="Settings.FolderReason.NotSystemVolume" xml:space="preserve"><value>Допустима только папка на системном диске.</value></data>
+  <data name="Settings.FolderReason.InsideQuarantine" xml:space="preserve"><value>Папка находится внутри текущего карантина.</value></data>
+  <data name="Settings.FolderReason.Link" xml:space="preserve"><value>Ссылку нельзя использовать как папку карантина.</value></data>
+  <data name="Settings.FolderReason.Other" xml:space="preserve"><value>Эту папку использовать нельзя.</value></data>
+  <data name="Settings.Save.InvalidFolder" xml:space="preserve"><value>Папка карантина отклонена. Ничего не сохранено.</value></data>
+  <data name="Settings.Save.DataDirectory" xml:space="preserve"><value>Папка настроек недоступна. Ничего не сохранено.</value></data>
+  <data name="Settings.Save.WriteFailed" xml:space="preserve"><value>Не удалось записать настройки. Ничего не сохранено.</value></data>
+  <data name="Settings.Save.TempBlocked" xml:space="preserve"><value>Временный файл настроек заблокирован. Ничего не сохранено.</value></data>
+  <data name="Settings.Save.Failed" xml:space="preserve"><value>Не удалось сохранить настройки.</value></data>
+  <data name="Settings.Confirm.Title" xml:space="preserve"><value>Сменить папку карантина?</value></data>
+  <data name="Settings.Confirm.Message" xml:space="preserve"><value>Новые операции будут использовать папку {0}. Записи в прежней папке остаются там, видны в карантине и восстанавливаются; прежняя папка остаётся защищённой.</value></data>
+  <data name="Settings.Confirm.Accept" xml:space="preserve"><value>Сменить папку</value></data>
+  <data name="Flow.Step.games" xml:space="preserve"><value>Удаление выбранных игр</value></data>
+  <data name="Library.Title" xml:space="preserve"><value>Игры лаунчера</value></data>
+  <data name="Library.Message" xml:space="preserve"><value>В «{0}» установлено игр: {1}, {2}. Uninstaller их не тронет, если вы их не выберете, но деинсталлятор самого лаунчера может удалить игры без карантина.</value></data>
+  <data name="Library.Size.AtLeast" xml:space="preserve"><value>не менее {0}</value></data>
+  <data name="Library.Size.Unknown" xml:space="preserve"><value>размер неизвестен</value></data>
+  <data name="Library.Keep" xml:space="preserve"><value>Продолжить без выбора игр</value></data>
+  <data name="Library.Choose" xml:space="preserve"><value>Выбрать игры для удаления…</value></data>
+  <data name="Library.Choice.Title" xml:space="preserve"><value>Игры для удаления</value></data>
+  <data name="Library.Choice.Message" xml:space="preserve"><value>Ни одна игра не отмечена. Отмеченные игры будут удалены до лаунчера.</value></data>
+  <data name="Library.Choice.SelectAll" xml:space="preserve"><value>Выбрать все</value></data>
+  <data name="Library.Choice.Back" xml:space="preserve"><value>Назад</value></data>
+  <data name="Library.Choice.Confirm" xml:space="preserve"><value>Удалить лаунчер и {0} игр</value></data>
+  <data name="Library.Choice.Selected" xml:space="preserve"><value>Отмечено: {0} из {1}</value></data>
+  <data name="Summary.Metric.GamesRemoved" xml:space="preserve"><value>Игр удалено</value></data>
+  <data name="Summary.Metric.GamesKept" xml:space="preserve"><value>Игр не выбрано</value></data>
+  <data name="Summary.Metric.GamesNotRemoved" xml:space="preserve"><value>Игр не удалено</value></data>
+  <data name="Summary.Metric.GameNotRemoved" xml:space="preserve"><value>Не удалена</value></data>
+  <data name="Summary.Metric.GameFindings" xml:space="preserve"><value>Отмечено остатков игр</value></data>
+
+
+  <!-- F-076: batch uninstall. -->
+  <data name="Batch.Mode.On" xml:space="preserve"><value>Выбрать несколько</value></data>
+  <data name="Batch.Mode.Off" xml:space="preserve"><value>Отменить выбор</value></data>
+  <data name="Batch.Refusal.SystemComponent" xml:space="preserve"><value>Системные компоненты, обновления Windows, среды выполнения и драйверы нельзя удалять пакетом.</value></data>
+  <data name="Batch.Refusal.Busy" xml:space="preserve"><value>Сейчас идёт другое удаление.</value></data>
+  <data name="Batch.Refusal.LimitReached" xml:space="preserve"><value>Не больше {0} программ за раз.</value></data>
+  <data name="Batch.Selected" xml:space="preserve"><value>Выбрано: {0}</value></data>
+  <data name="Batch.Selected.Hint" xml:space="preserve"><value>До {0} программ; они удаляются по очереди.</value></data>
+  <data name="Batch.RemoveSelected" xml:space="preserve"><value>Удалить выбранные</value></data>
+  <data name="Batch.ClearSelection" xml:space="preserve"><value>Снять выбор</value></data>
+  <data name="Batch.Confirm.Title" xml:space="preserve"><value>Удалить программ: {0}?</value></data>
+  <data name="Batch.Confirm.Intro" xml:space="preserve"><value>Программы удалятся по очереди. Затем вы увидите один общий список остатков, разбитый по программам, и выберете, что удалить.</value></data>
+  <data name="Batch.Confirm.Remove" xml:space="preserve"><value>Удалить программ: {0}</value></data>
+  <data name="Batch.Confirm.NoUninstaller" xml:space="preserve"><value>Деинсталлятор не найден: эта программа будет пропущена.</value></data>
+  <data name="Batch.Continue.Title" xml:space="preserve"><value>Продолжить пакет?</value></data>
+  <data name="Batch.Continue.Message" xml:space="preserve"><value>{0}: {1}. Продолжить со следующей программой или остановить пакет?</value></data>
+  <data name="Batch.Continue.Next" xml:space="preserve"><value>Продолжить со следующей</value></data>
+  <data name="Batch.Stop" xml:space="preserve"><value>Остановить пакет</value></data>
+  <data name="Batch.Progress" xml:space="preserve"><value>Программа {0} из {1}: {2}</value></data>
+  <data name="Batch.Progress.Preparing" xml:space="preserve"><value>Запуск: программ {0}</value></data>
+  <data name="Batch.Panel.Title" xml:space="preserve"><value>Пакетное удаление</value></data>
+  <data name="Batch.Status.Pending" xml:space="preserve"><value>Ожидает</value></data>
+  <data name="Batch.Status.Running" xml:space="preserve"><value>Выполняется</value></data>
+  <data name="Batch.Status.Removed" xml:space="preserve"><value>Удалена</value></data>
+  <data name="Batch.Status.AlreadyRemoved" xml:space="preserve"><value>Уже удалена</value></data>
+  <data name="Batch.Status.Skipped" xml:space="preserve"><value>Пропущена</value></data>
+  <data name="Batch.Status.Failed" xml:space="preserve"><value>Ошибка</value></data>
+  <data name="Batch.Status.Cancelled" xml:space="preserve"><value>Отменена</value></data>
+  <data name="Batch.Status.NotProcessed" xml:space="preserve"><value>Не обработана</value></data>
+  <data name="Batch.Summary.Title.Completed" xml:space="preserve"><value>Пакетное удаление завершено</value></data>
+  <data name="Batch.Summary.Title.Stopped" xml:space="preserve"><value>Пакетное удаление остановлено</value></data>
+  <data name="Batch.Summary.Title.Cancelled" xml:space="preserve"><value>Пакетное удаление отменено</value></data>
+  <data name="Batch.Summary.Title.Failed" xml:space="preserve"><value>Пакетное удаление не началось</value></data>
+  <data name="Batch.Summary.Totals" xml:space="preserve"><value>Удалено: {0}, пропущено: {1}, с ошибками: {2}, в карантине: {3}</value></data>
+  <data name="Batch.Summary.NotProcessed" xml:space="preserve"><value>не завершено: {0}</value></data>
+  <data name="Batch.Summary.Reboot" xml:space="preserve"><value>Перезагрузите Windows, чтобы завершить удаление некоторых программ.</value></data>
+  <data name="Batch.Summary.Restore" xml:space="preserve"><value>У каждой программы свои записи в карантине; восстанавливайте их по отдельности на экране «Карантин». Удалённые навсегда файлы восстановить нельзя.</value></data>
+  <data name="Batch.Failure.JournalUnavailable" xml:space="preserve"><value>Журнал недоступен, поэтому ничего не запущено.</value></data>
+  <data name="Batch.Row.Permanent" xml:space="preserve"><value>удалено навсегда: {0} ({1})</value></data>
+  <data name="Batch.Row.Kept" xml:space="preserve"><value>не стёрто или стёрто не полностью, осталось в карантине: {0}</value></data>
+  <data name="Batch.Row.AfterReboot" xml:space="preserve"><value>удалится после перезагрузки: {0}</value></data>
+  <data name="Batch.Row.Quarantined" xml:space="preserve"><value>остатков в карантине: {0} ({1})</value></data>
+  <data name="Batch.Row.Errors" xml:space="preserve"><value>остатков не удалось удалить: {0}</value></data>
+  <data name="Batch.Row.NoLeftovers" xml:space="preserve"><value>остатки не удалялись</value></data>
+  <data name="Batch.Row.Reboot" xml:space="preserve"><value>нужна перезагрузка</value></data>
+  <data name="ExplorerMenu.Item" xml:space="preserve"><value>Удалить с помощью Uninstaller</value></data>
+  <data name="ExplorerMenu.Title" xml:space="preserve"><value>Удаление из Проводника</value></data>
+  <data name="ExplorerMenu.Busy" xml:space="preserve"><value>Сначала завершите текущее удаление.</value></data>
+  <data name="ExplorerMenu.Refused.NotFound" xml:space="preserve"><value>Этот файл не принадлежит ни одной программе из списка. Ничего не изменено.</value></data>
+  <data name="ExplorerMenu.Refused.Ambiguous" xml:space="preserve"><value>Файл относится сразу к нескольким программам, поэтому ни одна не выбрана. Ничего не изменено.</value></data>
+  <data name="ExplorerMenu.Refused.SystemComponent" xml:space="preserve"><value>Файл принадлежит системному компоненту, его здесь удалить нельзя. Ничего не изменено.</value></data>
+  <data name="ExplorerMenu.Refused.ProtectedPath" xml:space="preserve"><value>Файл находится в защищённой папке Windows. Ничего не изменено.</value></data>
+  <data name="ExplorerMenu.Refused.BrokenShortcut" xml:space="preserve"><value>Цель ярлыка не найдена или это не программа. Ничего не изменено.</value></data>
+  <data name="ExplorerMenu.Refused.ListUnavailable" xml:space="preserve"><value>Не удалось прочитать список программ. Повторите попытку. Ничего не изменено.</value></data>
+  <data name="Settings.Group.Explorer" xml:space="preserve"><value>Проводник</value></data>
+  <data name="Settings.ExplorerMenu" xml:space="preserve"><value>Пункт в меню Проводника</value></data>
+  <data name="Settings.Hint.ExplorerMenu" xml:space="preserve"><value>Добавляет «Удалить с помощью Uninstaller» в меню правой кнопки на программах и ярлыках. Удаление всегда сначала подтверждается.</value></data>
+  <data name="Settings.Hint.ExplorerMenuUnavailable" xml:space="preserve"><value>Пункт настраивается только при запуске под своей учётной записью.</value></data>
+  <data name="Startup.RequestNotSent" xml:space="preserve"><value>Не удалось передать запрос запущенному Uninstaller. Закройте его и повторите.</value></data>
+  <data name="Update.CurrentVersion" xml:space="preserve"><value>Версия {0}</value></data>
+  <data name="Update.Banner.Available" xml:space="preserve"><value>Доступна версия {0}</value></data>
+  <data name="Update.Banner.Ready" xml:space="preserve"><value>Версия {0} скачана и проверена</value></data>
+  <data name="Update.Download" xml:space="preserve"><value>Обновить</value></data>
+  <data name="Update.Later" xml:space="preserve"><value>Позже</value></data>
+  <data name="Update.Skip" xml:space="preserve"><value>Пропустить эту версию</value></data>
+  <data name="Update.Install" xml:space="preserve"><value>Установить и перезапустить</value></data>
+  <data name="Update.Installing.Title" xml:space="preserve"><value>Установка обновления</value></data>
+  <data name="Update.Installing.Message" xml:space="preserve"><value>Устанавливается версия {0}. Приложение закроется и откроется снова само.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Установка недоступна, пока идёт удаление или работа с карантином.</value></data>
+  <data name="Update.Error.Damaged" xml:space="preserve"><value>Пакет повреждён и удалён.</value></data>
+  <data name="Update.Error.Download" xml:space="preserve"><value>Не удалось скачать обновление.</value></data>
+  <data name="Update.Error.Start" xml:space="preserve"><value>Не удалось запустить установщик.</value></data>
+  <data name="Update.Error.Install" xml:space="preserve"><value>Не удалось установить обновление.</value></data>
+  <data name="Update.Error.Folder" xml:space="preserve"><value>В папке обновлений есть посторонние файлы. Удалите их и повторите: {0}</value></data>
+  <data name="Update.Check.Available" xml:space="preserve"><value>Доступна версия {0}</value></data>
+  <data name="Update.Check.None" xml:space="preserve"><value>Обновлений нет</value></data>
+  <data name="Update.Check.Failed" xml:space="preserve"><value>Не удалось проверить обновления</value></data>
+  <data name="Update.LastCheck" xml:space="preserve"><value>Последняя проверка: {0}</value></data>
+  <data name="Update.LastCheck.Never" xml:space="preserve"><value>Проверка ещё не выполнялась</value></data>
+  <data name="Settings.Group.Updates" xml:space="preserve"><value>Обновления</value></data>
+  <data name="Settings.CheckUpdates" xml:space="preserve"><value>Проверять обновления автоматически</value></data>
+  <data name="Settings.CheckUpdatesNow" xml:space="preserve"><value>Проверить обновления</value></data>
+  <data name="Uninstall.Reason.PackageToolNotFound" xml:space="preserve">
+    <value>менеджер пакетов не найден</value>
+  </data>
+  <data name="Uninstall.Reason.PackageToolUnsafe" xml:space="preserve">
+    <value>файлы менеджера пакетов могут менять не только администраторы, поэтому запускать его небезопасно</value>
+  </data>
+  <data name="Uninstall.Reason.PackageForAllUsers" xml:space="preserve">
+    <value>установлено в Scoop для всех пользователей; удалите командой «scoop uninstall -g»</value>
+  </data>
+  <data name="Uninstall.Reason.PackageToolNotStarted" xml:space="preserve">
+    <value>не удалось запустить менеджер пакетов</value>
+  </data>
+  <data name="Uninstall.Reason.ProductNotRegistered" xml:space="preserve">
+    <value>установщик Windows не знает эту программу</value>
+  </data>
+  <data name="Force.Refused.Unclear" xml:space="preserve">
+    <value>Не удалось точно узнать, есть ли у программы свой деинсталлятор. Ничего не изменено. Обновите список и повторите</value>
+  </data>
+  <data name="Summary.Failure.Forced.Unclear" xml:space="preserve">
+    <value>Не удалось точно узнать, есть ли у программы свой деинсталлятор. Больше ничего не менялось</value>
+  </data>
+  <data name="Confirm.Warning.Launcher" xml:space="preserve">
+    <value>Деинсталлятор лаунчера может удалить и установленные через него игры. В карантин они не попадут</value>
+  </data>
+  <data name="Batch.Progress.Leftovers" xml:space="preserve"><value>Остатки удалённых программ</value></data>
+  <data name="Batch.Leftovers.Programs" xml:space="preserve"><value>Программ: {0}</value></data>
+  <data name="Batch.Failure.LeftoversFailed" xml:space="preserve"><value>Программы удалены, но проверить их остатки не удалось. Остатки не удалялись.</value></data>
+  <data name="Batch.Row.NotSearched" xml:space="preserve"><value>удаление не подтверждено, остатки не искались</value></data>
+  <data name="Batch.Row.StillInstalled" xml:space="preserve"><value>остатки не искались: программа или её часть ещё установлена</value></data>
+</root>

@@ -1,0 +1,44 @@
+<UserControl x:Class="Uninstaller.App.Screens.Disks.DisksView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Focusable="False">
+    <!-- No height of its own: the side panel gives it what the menu leaves, and it scrolls only when the cards do not fit there.
+         The negative margin keeps the gap under the last card out of the scrolled height. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,0,6">
+    <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="0,0,0,-8">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <Border Margin="0,0,0,8" Padding="12,6" CornerRadius="12" Background="{DynamicResource Brush.Chip}">
+                    <StackPanel>
+                        <DockPanel>
+                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="HardDrive20" FontSize="16" Margin="0,0,6,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource Brush.Icon}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Percent}" VerticalAlignment="Center" FontSize="11"
+                                       FontFamily="{DynamicResource Font.Ui}" Foreground="{DynamicResource Brush.Sub}" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
+                                       FontFamily="{DynamicResource Font.Ui}" Foreground="{DynamicResource Brush.Text}" />
+                        </DockPanel>
+                        <ProgressBar Value="{Binding Used, Mode=OneWay}" Maximum="1" Height="6" MinHeight="6" Margin="0,3"
+                                     Background="{DynamicResource Brush.Track}" Foreground="{DynamicResource Brush.Accent}">
+                            <ProgressBar.Template>
+                                <ControlTemplate TargetType="ProgressBar">
+                                    <Grid>
+                                        <Border x:Name="PART_Track" CornerRadius="3" Background="{TemplateBinding Background}" />
+                                        <Border x:Name="PART_Indicator" CornerRadius="3" HorizontalAlignment="Left"
+                                                Background="{TemplateBinding Foreground}" />
+                                    </Grid>
+                                </ControlTemplate>
+                            </ProgressBar.Template>
+                        </ProgressBar>
+                        <TextBlock FontSize="11" TextWrapping="Wrap" FontFamily="{DynamicResource Font.Ui}" Foreground="{DynamicResource Brush.Sub}">
+                            <Run Text="{Binding Free, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                            <Run Text="{Binding OfTotal, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    </ScrollViewer>
+</UserControl>

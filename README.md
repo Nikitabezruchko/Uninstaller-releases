@@ -109,11 +109,33 @@ It checks for a new version once a day. You can turn this off in the settings.
 <details>
 <summary><b>Is the source code available?</b></summary>
 <br>
-No. This repository holds the releases.
+Yes, it is in this repository. See <a href="#building-from-source">Building from source</a>.
 </details>
+
+## Building from source
+
+You need Windows and the .NET 10 SDK; the exact version is in [global.json](global.json).
+
+```powershell
+dotnet build
+dotnet test
+powershell -ExecutionPolicy Bypass -File installer/build.ps1   # the installer, in artifacts/installer
+```
+
+| Project | What it does |
+|---|---|
+| `src/Uninstaller.Core` | Search for leftovers, safety rules and removal scenarios. It has no direct access to the system. |
+| `src/Uninstaller.Platform` | Registry, files, services, MSI, Store packages, Task Scheduler and firewall. |
+| `src/Uninstaller.App` | The interface: WPF, WPF-UI and CommunityToolkit.Mvvm. |
+
+The tests use fakes or their own temporary sandbox and do not uninstall your programs. A build of your own does not check for updates. Marks such as `F-093`, `S-05` or `ADR-014` in comments refer to internal design notes that are not part of this repository.
 
 ## Feedback
 
 Found a bug or missing something? [Open an issue](https://github.com/Nikitabezruchko/Uninstaller-releases/issues/new/choose). English and Russian are both fine.
+
+## License
+
+[GPL-3.0](LICENSE). Third-party components are listed in [THIRD-PARTY-NOTICES.txt](src/Uninstaller.App/THIRD-PARTY-NOTICES.txt).
 
 <sub>The screenshots use demo data. Product names belong to their owners.</sub>

@@ -1,0 +1,137 @@
+<UserControl x:Class="Uninstaller.App.Screens.Quarantine.QuarantineView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:Uninstaller.App.Localization"
+             xmlns:controls="clr-namespace:Uninstaller.App.Controls"
+             xmlns:q="clr-namespace:Uninstaller.App.Screens.Quarantine"
+             Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <Style x:Key="Quarantine.StateText" TargetType="TextBlock" BasedOn="{StaticResource Text.Subtitle}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style x:Key="Quarantine.Badge" TargetType="ContentControl" BasedOn="{StaticResource Badge.Status}">
+            <Setter Property="Margin" Value="6,0,0,0" />
+        </Style>
+
+        <!-- A row of the list (DESIGN.md "list row"): name and version, date, badges, number of items, size. -->
+        <DataTemplate x:Key="Quarantine.Row" DataType="{x:Type q:QuarantineRecordRow}">
+            <Grid MinHeight="40">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="90" />
+                </Grid.ColumnDefinitions>
+                <controls:IconTile Letter="{Binding Letter}" controls:Frost.TileIndex="{Binding TileIndex}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" Style="{DynamicResource Text.MetricValue}" />
+                        <TextBlock Text="{Binding Version}" Margin="8,0,0,0" Style="{DynamicResource Text.Subtitle}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding DateText}" Style="{DynamicResource Text.Subtitle}" />
+                </StackPanel>
+                <ItemsControl Grid.Column="2" ItemsSource="{Binding Badges}" VerticalAlignment="Center" Focusable="False" IsTabStop="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl Style="{StaticResource Quarantine.Badge}" Content="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Grid.Column="3" Text="{Binding ItemsText}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                           Style="{DynamicResource Text.Subtitle}" />
+                <TextBlock Grid.Column="4" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,4,0"
+                           Style="{DynamicResource Text.Body}" />
+            </Grid>
+        </DataTemplate>
+
+    </UserControl.Resources>
+
+    <Grid Margin="12,6,0,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Title; the way back to the programs is the side panel. -->
+        <Grid Grid.Row="0" Margin="0,0,12,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="{Binding Title}" Style="{DynamicResource Text.SectionTitle}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Style="{DynamicResource Button.Chip}" Content="{l:Loc Quarantine.PurgeAll.Button}" Command="{Binding PurgeAllCommand}"
+                    AutomationProperties.AutomationId="QuarantinePurgeAll" />
+        </Grid>
+
+        <!-- The result of the reconciliation (F-038 FR-19) and the "reconciling" line (FR-2). -->
+        <StackPanel Grid.Row="1" Margin="0,0,12,6">
+            <StackPanel Orientation="Horizontal" Visibility="{Binding IsReconciling, Converter={StaticResource BoolToVisibility}}">
+                <ui:ProgressRing IsIndeterminate="True" Width="11" Height="11" Margin="0,0,5,0" />
+                <TextBlock Text="{l:Loc Quarantine.Reconciling}" Style="{DynamicResource Text.Subtitle}" />
+            </StackPanel>
+            <TextBlock Text="{Binding ReportText}" Style="{DynamicResource Text.Subtitle}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Grid.Row="2">
+            <!-- Records: virtualized with recycling (ListBox.Rows). -->
+            <ListBox Style="{StaticResource ListBox.Rows}" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Quarantine.Row}"
+                     SelectedItem="{Binding SelectedRow, Mode=TwoWay}" AutomationProperties.AutomationId="QuarantineList" x:Name="Records" />
+            <Canvas x:Name="Departed" IsHitTestVisible="False" ClipToBounds="True" />
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <ContentControl Style="{DynamicResource Art}">
+                    <ui:SymbolIcon Symbol="Box24" />
+                </ContentControl>
+                <TextBlock Text="{l:Loc Quarantine.Empty.Title}" Style="{StaticResource Quarantine.StateText}" />
+                <TextBlock Text="{l:Loc Quarantine.Empty.Text}" Style="{StaticResource Quarantine.StateText}" Margin="0,6,0,0" />
+            </StackPanel>
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasError}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{l:Loc Quarantine.Error}" Style="{StaticResource Quarantine.StateText}" />
+                <Button Content="{l:Loc Quarantine.Retry}" Command="{Binding RetryCommand}" Style="{DynamicResource Button.Chip}"
+                        HorizontalAlignment="Center" Margin="0,12,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Progress of the long action (FR-7, FR-9, FR-10). -->
+        <StackPanel Grid.Row="3" Margin="0,8,12,10" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding ProgressText}" Style="{DynamicResource Text.Subtitle}" />
+            <ProgressBar Style="{DynamicResource ProgressBar.Striped}" Minimum="0" Maximum="100" controls:Motion.SmoothValue="{Binding ProgressValue}" Margin="0,4,0,0" />
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,21 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Focus.xaml" />
+        <ResourceDictionary Source="Buttons.xaml" />
+        <ResourceDictionary Source="MenuItem.xaml" />
+        <ResourceDictionary Source="ListRow.xaml" />
+        <ResourceDictionary Source="Switch.xaml" />
+        <ResourceDictionary Source="Progress.xaml" />
+        <ResourceDictionary Source="Segments.xaml" />
+        <ResourceDictionary Source="Badges.xaml" />
+        <ResourceDictionary Source="MetricCell.xaml" />
+        <ResourceDictionary Source="IconTile.xaml" />
+        <ResourceDictionary Source="Panel.xaml" />
+        <ResourceDictionary Source="WindowButtons.xaml" />
+        <ResourceDictionary Source="DialogCard.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- WPF-UI draws a black check mark in the dark theme; on the brand color it is white in both. -->
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForeground" Color="{DynamicResource Color.OnAccent}" />
+</ResourceDictionary>

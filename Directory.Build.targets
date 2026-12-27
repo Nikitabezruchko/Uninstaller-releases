@@ -1,0 +1,10 @@
+<Project>
+  <!-- Projects that must never touch the real system (ADR-001, SAFETY S-17): Core and Testing. -->
+  <ItemGroup Condition="'$(BanSystemApis)' == 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(BanSystemApis)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);RS0030;RS0031;RS0035</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

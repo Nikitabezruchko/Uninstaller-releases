@@ -1,0 +1,149 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                    xmlns:controls="clr-namespace:Uninstaller.App.Controls">
+
+    <!-- Single line with ellipsis. Text properties are bound explicitly so implicit TextBlock styles cannot override them. -->
+    <DataTemplate x:Key="Button.Text">
+        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"
+                   Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource TemplatedParent}}"
+                   FontFamily="{Binding Path=(TextElement.FontFamily), RelativeSource={RelativeSource TemplatedParent}}"
+                   FontSize="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource TemplatedParent}}"
+                   FontWeight="{Binding Path=(TextElement.FontWeight), RelativeSource={RelativeSource TemplatedParent}}" />
+    </DataTemplate>
+
+    <ControlTemplate x:Key="Button.Chip.Template" TargetType="Button">
+        <Grid>
+            <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding controls:Frost.CornerRadius}" />
+            <Border x:Name="Glow" BorderThickness="1.5" Opacity="0" CornerRadius="{TemplateBinding controls:Frost.CornerRadius}" IsHitTestVisible="False" />
+            <DockPanel x:Name="Body" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ui:SymbolIcon x:Name="Icon" Symbol="{TemplateBinding controls:Frost.Icon}" FontSize="16" Margin="0,0,6,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource Brush.Icon}"
+                               controls:Motion.Spinning="{Binding Path=(controls:Motion.Spinning), RelativeSource={RelativeSource TemplatedParent}}" />
+                <ContentPresenter x:Name="Caption" VerticalAlignment="Center" />
+            </DockPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="controls:Frost.Icon" Value="Empty">
+                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Content" Value="{x:Null}">
+                <Setter TargetName="Icon" Property="Margin" Value="0" />
+                <Setter TargetName="Caption" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.ChipHover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.Sel}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.4" />
+            </Trigger>
+            <!-- Busy, not unavailable: a turning button stays bright. -->
+            <Trigger Property="controls:Motion.Spinning" Value="True">
+                <Setter Property="Opacity" Value="1" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="Button.Go.Template" TargetType="Button">
+        <Grid>
+            <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding controls:Frost.CornerRadius}" />
+            <Border x:Name="HoverOverlay" Background="{DynamicResource Brush.GoHoverOverlay}" Visibility="Collapsed"
+                    CornerRadius="{TemplateBinding controls:Frost.CornerRadius}" />
+            <Border x:Name="Glow" BorderThickness="1.5" Opacity="0" CornerRadius="{TemplateBinding controls:Frost.CornerRadius}" IsHitTestVisible="False" />
+            <DockPanel x:Name="Body" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ui:SymbolIcon x:Name="Icon" Symbol="{TemplateBinding controls:Frost.Icon}" FontSize="16" Margin="0,0,6,0"
+                               VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                <ContentPresenter x:Name="Caption" VerticalAlignment="Center" />
+            </DockPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="controls:Frost.Icon" Value="Empty">
+                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Content" Value="{x:Null}">
+                <Setter TargetName="Icon" Property="Margin" Value="0" />
+                <Setter TargetName="Caption" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HoverOverlay" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.4" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="Button.Chip" TargetType="Button">
+        <Setter Property="Height" Value="{DynamicResource Size.Button.Height}" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Chip}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Edge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="FontFamily" Value="{DynamicResource Font.Ui}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="controls:Motion.PressScale" Value="0.95" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.Button}" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.Button}" />
+        <Setter Property="ContentTemplate" Value="{StaticResource Button.Text}" />
+        <Setter Property="Template" Value="{StaticResource Button.Chip.Template}" />
+    </Style>
+
+    <Style x:Key="Button.Go" TargetType="Button" BasedOn="{StaticResource Button.Chip}">
+        <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GoBorder}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template" Value="{StaticResource Button.Go.Template}" />
+    </Style>
+
+    <!-- Size variants (F-012 FR-3): identical for chip and go. -->
+    <Style x:Key="Button.Chip.Dialog" TargetType="Button" BasedOn="{StaticResource Button.Chip}">
+        <Setter Property="Height" Value="{DynamicResource Size.DialogButton.Height}" />
+        <Setter Property="MinWidth" Value="{DynamicResource Size.DialogButton.MinWidth}" />
+        <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.DialogButton}" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.DialogButton}" />
+    </Style>
+    <Style x:Key="Button.Go.Dialog" TargetType="Button" BasedOn="{StaticResource Button.Go}">
+        <Setter Property="Height" Value="{DynamicResource Size.DialogButton.Height}" />
+        <Setter Property="MinWidth" Value="{DynamicResource Size.DialogButton.MinWidth}" />
+        <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.DialogButton}" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.DialogButton}" />
+    </Style>
+
+    <Style x:Key="Button.Chip.Action" TargetType="Button" BasedOn="{StaticResource Button.Chip}">
+        <Setter Property="Height" Value="{DynamicResource Size.ActionButton.Height}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.ActionButton}" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.ActionButton}" />
+    </Style>
+    <Style x:Key="Button.Go.Action" TargetType="Button" BasedOn="{StaticResource Button.Go}">
+        <Setter Property="Height" Value="{DynamicResource Size.ActionButton.Height}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.ActionButton}" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.ActionButton}" />
+    </Style>
+
+    <Style x:Key="Button.Chip.Icon" TargetType="Button" BasedOn="{StaticResource Button.Chip}">
+        <Setter Property="Width" Value="{DynamicResource Size.RoundButton.Width}" />
+        <Setter Property="Height" Value="{DynamicResource Size.RoundButton.Height}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.RoundButton}" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.RoundButton}" />
+    </Style>
+    <Style x:Key="Button.Go.Icon" TargetType="Button" BasedOn="{StaticResource Button.Go}">
+        <Setter Property="Width" Value="{DynamicResource Size.RoundButton.Width}" />
+        <Setter Property="Height" Value="{DynamicResource Size.RoundButton.Height}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.RoundButton}" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.RoundButton}" />
+    </Style>
+</ResourceDictionary>

@@ -1,0 +1,92 @@
+using System.Collections.Immutable;
+using Uninstaller.Core.Anchors;
+using Uninstaller.Core.Findings;
+using Uninstaller.Core.Programs;
+using Uninstaller.Core.Settings;
+
+namespace Uninstaller.Core.Scanning;
+
+/// <summary>Input of every provider of one scan. Immutable.</summary>
+public sealed class ScanContext
+{
+    public ScanContext(RemovalTargets targets, IReadOnlyList<RemovalTarget> scannedTargets, ForeignInstallIndex? index, CatalogSnapshot catalog, AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(scannedTargets);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(settings);
+        Targets = targets;
+        ScannedTargets = [.. scannedTargets];
+        Index = index;
+        Catalog = catalog;
+        Settings = settings;
+    }
+
+    public RemovalTargets Targets { get; }
+
+    /// <summary>Targets to search for: <see cref="Targets"/> without the additional ones excluded by S-15.</summary>
+    public IReadOnlyList<RemovalTarget> ScannedTargets { get; }
+
+    /// <summary>null when the index could not be built (every path is then rejected by S-05).</summary>
+    public ForeignInstallIndex? Index { get; }
+
+    public CatalogSnapshot Catalog { get; }
+
+    public AppSettings Settings { get; }
+}
+
+/// <summary>Input of one scan (FR-1).</summary>
+public sealed record ScanRequest(RemovalTargets Targets, ForeignInstallIndex? Index, CatalogSnapshot Catalog);
+
+/// <summary>FR-1.</summary>
+public enum ScanStatus
+{
+    Completed,
+
+    /// <summary>A provider failed (<see cref="ScanResult.UncheckedGroups"/>) or there is no index (<see cref="ScanResult.IndexMissing"/>).</summary>
+    Incomplete,
+
+    /// <summary>No findings are returned (FR-11).</summary>
+    Cancelled,
+
+    /// <summary>S-15: the primary target is a system component or a runtime — no provider was called.</summary>
+    NotRunSystemComponent,
+}
+
+/// <summary>FR-13.</summary>
+public enum ScanStage
+{
+    Providers,
+    SafetyCheck,
+    BuildingResult,
+
+    /// <summary>F-082 S-10: the contents of folder / key findings are inspected.</summary>
+    InspectingContents,
+    Completed,
+}
+
+public sealed record ScanProgress(int TotalProviders, int CompletedProviders, ScanStage Stage, int FoundSoFar);
+
+/// <summary>Counts by confidence over all findings, nested ones included.</summary>
+public sealed record ScanSummary(int High, int Medium, int Low)
+{
+    public static ScanSummary Empty { get; } = new(0, 0, 0);
+}
+
+/// <summary>Result of one scan (FR-1). <see cref="Findings"/> — the top level; empty when Cancelled or NotRunSystemComponent.</summary>
+public sealed record ScanResult(
+    ScanStatus Status,
+    ImmutableArray<Finding> Findings,
+    ImmutableArray<FindingGroup> UncheckedGroups,
+    ImmutableArray<string> FailedProviders,
+    ImmutableArray<RemovalTarget> ExcludedTargets,
+    bool IndexMissing,
+    ScanSummary Summary);
+
+/// <summary>ADR-002 p.3: at most min(processors, 8) providers and guard checks at a time (FR-4).</summary>
+public sealed record ScanOptions(int ProcessorCount)
+{
+    public int MaxParallelism => Math.Clamp(ProcessorCount, 1, 8);
+
+    public static ScanOptions Default { get; } = new(Environment.ProcessorCount);
+}

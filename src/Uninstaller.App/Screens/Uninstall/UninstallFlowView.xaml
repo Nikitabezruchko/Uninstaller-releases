@@ -1,0 +1,91 @@
+<UserControl x:Class="Uninstaller.App.Screens.Uninstall.UninstallFlowView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:Uninstaller.App.Localization"
+             xmlns:controls="clr-namespace:Uninstaller.App.Controls"
+             Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="Flow.Bar" TargetType="ProgressBar" BasedOn="{StaticResource ProgressBar.Striped}">
+            <Setter Property="Width" Value="320" />
+            <Setter Property="Margin" Value="0,14" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="12,6,0,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- The results screen carries its own header. -->
+        <StackPanel Grid.Row="0" Margin="0,0,12,10">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSelection}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Style="{DynamicResource Text.SectionTitle}" Text="{Binding StageTitle}" TextWrapping="Wrap" />
+            <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding ProgramName}" Margin="0,2,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <!-- Preparation and pluggable steps. -->
+            <StackPanel VerticalAlignment="Center" Margin="40,0" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
+                <ContentControl Style="{DynamicResource Art}">
+                    <ui:SymbolIcon Symbol="Box24" />
+                </ContentControl>
+                <ProgressBar Style="{StaticResource Flow.Bar}" IsIndeterminate="True" />
+            </StackPanel>
+
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,0"
+                        Visibility="{Binding IsUninstaller, Converter={StaticResource BoolToVisibility}}">
+                <ContentControl Style="{DynamicResource Art}">
+                    <ui:SymbolIcon Symbol="Delete24" />
+                </ContentControl>
+                <TextBlock Style="{DynamicResource Text.SectionTitle}" Text="{Binding WaitingText}" TextWrapping="Wrap" TextAlignment="Center" />
+                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding WaitingHint}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6" />
+                <TextBlock Style="{DynamicResource Text.BigNumber}" Text="{Binding ElapsedText}" HorizontalAlignment="Center" Margin="0,8,0,16" />
+                <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Flow.StopWaiting}" Command="{Binding StopWaitingCommand}"
+                        HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <StackPanel VerticalAlignment="Center" Margin="40,0" Visibility="{Binding IsScan, Converter={StaticResource BoolToVisibility}}">
+                <ContentControl Style="{DynamicResource Art}">
+                    <ui:SymbolIcon Symbol="Search24" />
+                </ContentControl>
+                <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding ScanText}" HorizontalAlignment="Center" />
+                <ProgressBar Style="{StaticResource Flow.Bar}" Maximum="{Binding ScanTotal}" controls:Motion.SmoothValue="{Binding ScanDone}" />
+                <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Flow.CancelScan}" Command="{Binding CancelScanCommand}"
+                        HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <ContentControl Content="{Binding Results}" Focusable="False"
+                            Visibility="{Binding IsSelection, Converter={StaticResource BoolToVisibility}}" />
+
+            <StackPanel VerticalAlignment="Center" Margin="40,0" Visibility="{Binding IsRemoval, Converter={StaticResource BoolToVisibility}}">
+                <ContentControl Style="{DynamicResource Art}">
+                    <ui:SymbolIcon Symbol="Box24" />
+                </ContentControl>
+                <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding RemovalHint}" HorizontalAlignment="Center" TextWrapping="Wrap" />
+                <ProgressBar Style="{StaticResource Flow.Bar}" Maximum="{Binding RemovalTotal}" controls:Motion.SmoothValue="{Binding RemovalDone}" />
+                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding RemovalText}" HorizontalAlignment="Center" />
+                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding RemovalItem}" ToolTip="{Binding RemovalItemFull}"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,16" />
+                <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Flow.Stop}" Command="{Binding StopRemovalCommand}"
+                        HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <DockPanel Visibility="{Binding IsSummary, Converter={StaticResource BoolToVisibility}}">
+                <Button DockPanel.Dock="Bottom" Style="{DynamicResource Button.Go}" Content="{l:Loc Flow.Done}" Command="{Binding DoneCommand}"
+                        HorizontalAlignment="Right" Margin="0,10,12,6" MinWidth="110" />
+                <ContentControl Content="{Binding Summary}" Focusable="False" />
+            </DockPanel>
+        </Grid>
+    </Grid>
+</UserControl>
