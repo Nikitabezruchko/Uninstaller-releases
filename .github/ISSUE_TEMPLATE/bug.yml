@@ -1,0 +1,36 @@
+name: Bug report / Сообщить об ошибке
+description: Something does not work as expected / Что-то работает не так
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove personal data, such as your user name in paths, from text and screenshots.
+        Сообщения видны всем. Уберите личные данные, например имя пользователя в путях, из текста и снимков.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Что случилось?
+      description: What you did, what you expected and what you saw / Что вы делали, чего ожидали и что увидели
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Uninstaller version / Версия Uninstaller
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Версия Windows
+      placeholder: Windows 11 24H2
+  - type: input
+    id: program
+    attributes:
+      label: Program you were removing / Какую программу удаляли
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots / Снимки экрана
