@@ -237,6 +237,7 @@ public static class CompositionRoot
         services.AddSingleton<IAnchorContributor, AntiCheatAnchorContributor>(); // F-070
         services.AddSingleton<IAnchorContributor, ElectronUpdaterAnchorContributor>(); // F-029 FR-1a
         services.AddSingleton<IAnchorContributor, AssociationAnchorContributor>(); // F-036 FR-3a
+        services.AddSingleton<IAnchorContributor, MsiFolderAnchorContributor>(); // BUG-027-01
         AddLauncherProvider<SteamProvider>(services); // F-063
         AddLauncherProvider<EpicProvider>(services); // F-064
         AddLauncherProvider<GogProvider>(services); // F-064

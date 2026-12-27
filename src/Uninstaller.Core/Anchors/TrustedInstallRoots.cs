@@ -57,7 +57,7 @@ internal sealed class TrustedInstallRoots(IFileSystem fileSystem, PathNormalizer
     }
 
     /// <summary>The exe of DisplayIcon: <c>"C:\x\a.exe",0</c> or <c>C:\x\a.exe,0</c>.</summary>
-    private NormalizedPath? IconFile(RegText? icon)
+    public NormalizedPath? IconFile(RegText? icon)
     {
         if (icon is not { } value || string.IsNullOrWhiteSpace(value.Value) || (!value.IsExpandable && value.Value.Contains('%', StringComparison.Ordinal)))
         {

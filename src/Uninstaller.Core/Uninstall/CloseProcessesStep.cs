@@ -170,10 +170,13 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
 
     private string? Reject(ProcessInstance process, ForeignInstallIndex index, OwnershipResolver conflicts)
     {
-        // Only an executable of the target may ever be closed, so anything with another file name is out at once: judging
-        // every process of the machine by all the rules took most of a minute.
+        // Only an executable of the target may ever be closed, so anything with another file name and outside its install folder is
+        // out at once: judging every process of the machine by all the rules took most of a minute.
         var name = Path.GetFileName(process.Path);
-        if (!index.GetTargetExecutables(index.Targets.Primary).Any(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        var installRoots = index.GetTargetRoots(index.Targets.Primary)
+            .Where(r => r.Trust == RootTrust.Full && AnchorService.IsInstallRoot(r.Root)).Select(r => r.Root.Path).ToList();
+        if (!index.GetTargetExecutables(index.Targets.Primary).Any(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            && !installRoots.Any(root => process.Path.StartsWith(root.Value + "\\", StringComparison.OrdinalIgnoreCase)))
         {
             return "UnconfirmedExecutable";
         }
@@ -186,8 +189,9 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
 
         var primary = index.Targets.Primary;
         if (!file.Path.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            || !index.GetTargetExecutables(primary).Contains(file.Path)
-            || !index.GetTargetRoots(primary).Any(r => r.Trust == RootTrust.Full && file.Path.IsDescendantOf(r.Root.Path)))
+            || !(installRoots.Any(file.Path.IsDescendantOf) // BUG-027-01: a helper of the program that no record names
+                || (index.GetTargetExecutables(primary).Contains(file.Path)
+                    && index.GetTargetRoots(primary).Any(r => r.Trust == RootTrust.Full && file.Path.IsDescendantOf(r.Root.Path)))))
         {
             return "UnconfirmedExecutable";
         }

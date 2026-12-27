@@ -75,6 +75,29 @@ public sealed class WorkflowWorldTests
         Assert.Contains(_w.Journal.Entries, e => e.Kind == JournalActionKind.ProcessClose && e.Result == JournalResult.Ok);
     }
 
+    /// <summary>BUG-027-01: VBoxSVC.exe is named by no record of VirtualBox, only its folder is known.</summary>
+    [Fact]
+    public async Task AHelperInTheInstallFolder_IsOffered_NeighboursAreNot()
+    {
+        PrepareProcesses(ProcessAnswer.CloseListed);
+        _w.AddProgram("Quillon", "Quillon", Install + @"\Quillon", "other.exe");
+        _w.Fs.AddFile(Install + @"\bin\Helper.exe").AddFile(Install + @"2\Helper.exe").AddFile(Install + @"\Quillon\Helper.exe");
+        var helper = Target with { Pid = 60, Path = Install + @"\bin\Helper.exe" };
+        _w.Processes.Snapshot = _w.Processes.Snapshot with
+        {
+            Processes = [helper, helper with { Pid = 61, Path = Install + @"2\Helper.exe" }, helper with { Pid = 62, Sid = "foreign" }],
+        };
+
+        await _w.RunAsync("Zephyr");
+        Assert.Empty(_w.Shown); // a folder with another program inside is not wholly its own
+
+        _w.RemoveProgram("Quillon");
+        await _w.RunAsync("Zephyr");
+
+        Assert.Equal([helper], _w.Shown);
+        Assert.Equal([helper], _w.Processes.Requests);
+    }
+
     [Fact]
     public async Task UnknownMsiOwnerAfterConfirmationPreventsClose()
     {

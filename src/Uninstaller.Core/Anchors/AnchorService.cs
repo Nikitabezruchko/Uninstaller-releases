@@ -219,7 +219,7 @@ public sealed class AnchorService(
         };
     }
 
-    private static bool IsInstallRoot(AnchorRoot root) =>
+    internal static bool IsInstallRoot(AnchorRoot root) =>
         root.Source is AnchorRootSource.InstallLocation or AnchorRootSource.PackageData or AnchorRootSource.Contributor;
 
     /// <summary>An exe folder of a target that has an install folder of its own and this one is not inside it. A separate folder of a

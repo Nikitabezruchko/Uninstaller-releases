@@ -74,7 +74,8 @@ public sealed class FileLeftoverProvider(
     }
 
     /// <summary>FR-1b: the user's settings and data in the profile — the first level of %UserProfile%\.config (the full program name or
-    /// "&lt;name&gt;-desktop") and "%UserProfile%\.&lt;name&gt;" (the full name only). Low (never ticked); nothing through a link;
+    /// "&lt;name&gt;-desktop") and "%UserProfile%\.&lt;name&gt;" (the full name, or the name of the program's own folder when
+    /// that one is named exactly after the program: ".VirtualBox" of "...\Oracle\VirtualBox"). Low (never ticked); nothing through a link;
     /// nothing another program is named as.</summary>
     private void AddUserConfig(
         ScanContext context, ForeignInstallIndex index, SubfolderListing folders, List<Candidate> result, CancellationToken ct)
@@ -120,9 +121,10 @@ public sealed class FileLeftoverProvider(
                 // S-07: "S.A.M." must not make "sam" its folder (the rule of NameProfile for compact forms).
                 var own = NameWords.Compact(name);
                 var folder = NameWords.Compact(named);
-                if (NameWords.RuneCount(own) < 4
-                    || (!folder.Equals(own, StringComparison.OrdinalIgnoreCase)
-                        && !(desktop && folder.Equals(own + "desktop", StringComparison.OrdinalIgnoreCase))))
+                var byName = NameWords.RuneCount(own) >= 4
+                    && (folder.Equals(own, StringComparison.OrdinalIgnoreCase)
+                        || (desktop && folder.Equals(own + "desktop", StringComparison.OrdinalIgnoreCase)));
+                if (!byName && (desktop || !IsNamedAsInstallFolder(target, index, folder)))
                 {
                     continue;
                 }
@@ -139,6 +141,18 @@ public sealed class FileLeftoverProvider(
                 result.Add(new Candidate(new FileSystemTarget(path, IsDirectory: true), FindingGroup.Files, [evidence]));
             }
         }
+    }
+
+    /// <summary>FR-1c: the compact name is the one of the target's own trusted install folder, itself named exactly after the program, and no
+    /// other program has a folder of that name.</summary>
+    private static bool IsNamedAsInstallFolder(RemovalTarget target, ForeignInstallIndex index, string compact)
+    {
+        bool Same(NormalizedPath root) => !root.IsVolumeRoot && NameWords.Compact(root.Name).Equals(compact, StringComparison.OrdinalIgnoreCase);
+        return NameWords.RuneCount(compact) >= 4
+            && index.GetTargetRoots(target).Any(r => r.Trust == RootTrust.Full && AnchorService.IsInstallRoot(r.Root)
+                && Same(r.Root.Path) && ProgramFolderName.IsExact(target.Anchors.Name, r.Root.Path))
+            && !index.Foreign.SelectMany(p => p.Roots).Any(Same)
+            && !index.Targets.All.Where(t => t != target).SelectMany(t => t.Anchors.Roots).Any(r => Same(r.Path));
     }
 
     /// <summary>FR-1 p.1, p.6, p.7: existing roots of the target (High / Low by trust, F-027 FR-8) and their VirtualStore mirrors.</summary>
