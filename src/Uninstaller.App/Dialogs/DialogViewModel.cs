@@ -78,8 +78,6 @@ public abstract class DialogViewModel : ObservableObject
     {
     }
 
-    protected void NotifyCancelStateChanged() => CancelCommand.NotifyCanExecuteChanged();
-
     /// <summary>UI thread: the dialog has become the current one of the host. An exception here cancels the dialog.</summary>
     internal virtual void OnShown()
     {

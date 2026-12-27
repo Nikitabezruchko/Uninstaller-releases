@@ -212,15 +212,6 @@ public static class QuarantineReasons
     /// <summary>F-039 FR-13: a registry key still exists, but keys of its valid copy are gone — the deletion stopped mid-tree.</summary>
     public const string InterruptedPartiallyDeleted = "InterruptedPartiallyDeleted";
 
-    /// <summary>F-039 FR-2: the key or value did not exist when the operation started.</summary>
-    public const string RegistryNotFound = "RegistryNotFound";
-
-    /// <summary>F-039 FR-2: a part of the key could not be read.</summary>
-    public const string RegistryReadFailed = "RegistryReadFailed";
-
-    /// <summary>F-039 FR-4: deleting is not allowed.</summary>
-    public const string RegistryAccessDenied = "RegistryAccessDenied";
-
     /// <summary>F-039 FR-6: writing the .reg failed; "." + IoErrorKind is appended ("RegistryBackupWriteFailed.DiskFull").</summary>
     public const string RegistryBackupWriteFailed = "RegistryBackupWriteFailed";
 
@@ -248,9 +239,6 @@ public static class QuarantineReasons
 
     /// <summary>F-050 FR-3: the delete call failed; "." + IoErrorKind is appended.</summary>
     public const string ServiceDeleteFailed = "ServiceDeleteFailed";
-
-    /// <summary>F-050 FR-4: the delete call returned, but the service is still there.</summary>
-    public const string ServiceStillPresent = "ServiceStillPresent";
 
     /// <summary>F-051 FR-2: writing tasks\n.xml failed; "." + IoErrorKind is appended.</summary>
     public const string TaskBackupWriteFailed = "TaskBackupWriteFailed";

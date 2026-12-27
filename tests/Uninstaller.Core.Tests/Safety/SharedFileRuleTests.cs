@@ -3,6 +3,7 @@ using Uninstaller.Core.Safety;
 using Uninstaller.Core.Safety.Rules;
 using Uninstaller.Core.Tests.Anchors;
 using Uninstaller.Testing;
+using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.Core.Tests.Safety;
 
@@ -54,6 +55,40 @@ public sealed class SharedFileRuleTests
 
         VerdictAssert.Allowed(guard.Evaluate(file, context)); // the scan decision uses the snapshot of the run
         VerdictAssert.Rejected(guard.Recheck(file, context), SafetyRuleId.S09, SafetyReason.SharedDll);
+    }
+
+    /// <summary>P-87: what uses a shared file stays with it even where the file itself is refused for another reason first.</summary>
+    [Theory]
+    [InlineData(@"E:\Apps\svc.exe")] // S-12: the volume is not supported
+    [InlineData(@"C:\Windows\System32\bar.dll")] // S-03
+    [InlineData(@"C:\Program Files\Quillon\q.dll")] // S-05
+    public async Task FindSharedUse_AnotherRuleRefusesTheFileFirst_StillShared(string path)
+    {
+        using var world = World();
+        world.System.Environment.AddVolume(@"E:\", VolumeKind.Fixed, "exFAT");
+        world.Files.AddFile(path);
+        var guard = Guard(world);
+        var context = await Context(world);
+        var file = world.File(path);
+
+        Assert.Null(guard.FindSharedUse(file.Path, context, isRecheck: true));
+        world.System.Registry.AddValue(RegistryHive.LocalMachine, RegistryView.Registry64, SharedDlls, path, RegistryValue.DWord(2));
+
+        Assert.NotEqual(SafetyRuleId.S09, guard.Recheck(file, context).Rule);
+        VerdictAssert.Rejected(guard.FindSharedUse(file.Path, context, isRecheck: true)!, SafetyRuleId.S09, SafetyReason.SharedDll);
+        VerdictAssert.Rejected(guard.FindSharedUse(file.Path, await Context(world), isRecheck: false)!, SafetyRuleId.S09, SafetyReason.SharedDll);
+    }
+
+    [Fact]
+    public async Task FindSharedUse_CountersCannotBeRead_IsARefusal()
+    {
+        using var world = World();
+        var guard = Guard(world);
+        var context = await Context(world);
+        var file = world.File($@"{Root}\common.dll");
+        world.System.Registry.InjectFault(FakeRegistryOperation.GetValue, RegistryHive.LocalMachine, RegistryView.Registry64, SharedDlls, IoErrorKind.AccessDenied);
+
+        VerdictAssert.Rejected(guard.FindSharedUse(file.Path, context, isRecheck: true)!, SafetyRuleId.S09, SafetyReason.CheckFailed);
     }
 
     [Fact]

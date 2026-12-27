@@ -18,6 +18,9 @@ public sealed class ServiceRemovalHandler(
 {
     private const string Stopped = "ServiceStopped";
 
+    /// <summary>For tests: how long a deleted service is waited for.</summary>
+    internal TimeSpan GoneTimeout { get; init; } = ServiceQuarantine.GoneTimeout;
+
     public bool CanHandle(FindingTarget target) => target is ServiceTarget;
 
     public bool CanRestore(QuarantineItem item) => item.Kind == QuarantineItemKind.Service;
@@ -37,7 +40,7 @@ public sealed class ServiceRemovalHandler(
 
         var result = await session.QuarantineServiceChecked(services, target.ServiceName,
             details => ServiceLocations.Check(action.Finding, details.Kind, details.BinaryPath, checks, files, environment, normalizer, log),
-            ServiceQuarantine.StopTimeout);
+            ServiceQuarantine.StopTimeout, GoneTimeout);
         var detail = result.Stopped ? Stopped : null;
         RemovalOutcome outcome = result.Status switch
         {

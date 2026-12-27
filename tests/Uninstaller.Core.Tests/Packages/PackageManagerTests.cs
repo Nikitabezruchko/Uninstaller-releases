@@ -1,5 +1,4 @@
 using Uninstaller.Core.Abstractions;
-using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Launchers;
 using Uninstaller.Core.Packages;
 using Uninstaller.Core.Programs;

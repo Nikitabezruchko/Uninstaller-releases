@@ -139,8 +139,6 @@ internal sealed class AnchorExtractor
         _localAppData = environment.GetKnownFolder(KnownFolder.LocalAppData);
     }
 
-    public AnchorPathPolicy Policy => _policy;
-
     /// <summary>Everything of the program: roots, exe, ProductCodes, PFN (unless <paramref name="includePackage"/> is false), Uninstall keys.</summary>
     public void Extract(InstalledProgram program, bool isTarget, AnchorSet into, bool includePackage = true)
     {

@@ -13,9 +13,6 @@ public interface IQuarantineStore
     /// F-040–F-043 await it before touching a record.</summary>
     Task<QuarantineReconcileReport> ReconcileAsync();
 
-    /// <summary>Restored/Purged (F-040–F-043) for an item from EnumerateAsync; IncompatibleVersion → NotAppendable. Null = written.</summary>
-    Task<QuarantineFailure?> AppendAsync(QuarantineItem item, QuarantineOutcome outcome, string? reasonCode, CancellationToken cancellationToken = default);
-
     /// <summary>
     /// F-041 FR-4/FR-5, the shared purge mechanism (F-042, F-043 call it too): permanently deletes the slot of ONE item "in quarantine",
     /// then writes Purged to the manifest, then to the journal (<paramref name="reasonCode"/>: <see cref="QuarantinePurgeReasons"/>).

@@ -1,6 +1,5 @@
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Scanning;
-using Uninstaller.Testing;
 
 namespace Uninstaller.Core.Tests.Scanning.Providers;
 

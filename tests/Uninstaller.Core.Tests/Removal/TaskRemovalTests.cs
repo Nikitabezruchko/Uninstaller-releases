@@ -243,6 +243,20 @@ public sealed class TaskRemovalTests
         Assert.NotNull(_tasks.Find(definition.Path));
     }
 
+    /// <summary>S-09: another program installed the same file, so what starts it is needed too.</summary>
+    [Fact]
+    public async Task S09_TheExeIsShared_NothingIsRemoved()
+    {
+        _tasks.Add(Definition());
+        _f.Registry.AddValue(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Microsoft\Windows\CurrentVersion\SharedDLLs", Exe, RegistryValue.DWord(2));
+
+        var summary = await Run(null, TaskFinding());
+
+        Assert.Equal((RemovalStatus.Skipped, "S-09"), At(summary, 0));
+        Assert.False(Deleted());
+        Assert.Null(await ItemAsync());
+    }
+
     [Fact]
     public async Task AC2_ExeNowClaimedByAnotherProgram_IsSkipped_S06_NotDeleted()
     {
@@ -378,6 +392,57 @@ public sealed class TaskRemovalTests
         Assert.True(swapped);
         Assert.Equal((RemovalStatus.Failed, "BackupFailed"), At(summary, 0));
         Assert.False(Deleted());
+    }
+
+    [Fact]
+    public async Task AC2_TheTaskCannotBeReadBeforeTheDelete_IsNotDeleted()
+    {
+        _tasks.Add(Definition());
+        _tasks.OnDetails = (path, number) =>
+        {
+            if (number == 2)
+            {
+                _tasks.Unreadable.Add(path);
+            }
+        };
+
+        var summary = await Run(null, TaskFinding());
+
+        Assert.Equal((RemovalStatus.Failed, "CheckFailed"), At(summary, 0));
+        Assert.False(Deleted());
+        Assert.Equal(QuarantineItemState.Failed, (await ItemAsync())!.State);
+    }
+
+    [Theory]
+    [InlineData(IoErrorKind.AccessDenied, "AccessDenied")]
+    [InlineData(IoErrorKind.Other, "DeleteFailed")]
+    public async Task AC2_TheDeleteIsRefused_ResultAndRecordSayWhy(IoErrorKind error, string reason)
+    {
+        _tasks.Add(Definition());
+        _tasks.DeleteFailure = error;
+
+        var summary = await Run(null, TaskFinding());
+
+        Assert.Equal((RemovalStatus.Failed, reason), At(summary, 0));
+        var item = await ItemAsync();
+        Assert.Equal((QuarantineItemState.Failed, $"TaskDeleteFailed.{error}"), (item!.State, item.ReasonCode));
+    }
+
+    /// <summary>"Cannot tell" after the deletion is neither a success nor a failure: the next start reads the system and decides (FR-4).</summary>
+    [Fact]
+    public async Task AC3_TheResultCannotBeRead_IsDecidedAtTheNextStart()
+    {
+        _tasks.Add(Definition());
+        _tasks.OnDelete = path => _tasks.Unreadable.Add(path);
+
+        var summary = await Run(null, TaskFinding());
+
+        Assert.Equal((RemovalStatus.Failed, "CheckFailed"), At(summary, 0));
+        Assert.Equal(QuarantineItemState.Incomplete, (await ItemAsync())!.State);
+        _tasks.Unreadable.Clear();
+        var later = _f.World.CreateStore();
+        await later.ReconcileAsync();
+        Assert.Equal(QuarantineItemState.InQuarantine, (await ItemAsync(later))!.State);
     }
 
     [Fact]
@@ -518,29 +583,33 @@ public sealed class TaskRemovalTests
     }
 
     [Theory]
-    [InlineData("corrupt", RestoreStatus.Corrupt)]
-    [InlineData("missing", RestoreStatus.Missing)]
-    [InlineData("otherName", RestoreStatus.Corrupt)]
-    [InlineData("nameTaken", RestoreStatus.Conflict)]
-    [InlineData("foreignPath", RestoreStatus.Rejected)]
-    [InlineData("foreignRoot", RestoreStatus.Rejected)]
-    [InlineData("exeMissing", RestoreStatus.Rejected)]
-    [InlineData("noIndex", RestoreStatus.Rejected)]
-    public async Task AC4_CorruptBusyOrForeign_NothingIsWrittenToTheSystem_TheCopyStays(string change, RestoreStatus status)
+    [InlineData("otherName", RestoreStatus.Corrupt, "InvalidMetadata")]
+    [InlineData("password", RestoreStatus.Rejected, "CannotRestoreFully")]
+    [InlineData("nameTaken", RestoreStatus.Conflict, "NameTaken")]
+    [InlineData("foreignPath", RestoreStatus.Rejected, "ForeignPath")]
+    [InlineData("foreignRoot", RestoreStatus.Rejected, "ForeignPath")]
+    [InlineData("exeMissing", RestoreStatus.Rejected, "ExecutableMissing")]
+    [InlineData("windowsExe", RestoreStatus.Rejected, "WindowsPath")]
+    [InlineData("relativeCommand", RestoreStatus.Rejected, "InvalidCommand")]
+    [InlineData("noIndex", RestoreStatus.Rejected, "ProgramListUnavailable")]
+    public async Task AC4_CorruptBusyOrForeign_NothingIsWrittenToTheSystem_TheCopyStays(string change, RestoreStatus status, string reason)
     {
         var operation = await RemovedAsync();
         var slot = SlotFiles().Single();
         ForeignInstallIndex? index = null;
         switch (change)
         {
-            case "corrupt":
-                _f.Fs.WriteAllBytesAtomic(slot, new byte[] { 1, 2, 3, 4 });
-                break;
-            case "missing":
-                _f.Fs.DeleteFile(slot);
-                break;
             case "otherName":
-                _f.Fs.WriteAllBytesAtomic(slot, TaskBackup.Encode(FakeTaskScheduler.Details(Definition(@"\Zorbix\Another"))));
+                SlotCopies.Substitute(_f.Fs, slot, Copy(Definition(@"\Zorbix\U")));
+                break;
+            case "password":
+                SlotCopies.Substitute(_f.Fs, slot, TaskBackup.Encode(new TaskCopy(Path, FakeTaskScheduler.XmlOf(Short(Exe), triggers: string.Empty, logonType: "Password"), FakeTaskScheduler.Sddl)));
+                break;
+            case "windowsExe":
+                SlotCopies.Substitute(_f.Fs, slot, Copy(Short(@"C:\Windows\x.exe")));
+                break;
+            case "relativeCommand":
+                SlotCopies.Substitute(_f.Fs, slot, Copy(Short("x.exe")));
                 break;
             case "nameTaken":
                 _tasks.Add(new ScheduledTaskDefinition(Path, true, false, [FakeTaskScheduler.Exec(Other)]));
@@ -562,10 +631,40 @@ public sealed class TaskRemovalTests
 
         var restored = await RestoreAsync(operation, index, noIndex: change == "noIndex");
 
-        Assert.Equal(status, Assert.Single(restored.Items).Outcome.Status);
+        var outcome = Assert.Single(restored.Items).Outcome;
+        Assert.Equal((status, reason), (outcome.Status, outcome.Reason));
         Assert.DoesNotContain($"Register:{Path}", _tasks.Calls);
         Assert.Equal(change == "nameTaken", _tasks.Find(Path) is not null);
         Assert.Equal(QuarantineItemState.InQuarantine, (await ItemAsync())!.State);
+    }
+
+    private static byte[] Copy(ScheduledTaskDefinition task) => TaskBackup.Encode(FakeTaskScheduler.Details(task));
+
+    private static ScheduledTaskDefinition Short(string exe) => new(Path, true, false, [FakeTaskScheduler.Exec(exe)]);
+
+    [Theory]
+    [MemberData(nameof(SlotCopies.Spoiled), MemberType = typeof(SlotCopies))]
+    public async Task AC4_SpoiledCopy_NothingIsWrittenToTheSystem(string how, RestoreStatus status, string reason)
+    {
+        var operation = await RemovedAsync();
+        SlotCopies.Spoil(_f.Fs, SlotFiles().Single(), how);
+
+        var outcome = Assert.Single((await RestoreAsync(operation)).Items).Outcome;
+
+        Assert.Equal((status, reason), (outcome.Status, outcome.Reason));
+        Assert.DoesNotContain($"Register:{Path}", _tasks.Calls);
+        Assert.Equal(QuarantineItemState.InQuarantine, (await ItemAsync())!.State);
+        Assert.Null(_tasks.Find(Path));
+    }
+
+    [Fact]
+    public async Task AC4_RecordTheRemovalNeverWrites_IsNeitherRestoredNorReconciled()
+    {
+        await RemovedAsync();
+
+        await SlotCopies.AssertOnlyOursAreUsedAsync((await ItemAsync())!, _store, Handler(), new TaskReconcileRule(_tasks, _f.World.System.Environment), _f);
+
+        Assert.DoesNotContain($"Register:{Path}", _tasks.Calls);
     }
 
     [Fact]
@@ -592,7 +691,7 @@ public sealed class TaskRemovalTests
         var restored = await RestoreAsync(operation);
 
         var outcome = Assert.Single(restored.Items).Outcome;
-        Assert.Equal(RestoreStatus.Partial, outcome.Status);
+        Assert.Equal((RestoreStatus.Partial, "SettingsDiffer"), (outcome.Status, outcome.Reason));
         Assert.Equal(["Definition"], outcome.Details);
         Assert.NotNull(_tasks.Find(Path));
         Assert.Equal(deletesBefore, _tasks.Calls.Count(c => c.StartsWith("Delete:", StringComparison.Ordinal)));
@@ -702,7 +801,7 @@ public sealed class TaskRemovalTests
     {
         var definition = Definition(@"\Microsoft\Windows\Zorbix\Update");
         var index = Index();
-        var checks = new ServiceChecks(index, new OwnershipResolver(index, []));
+        var checks = new ServiceChecks(index, new OwnershipResolver(index, []), _ => false);
 
         Assert.Equal("S-03", TaskLocations.Check(TaskFinding(definition), definition, checks, _f.Fs, _f.World.System.Environment, _f.Normalizer, new ListLogger<TaskRemovalTests>()));
     }

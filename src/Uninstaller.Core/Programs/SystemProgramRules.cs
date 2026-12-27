@@ -24,6 +24,7 @@ internal static class SystemProgramRules
         "Microsoft Visual Studio * Tools for Office Runtime*", // VSTO Runtime
         "Microsoft Visual Studio Tools for Applications*",
         "Microsoft Update Health Tools*",
+        "Microsoft GameInput*",
         "Windows Software Development Kit*",
         "Windows SDK*",
         "Microsoft Windows App Runtime*",

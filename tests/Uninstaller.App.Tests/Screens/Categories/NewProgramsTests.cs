@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using NSubstitute;
 using Uninstaller.App.Screens.Categories;
-using Uninstaller.App.Localization;
 using Uninstaller.App.Tests.Localization;
 using Uninstaller.App.Tests.Ui;
 using Uninstaller.Testing;

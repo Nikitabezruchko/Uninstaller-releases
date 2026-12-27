@@ -607,6 +607,97 @@ public sealed class QuarantinePurgeTests
         Assert.DoesNotContain(world.Mutations.All.Skip(before), m => m.Target.StartsWith(@"C:\Windows", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>FR-4: the item was listed earlier; what is erased for good is decided only from what is on the disk now. Any doubt — nothing is touched.</summary>
+    [Theory]
+    [InlineData("root-not-trusted", QuarantinePurgeStatus.Skipped, "RootNotTrusted")]
+    [InlineData("another-manifest", QuarantinePurgeStatus.Corrupt, "ManifestPathMismatch")]
+    [InlineData("another-operation", QuarantinePurgeStatus.Corrupt, "ManifestPathMismatch")]
+    [InlineData("damaged-since", QuarantinePurgeStatus.Skipped, "Record.Damaged")]
+    [InlineData("no-such-item", QuarantinePurgeStatus.Corrupt, "ItemMissing")]
+    [InlineData("record-is-a-link", QuarantinePurgeStatus.Corrupt, "RecordFolderNotPlain")]
+    [InlineData("manifest-unreadable", QuarantinePurgeStatus.Failed, "CheckFailed")]
+    [InlineData("manifest-gone", QuarantinePurgeStatus.Skipped, "ManifestMissing")]
+    public async Task PurgeItem_AnyDoubt_NothingIsTouched(string doubt, QuarantinePurgeStatus status, string detail)
+    {
+        var world = World();
+        var rec = Record(world, CRoot, 1, [new Spec(1)]);
+        var other = Record(world, CRoot, 1, [new Spec(1)]);
+        var store = world.CreateStore();
+        var item = (await store.EnumerateAsync(Ct)).Single(r => r.OperationId == rec.Op).Parts.Single().Items.Single();
+        switch (doubt)
+        {
+            case "root-not-trusted":
+                world.Fs.SetOwner(CRoot, UserSid);
+                break;
+            case "another-manifest":
+                item = item with { ManifestPath = rec.Folder + @"\files\manifest.jsonl" };
+                break;
+            case "another-operation":
+                item = item with { OperationId = other.Op };
+                break;
+            case "damaged-since":
+                world.Fs.AppendLine(rec.Manifest, "this is not json");
+                world.Fs.AppendLine(rec.Manifest, world.Outcome(1, QuarantineOutcome.Moved));
+                break;
+            case "no-such-item":
+                item = item with { Number = 7 };
+                break;
+            case "record-is-a-link":
+                world.Fs.AddFile(@"C:\Elsewhere\manifest.jsonl", string.Join('\n', world.Lines(rec.Manifest)) + "\n");
+                world.Fs.AddFile(@"C:\Elsewhere\files\1\data.bin", "x");
+                world.Fs.ReplaceWithJunction(rec.Folder, @"C:\Elsewhere");
+                break;
+            case "manifest-unreadable":
+                world.Fs.DenyAccess(rec.Manifest);
+                break;
+            case "manifest-gone":
+                world.Fs.RemoveByAnotherProcess(rec.Manifest);
+                break;
+        }
+
+        var before = world.Mutations.All.Count;
+
+        var result = await store.PurgeItemAsync(item, QuarantinePurgeReasons.Manual, Ct);
+
+        Assert.Equal((status, detail), (result.Status, result.Detail));
+        Assert.Empty(world.Mutations.All.Skip(before));
+        Assert.DoesNotContain(world.Journal.Entries, e => e.Kind == JournalActionKind.PurgedFromQuarantine);
+        Assert.True(world.Fs.Exists(other.SlotOf(1)));
+    }
+
+    /// <summary>Between the checks and the deletion the slot became something else: the item stays and Purged is not written.</summary>
+    [Fact]
+    public async Task SlotChangesUnderTheDeletion_TheItemStays()
+    {
+        var world = World();
+        var rec = Record(world, CRoot, 40, [new Spec(1), new Spec(2)]);
+        world.Fs.InjectFault(FakeFileSystemOperation.DeleteFile, rec.SlotOf(1) + @"\data.bin", IoErrorKind.LinkInPath);
+        var store = world.CreateStore();
+
+        var report = await store.PurgeExpiredAsync(Ct);
+
+        Assert.Equal((1, 1), (report.ItemsPurged, report.Errors));
+        Assert.Equal([QuarantineItemState.InQuarantine, QuarantineItemState.Purged], await States(store));
+        Assert.True(world.Fs.Exists(rec.SlotOf(1)));
+    }
+
+    /// <summary>Without the settings nobody knows for how long and how much is kept: nothing is erased by itself.</summary>
+    [Fact]
+    public async Task SettingsNotLoaded_NothingIsErasedByItself()
+    {
+        var world = World();
+        var rec = Record(world, CRoot, 4000, [new Spec(1, Size: long.MaxValue / 2)]);
+        world.Settings.Current.Returns(_ => throw new InvalidOperationException("The settings are not loaded."));
+        var store = world.CreateStore();
+        var before = world.Mutations.All.Count;
+
+        Assert.Equal(0, (await store.PurgeExpiredAsync(Ct)).ItemsPurged);
+        await store.PurgeOverLimitAsync(Ct);
+
+        Assert.Empty(world.Mutations.All.Skip(before));
+        Assert.True(world.Fs.Exists(rec.SlotOf(1)));
+    }
+
     [Fact]
     public async Task RecordFolderIsAJunction_NothingDeleted()
     {

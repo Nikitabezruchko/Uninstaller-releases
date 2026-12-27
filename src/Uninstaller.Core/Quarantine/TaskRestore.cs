@@ -21,39 +21,9 @@ internal static class TaskRestore
     {
         var item = action.Item;
         var store = action.Store ?? throw new ArgumentException("A restore action is created by RestoreExecutor only.", nameof(action));
-        if (!IsOurItem(item, store))
+        if (SlotCopy.Open(item, QuarantineItemKind.ScheduledTask, store, TaskBackup.Decode, c => IsOfItem(c, item), out var copy) is { } unusable)
         {
-            return new(RestoreStatus.Corrupt, "InvalidMetadata");
-        }
-
-        TaskCopy? copy;
-        try
-        {
-            var slot = QuarantineLayout.Join(QuarantineLayout.RecordFolderOf(item.ManifestPath), item.Slot!);
-            if (store.Files.GetQuarantineSource(slot) is null)
-            {
-                return new(RestoreStatus.Missing, "MissingSlot");
-            }
-
-            copy = ReadCopy(item, slot, store.Files);
-        }
-        catch (SystemIoException e) when (e.Kind is IoErrorKind.LinkInPath or IoErrorKind.WrongEntryType)
-        {
-            return new(RestoreStatus.Corrupt, "UnsafeSlot");
-        }
-        catch (SystemIoException)
-        {
-            return new(RestoreStatus.Corrupt, "InvalidExport");
-        }
-
-        if (copy is null)
-        {
-            return new(RestoreStatus.Corrupt, "InvalidExport");
-        }
-
-        if (!copy.Path.Equals(item.Source, StringComparison.OrdinalIgnoreCase))
-        {
-            return new(RestoreStatus.Corrupt, "InvalidMetadata"); // the copy is not the task of the intent
+            return unusable;
         }
 
         if (TaskLocations.IsWindowsTaskPath(copy.Path))
@@ -121,34 +91,8 @@ internal static class TaskRestore
         }
     }
 
-    /// <summary>The item is exactly what F-051 writes: kind, a tasks slot, the part on the system volume, a path.</summary>
-    internal static bool IsOurItem(QuarantineItem item, QuarantineStore store) => IsOurItem(item, store.Environment);
-
-    internal static bool IsOurItem(QuarantineItem item, ISystemEnvironment environment) =>
-        item.Kind == QuarantineItemKind.ScheduledTask && item.Slot is { } slot && QuarantineLayout.IsValidSlot(slot)
-        && slot.StartsWith(QuarantineLayout.SlotFolder(QuarantineSlotKind.Tasks) + "\\", StringComparison.Ordinal)
-        && item.ValueName is null && !string.IsNullOrWhiteSpace(item.Source) && ServiceRestore.IsOnSystemVolume(item.RootPath, environment);
-
-    /// <summary>The copy in the slot if it reads as exactly what was written (size, schema); null otherwise.</summary>
-    internal static TaskCopy? ReadCopy(QuarantineItem item, string slotPath, IFileSystem files)
-    {
-        if (files.GetQuarantineSource(slotPath) is not { IsReparsePoint: false, IsDirectory: false })
-        {
-            return null;
-        }
-
-        byte[] content;
-        try
-        {
-            content = files.ReadAllBytes(slotPath);
-        }
-        catch (SystemIoException e) when (e.Kind == IoErrorKind.NotFound)
-        {
-            return null;
-        }
-
-        return content.LongLength != item.SizeBytes ? null : TaskBackup.Decode(content);
-    }
+    /// <summary>The copy is the task of the record.</summary>
+    internal static bool IsOfItem(TaskCopy copy, QuarantineItem item) => copy.Path.Equals(item.Source, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>S-03, S-13, S-05/S-06 for the exe and every path of every action in the context of the restore; no list of programs — no write.</summary>
     private static RestoreOutcome? PathRejection(TaskCopy copy, RestoreAction action, QuarantineStore store)

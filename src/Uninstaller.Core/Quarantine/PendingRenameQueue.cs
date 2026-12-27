@@ -46,19 +46,15 @@ public sealed class PendingRenameQueue(IRegistry registry)
         return pairs;
     }
 
-    /// <summary>The exact pair (case-insensitive, whole paths — not a substring).</summary>
-    public bool Contains(string source, string slot) => Read().Any(p => Same(p.Source, source) && p.Destination is { } d && Same(d, slot));
-
     /// <summary>Any pair that names the path as a source or a destination.</summary>
     public bool Mentions(string path) => Mentions(Read(), path);
 
     internal static bool Mentions(IReadOnlyList<PendingRenamePair> pairs, string path) =>
         pairs.Any(p => Same(p.Source, path) || (p.Destination is { } d && Same(d, path)));
 
+    /// <summary>The exact pair (case-insensitive, whole paths — not a substring).</summary>
     internal static bool Contains(IReadOnlyList<PendingRenamePair> pairs, string source, string slot) =>
         pairs.Any(p => Same(p.Source, source) && p.Destination is { } d && Same(d, slot));
-
-    internal static string Format(string path) => NtPrefix + path;
 
     private static string Strip(string path) => path.StartsWith(NtPrefix, StringComparison.Ordinal) ? path[NtPrefix.Length..] : path;
 

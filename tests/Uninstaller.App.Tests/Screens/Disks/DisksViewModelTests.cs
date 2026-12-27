@@ -3,7 +3,6 @@ using Uninstaller.App.Screens.Disks;
 using Uninstaller.App.Services;
 using Uninstaller.App.Tests.Localization;
 using Uninstaller.App.Tests.Screens.Programs;
-using Uninstaller.App.Tests.Ui;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Settings;
 

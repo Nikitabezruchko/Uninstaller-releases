@@ -35,7 +35,7 @@ public sealed class ExtrasScreenTests : IDisposable
 
     /// <summary>A Windows with one component that is on; the catalog cannot be loaded, so no folder is offered.</summary>
     internal static ExtrasScreenViewModel CreateScreen(ILocalizer l, IDialogService dialogs, FakeProcessRunner? runner = null, UiNotices? notices = null,
-        string component = "WindowsMediaPlayer")
+        string component = "WindowsMediaPlayer", IWindowsFeatures? windows = null, ILostProgramRemoval? removal = null)
     {
         var system = FakeSystem.CreateDefault("u");
         if (!system.FileSystem.Exists(@"C:\Windows\System32"))
@@ -45,9 +45,13 @@ public sealed class ExtrasScreenTests : IDisposable
 
         system.FileSystem.AddFile(@"C:\Windows\System32\dism.exe");
         runner ??= new FakeProcessRunner();
-        var features = Substitute.For<IWindowsFeatures>();
-        features.GetFeaturesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => (IReadOnlyList<WindowsFeature>)[new(component, "Media Player", runner.Calls.Count == 0)]);
+        var features = windows ?? Substitute.For<IWindowsFeatures>();
+        if (windows is null)
+        {
+            features.GetFeaturesAsync(Arg.Any<CancellationToken>())
+                .Returns(_ => (IReadOnlyList<WindowsFeature>)[new(component, "Media Player", runner.Calls.Count == 0)]);
+        }
+
         var journal = Substitute.For<IJournal>();
         journal.WriteAsync(Arg.Any<JournalEntry>(), Arg.Any<CancellationToken>()).Returns(JournalWriteResult.Success);
         var catalog = Substitute.For<ICatalogRefresh>();
@@ -57,7 +61,7 @@ public sealed class ExtrasScreenTests : IDisposable
             new LostProgramFinder(catalog, Substitute.For<IAnchorService>(), Substitute.For<ISafetyGuard>(), new PathNormalizer(system.Environment, system.FileSystem),
                 system.FileSystem, system.Environment, system.Registry, Substitute.For<IUserRegistries>(), new FakeServiceManager(), new FakeTaskScheduler(), new FakeProcessManager(),
                 Substitute.For<IFileSignatureReader>(), TimeProvider.System, NullLogger<LostProgramFinder>.Instance),
-            Substitute.For<ILostProgramRemoval>(), dialogs, l, notices ?? new UiNotices(), NullLogger<ExtrasScreenViewModel>.Instance);
+            removal ?? Substitute.For<ILostProgramRemoval>(), dialogs, l, notices ?? new UiNotices(), NullLogger<ExtrasScreenViewModel>.Instance);
     }
 
     private async Task<ExtrasScreenViewModel> LoadAsync()
@@ -125,6 +129,69 @@ public sealed class ExtrasScreenTests : IDisposable
         Assert.Single(_runner.Calls);
         Assert.Equal("Off", Assert.Single(screen.ComponentRows).StateText);
         Assert.Equal("Media Player: done", _notices.Toast);
+    }
+
+    [Fact]
+    public async Task ComponentsCannotBeRead_SaysSo_AndShowsNone()
+    {
+        var features = Substitute.For<IWindowsFeatures>();
+        features.GetFeaturesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<IReadOnlyList<WindowsFeature>>(new InvalidOperationException("DISM does not answer")));
+        using var screen = CreateScreen(_l, _dialogs, _runner, _notices, windows: features);
+
+        screen.Refresh();
+        await screen.Loading;
+
+        Assert.Empty(screen.ComponentRows);
+        Assert.Equal(_l["Extras.Components.Error"], screen.ComponentsText);
+        Assert.False(screen.IsComponentsBusy);
+    }
+
+    [Fact]
+    public async Task Component_AnErrorWhileSwitching_IsSaid_AndTheListStaysUsable()
+    {
+        _dialogs.ShowAsync(Arg.Any<ConfirmDialogViewModel>(), Arg.Any<CancellationToken>()).Returns(Task.FromException<DialogAck?>(new InvalidOperationException("no window")));
+        using var screen = await LoadAsync();
+
+        await screen.SwitchCommand.ExecuteAsync(screen.ComponentRows[0]);
+
+        Assert.Equal(_l.Format("Extras.Result.Failed", "Media Player"), _notices.Toast);
+        Assert.Empty(_runner.Calls);
+        Assert.True(screen.SwitchCommand.CanExecute(screen.ComponentRows[0]));
+    }
+
+    [Fact]
+    public async Task Clean_GivesTheFolderToTheRemoval_AndNothingElseStartsMeanwhile()
+    {
+        var gate = new TaskCompletionSource();
+        var removal = Substitute.For<ILostProgramRemoval>();
+        removal.ExecuteLostAsync(Arg.Any<LostProgram>()).Returns(gate.Task);
+        using var screen = CreateScreen(_l, _dialogs, _runner, _notices, removal: removal);
+        screen.Refresh();
+        await screen.Loading;
+        var orphan = new LostProgram("Orphan", @"C:\Program Files\Orphan", 1, DateTimeOffset.UnixEpoch);
+
+        var cleaning = screen.CleanCommand.ExecuteAsync(new LostProgramRow(orphan, "1 KB"));
+
+        Assert.False(screen.SearchLostCommand.CanExecute(null));
+        Assert.False(screen.CleanCommand.CanExecute(null));
+        gate.SetResult();
+        await cleaning;
+        await removal.Received(1).ExecuteLostAsync(orphan);
+        Assert.True(screen.SearchLostCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task AnotherLanguage_RewritesTheRows()
+    {
+        using var screen = await LoadAsync();
+        var renamed = 0;
+        screen.PropertyChanged += (_, e) => renamed += e.PropertyName == nameof(screen.Title) ? 1 : 0;
+
+        _l.Apply(AppLanguage.Ru);
+
+        Assert.Equal((_l["Extras.State.On"], _l["Extras.TurnOff"]), (screen.ComponentRows[0].StateText, screen.ComponentRows[0].ActionText));
+        Assert.NotEqual("On", screen.ComponentRows[0].StateText);
+        Assert.Equal(1, renamed);
     }
 
     /// <summary>The view with rows of both kinds is laid out without binding a missing resource.</summary>

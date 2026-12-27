@@ -20,7 +20,6 @@
     <!-- Grid -->
     <sys:Double x:Key="Size.Sidebar.Width">196</sys:Double>
     <sys:Double x:Key="Size.Inspector.Width">316</sys:Double>
-    <sys:Double x:Key="Space.InspectorGap">10</sys:Double>
     <CornerRadius x:Key="Radius.Panel">16</CornerRadius>
 
     <!-- Menu item -->
@@ -37,7 +36,6 @@
     <CornerRadius x:Key="Radius.RoundButton">18</CornerRadius>
     <sys:Double x:Key="Size.ActionButton.Height">44</sys:Double>
     <CornerRadius x:Key="Radius.ActionButton">22</CornerRadius>
-    <sys:Double x:Key="Size.ActionColumn.Width">72</sys:Double>
     <sys:Double x:Key="Size.DialogButton.Height">38</sys:Double>
     <sys:Double x:Key="Size.DialogButton.MinWidth">96</sys:Double>
     <CornerRadius x:Key="Radius.DialogButton">19</CornerRadius>
@@ -47,7 +45,6 @@
     <CornerRadius x:Key="Radius.Row">14</CornerRadius>
     <sys:Double x:Key="Size.RowIcon">36</sys:Double>
     <CornerRadius x:Key="Radius.RowIcon">10</CornerRadius>
-    <sys:Double x:Key="Space.RowGap">4</sys:Double>
 
     <!-- Metric cell -->
     <Thickness x:Key="Space.Metric">10,7</Thickness>
@@ -105,13 +102,6 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Sub}" />
-    </Style>
-
-    <Style x:Key="Text.MetricLabel" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Sub}" />
     </Style>
 

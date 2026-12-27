@@ -49,6 +49,25 @@ public interface IRegistry
     /// <exception cref="SystemIoException">AccessDenied, WrongEntryType, LinkInPath, Other.</exception>
     RegistryValue? GetValue(RegistryHive hive, RegistryView view, string subKey, string valueName);
 
+    /// <summary>The values of the key whose names are <paramref name="wanted"/>: exactly <see cref="GetValueNames"/> and then
+    /// <see cref="GetValue"/> for each such name, but the key may be opened once - for searches over tens of thousands of keys.
+    /// A value that disappeared meanwhile is left out.</summary>
+    /// <exception cref="SystemIoException">NotFound, AccessDenied, WrongEntryType, LinkInPath, Other.</exception>
+    IReadOnlyList<(string Name, RegistryValue Value)> GetValues(RegistryHive hive, RegistryView view, string subKey, Func<string, bool> wanted)
+    {
+        ArgumentNullException.ThrowIfNull(wanted);
+        var result = new List<(string, RegistryValue)>();
+        foreach (var name in GetValueNames(hive, view, subKey))
+        {
+            if (wanted(name) && GetValue(hive, view, subKey, name) is { } value)
+            {
+                result.Add((name, value));
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>The exact stored type code and bytes (F-039: lossless copies). Null when the key or the value does not exist.
     /// Same link rules as GetValue.</summary>
     /// <exception cref="SystemIoException">AccessDenied, WrongEntryType, LinkInPath, Other.</exception>

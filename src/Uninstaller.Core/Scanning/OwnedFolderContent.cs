@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
-using Uninstaller.Core.Programs;
 using Uninstaller.Core.Scanning.Contents;
 
 namespace Uninstaller.Core.Scanning;

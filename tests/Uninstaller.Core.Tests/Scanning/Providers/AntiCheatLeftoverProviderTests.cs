@@ -422,7 +422,7 @@ public sealed class AntiCheatLeftoverProviderTests
         var normalizer = rig.World.Anchors.Normalizer;
 
         string? Check(Finding finding, ForeignInstallIndex index, string? command = EacCommand) => ServiceLocations.Check(
-            finding, ServiceKind.OwnProcess, command, new ServiceChecks(index, new OwnershipResolver(index, [])), system.FileSystem, system.Environment,
+            finding, ServiceKind.OwnProcess, command, new ServiceChecks(index, new OwnershipResolver(index, []), _ => false), system.FileSystem, system.Environment,
             normalizer, new ListLogger<ServiceRemovalChecks>());
 
         Finding WithData(string name, params (string Key, string Value)[] data) => Finding.Create(
@@ -459,7 +459,7 @@ public sealed class AntiCheatLeftoverProviderTests
         var system = rig.World.Anchors.System;
         system.Environment.SetKnownFolder(KnownFolder.Windows, @"C:\Program Files (x86)");
 
-        var code = ServiceLocations.Check(service, ServiceKind.OwnProcess, EacCommand, new ServiceChecks(request.Index!, new OwnershipResolver(request.Index!, [])),
+        var code = ServiceLocations.Check(service, ServiceKind.OwnProcess, EacCommand, new ServiceChecks(request.Index!, new OwnershipResolver(request.Index!, []), _ => false),
             system.FileSystem, system.Environment, rig.World.Anchors.Normalizer, new ListLogger<ServiceRemovalChecks>());
 
         Assert.Equal("S-03", code);
@@ -544,12 +544,15 @@ public sealed class AntiCheatLeftoverProviderTests
         var (request, targets) = await rig.UninstallAsync("g");
         var scan = await rig.World.Scanner(rig.Provider).ScanAsync(request, null, TestContext.Current.CancellationToken);
         var service = Found(scan).Single(f => f.Target is ServiceTarget);
-        var checks = new ServiceChecks(request.Index!, new OwnershipResolver(request.Index!, []));
+        var checks = new ServiceChecks(request.Index!, new OwnershipResolver(request.Index!, []), _ => false);
         var system = rig.World.Anchors.System;
         string? Check(string? command, ServiceKind kind = ServiceKind.OwnProcess) => ServiceLocations.Check(
             service, kind, command, checks, system.FileSystem, system.Environment, rig.World.Anchors.Normalizer, new ListLogger<ServiceRemovalChecks>());
 
         Assert.Null(Check(EacCommand));
+        checks = checks with { IsShared = path => path.Value == $@"{Eac}\EasyAntiCheat.exe" };
+        Assert.Equal("S-09", Check(EacCommand));
+        checks = checks with { IsShared = _ => false };
         Assert.Equal("ObjectChanged", Check(@"C:\Tools\evil.exe"));
         Assert.Equal("ObjectChanged", Check($@"""{Eac}\EasyAntiCheat.exe"" -other"));
         Assert.Equal("ObjectChanged", Check(EacCommand, ServiceKind.Driver));

@@ -167,6 +167,9 @@ internal sealed class SandboxedRegistry(IRegistry inner, TestSandbox sandbox) : 
     public RegistryValue? GetValue(RegistryHive hive, RegistryView view, string subKey, string valueName) =>
         inner.GetValue(hive, view, subKey, valueName);
 
+    public IReadOnlyList<(string Name, RegistryValue Value)> GetValues(RegistryHive hive, RegistryView view, string subKey, Func<string, bool> wanted) =>
+        inner.GetValues(hive, view, subKey, wanted);
+
     public RegistryValueBytes? GetValueBytes(RegistryHive hive, RegistryView view, string subKey, string valueName) =>
         inner.GetValueBytes(hive, view, subKey, valueName);
 

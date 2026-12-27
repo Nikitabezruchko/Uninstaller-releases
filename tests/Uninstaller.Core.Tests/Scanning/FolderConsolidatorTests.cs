@@ -271,7 +271,8 @@ public sealed class FolderConsolidatorTests
 
         public SafetyVerdict Evaluate(FindingTarget target, SafetyContext context) => inner.Evaluate(target, context);
 
-        public SafetyVerdict Evaluate(TargetRequest request, SafetyContext context) => inner.Evaluate(request, context);
+        public SafetyVerdict EvaluatePath(string path, PathInputKind inputKind, bool isDirectory, SafetyContext context) =>
+            inner.EvaluatePath(path, inputKind, isDirectory, context);
 
         public SafetyVerdict Recheck(FindingTarget target, SafetyContext context) => inner.Recheck(target, context);
 
@@ -282,5 +283,7 @@ public sealed class FolderConsolidatorTests
         }
 
         public SafetyVerdict ValidateQuarantineFolder(string candidate) => inner.ValidateQuarantineFolder(candidate);
+
+        public SafetyVerdict? FindSharedUse(NormalizedPath file, SafetyContext context, bool isRecheck) => inner.FindSharedUse(file, context, isRecheck);
     }
 }

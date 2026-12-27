@@ -6,9 +6,9 @@ namespace Uninstaller.Core.Tests.Findings;
 /// <summary>F-009 FR-8, FR-9, FR-12: finding invariants and confidence.</summary>
 public sealed class FindingTests
 {
-    /// <summary>AC-10: max of evidence; merge recomputes; an exact duplicate changes nothing.</summary>
+    /// <summary>AC-10: max of evidence; an exact duplicate changes nothing.</summary>
     [Fact]
-    public void Confidence_IsMaxOfEvidence_AndRecomputedOnMerge()
+    public void Confidence_IsMaxOfEvidence_AndDuplicatesAreCollapsed()
     {
         var targets = Targets();
         var low = new Evidence(EvidenceKind.NameToken, Confidence.Low, A, "discord-rpc");
@@ -17,14 +17,9 @@ public sealed class FindingTests
 
         Assert.Equal(Confidence.Medium, finding.Confidence);
 
-        var merged = finding.WithMergedEvidence([Anchor(A)]);
-        Assert.Equal(Confidence.High, merged.Confidence);
-        Assert.Equal(3, merged.Evidence.Count);
-        Assert.Equal(Confidence.Medium, finding.Confidence);
-
-        var again = merged.WithMergedEvidence([Anchor(A), medium]);
-        Assert.Equal(3, again.Evidence.Count);
-        Assert.Equal(Confidence.High, again.Confidence);
+        var more = Finding.Create(new Candidate(Folder(), FindingGroup.Files, [low, medium, Anchor(A), Anchor(A), medium]), targets.Primary, targets);
+        Assert.Equal(Confidence.High, more.Confidence);
+        Assert.Equal(3, more.Evidence.Count);
     }
 
     /// <summary>AC-14 + S-05: the owner and every evidence program must be in the set.</summary>
@@ -36,10 +31,7 @@ public sealed class FindingTests
 
         Assert.Throws<ArgumentException>(() => Finding.Create(Candidate(FindingGroup.Files, Anchor(B)), foreign.Primary, targets));
         Assert.Throws<ArgumentException>(() => Finding.Create(Candidate(FindingGroup.Files, Anchor(B)), targets.Primary, targets));
-
-        var finding = Finding.Create(Candidate(FindingGroup.Files, Anchor(A)), targets.Primary, targets);
-        Assert.Throws<ArgumentException>(() => finding.WithMergedEvidence([Anchor(B)]));
-        Assert.Throws<ArgumentException>(() => finding.WithMergedEvidence([null!]));
+        Assert.Throws<ArgumentException>(() => Finding.Create(Candidate(FindingGroup.Files, Anchor(A), Anchor(B)), targets.Primary, targets));
     }
 
     /// <summary>Edge case: owner is the primary, evidence from the additional's anchor — allowed; selection follows the owner.</summary>
@@ -105,10 +97,9 @@ public sealed class FindingTests
 
         Finding[] derived =
         [
-            skipped.WithMergedEvidence([Anchor(A)]),
             skipped.WithChildren([child]),
             skipped.WithSize(42),
-            skipped.WithMergedEvidence([Anchor(A)]).WithSize(1).WithChildren([]),
+            skipped.WithSize(1).WithChildren([]),
         ];
 
         Assert.All(derived, f =>

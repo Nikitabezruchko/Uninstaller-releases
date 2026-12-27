@@ -48,6 +48,7 @@ public sealed class BuiltInProgramClassifierTests
     [InlineData("Microsoft .NET Runtime - 8.0.1 (x64)")]
     [InlineData("Microsoft Windows Desktop Runtime - 8.0.1 (x64)")]
     [InlineData("Microsoft Edge WebView2 Runtime")]
+    [InlineData("Microsoft GameInput")]
     [InlineData("Windows Driver Package - NVIDIA (nvlddmkm) Display")]
     [InlineData("Microsoft DirectX Runtime")]
     [InlineData("Update for Windows (KB5034441)")]

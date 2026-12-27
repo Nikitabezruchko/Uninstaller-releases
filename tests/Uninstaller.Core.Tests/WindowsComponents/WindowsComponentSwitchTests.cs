@@ -1,6 +1,5 @@
 using NSubstitute;
 using Uninstaller.Core.Abstractions;
-using Uninstaller.Core.Journal;
 using Uninstaller.Core.Tests.Launchers;
 using Uninstaller.Core.WindowsComponents;
 using Uninstaller.Testing;

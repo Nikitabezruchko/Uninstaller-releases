@@ -8,18 +8,25 @@ public sealed class DialogViewModelTests
 {
     private readonly ILocalizer _l = LocalizationService.Shared;
 
+    /// <summary>The base class with any buttons: the real dialogs set theirs the same way.</summary>
+    private sealed class Dialog : DialogViewModel<Choice<string>>
+    {
+        public Dialog(params (string Label, bool IsPrimary, bool IsDanger)[] options)
+            : base("t", "m", null, null, null) =>
+            SetButtons([
+                .. options.Select(o => CreateButton(o.Label, () => Complete(new Choice<string>(o.Label)), o.IsPrimary, o.IsDanger)),
+                CreateButton("Cancel", Cancel, isCancel: true)]);
+    }
+
     [Fact]
     public async Task ChoiceWithDangerousOption_DefaultIsThePrimaryOne_AndEnterChoosesIt_AC6()
     {
-        var dialog = new ChoiceDialogViewModel<string>(
-            _l, "t", "m", [new("quarantine", "To quarantine", "Can be undone", IsPrimary: true), new("delete", "Delete forever", "Irreversible", IsDanger: true)]);
+        var dialog = new Dialog(("To quarantine", IsPrimary: true, IsDanger: false), ("Delete forever", IsPrimary: false, IsDanger: true));
 
         Assert.Equal("To quarantine", dialog.DefaultButton!.Label);
-        Assert.False(dialog.DefaultButton.IsDanger);
         dialog.AcceptDefaultCommand.Execute(null);
 
-        Assert.Equal("quarantine", (await dialog.Result)!.Value);
-        Assert.Equal(2, dialog.Details.Count);
+        Assert.Equal("To quarantine", (await dialog.Result)!.Value);
     }
 
     [Fact]
@@ -33,16 +40,6 @@ public sealed class DialogViewModelTests
 
         Assert.Null(await dialog.Result);
     }
-
-    [Fact]
-    public void TwoPrimaryOptions_AreAConfigurationError_AC8() =>
-        Assert.Throws<ArgumentException>(() => new ChoiceDialogViewModel<int>(_l, "t", "m", [new(1, "A", IsPrimary: true), new(2, "B", IsPrimary: true)]));
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(4)]
-    public void ChoiceNeedsTwoOrThreeOptions(int count) =>
-        Assert.Throws<ArgumentException>(() => new ChoiceDialogViewModel<int>(_l, "t", "m", [.. Enumerable.Range(0, count).Select(i => new ChoiceOption<int>(i, "o" + i))]));
 
     [Fact]
     public void Pick_NeverReturnsADangerousButton_AndHasNoDefaultWithoutASafeOne()
@@ -61,11 +58,8 @@ public sealed class DialogViewModelTests
     [Fact]
     public void AcceptDefault_WithoutADefaultButton_CannotExecute()
     {
-        var dialog = new ChoiceDialogViewModel<int>(_l, "t", "m", [new(1, "A", IsDanger: true), new(2, "B")]);
-
         // Danger exists, so Cancel is the default; with a plain-only choice there is none.
-        Assert.True(dialog.AcceptDefaultCommand.CanExecute(null));
-        var plainOnly = new ChoiceDialogViewModel<int>(_l, "t", "m", [new(1, "A"), new(2, "B")]);
-        Assert.False(plainOnly.AcceptDefaultCommand.CanExecute(null));
+        Assert.True(new Dialog(("A", false, IsDanger: true), ("B", false, false)).AcceptDefaultCommand.CanExecute(null));
+        Assert.False(new Dialog(("A", false, false), ("B", false, false)).AcceptDefaultCommand.CanExecute(null));
     }
 }

@@ -11,17 +11,12 @@ namespace Uninstaller.Platform.Firewall;
 /// name when known), the rest are read. <c>Rules</c> mixes local and policy rules, so the ORIGIN is proved from the registry stores
 /// (read-only): a rule is <see cref="FirewallRuleSource.Local"/> only if the local store has it and no policy store does; a store that
 /// cannot be read makes every rule <see cref="FirewallRuleSource.Unknown"/> (fail closed), and so does a rule the local store does not show.
+/// A COM object is passed to a method as <c>object</c>: a call with a <c>dynamic</c> argument is bound anew for every COM object
+/// (about 0.5 ms each, so a pass over hundreds of rules took half a second instead of 15 ms).
 /// </summary>
 internal sealed partial class WindowsFirewall(IRegistry registry) : IFirewall
 {
     private const string ProgId = "HNetCfg.FwPolicy2";
-    private const string LocalStore = @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules";
-    private static readonly string[] PolicyStores =
-    [
-        @"SOFTWARE\Policies\Microsoft\WindowsFirewall\FirewallRules",
-        @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\Mdm\FirewallRules",
-    ];
-
     private const int DirectionIn = 1; // NET_FW_RULE_DIR_IN
     private const int ActionAllow = 1; // NET_FW_ACTION_ALLOW
     private const int HResultAccessDenied = unchecked((int)0x80070005);
@@ -31,8 +26,7 @@ internal sealed partial class WindowsFirewall(IRegistry registry) : IFirewall
     private static IReadOnlyList<FirewallRuleRead> ReadAll(IRegistry registry, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var local = FirewallSources.NamesOf(registry, LocalStore, ct);
-        var policy = PolicyStores.Select(s => FirewallSources.NamesOf(registry, s, ct)).ToList();
+        var (local, policy) = FirewallSources.ReadStores(registry, ct);
         dynamic? policyObject = null;
         dynamic? rules = null;
         try
@@ -41,7 +35,7 @@ internal sealed partial class WindowsFirewall(IRegistry registry) : IFirewall
             policyObject = Activator.CreateInstance(type) ?? throw NativeErrorMapper.Create(IoErrorKind.Other, ProgId, "The firewall policy cannot be created.");
             rules = policyObject.Rules;
             var result = new List<FirewallRuleRead>();
-            foreach (dynamic rule in rules)
+            foreach (object rule in rules)
             {
                 ct.ThrowIfCancellationRequested();
                 result.Add(ReadEntry(rule, local, policy));
@@ -55,16 +49,17 @@ internal sealed partial class WindowsFirewall(IRegistry registry) : IFirewall
         }
         finally
         {
-            Release(rules);
-            Release(policyObject);
+            Release((object?)rules);
+            Release((object?)policyObject);
         }
     }
 
-    private static FirewallRuleRead ReadEntry(dynamic rule, HashSet<string>? local, List<HashSet<string>?> policy)
+    private static FirewallRuleRead ReadEntry(object comRule, HashSet<string>? local, List<HashSet<string>?> policy)
     {
         string? name = null;
         try
         {
+            dynamic rule = comRule;
             name = (string?)rule.Name;
             int direction = rule.Direction;
             bool enabled = rule.Enabled;
@@ -72,7 +67,7 @@ internal sealed partial class WindowsFirewall(IRegistry registry) : IFirewall
             int profiles = rule.Profiles;
             var package = (string?)rule.LocalAppPackageId; // INetFwRule3; a failure is a read error of this one rule
 
-            return new FirewallRuleRead(name, name is null ? null : DefinitionOf((object)rule, name, direction, enabled, action, profiles, package, local, policy),
+            return new FirewallRuleRead(name, name is null ? null : DefinitionOf(comRule, name, direction, enabled, action, profiles, package, local, policy),
                 name is null ? IoErrorKind.Other : null);
         }
         catch (Exception e) when (IsComFailure(e))
@@ -81,7 +76,7 @@ internal sealed partial class WindowsFirewall(IRegistry registry) : IFirewall
         }
         finally
         {
-            Release(rule);
+            Release(comRule);
         }
     }
 

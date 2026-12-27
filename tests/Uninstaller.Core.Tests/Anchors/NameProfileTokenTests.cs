@@ -76,7 +76,7 @@ public sealed class NameProfileTokenTests
     [Fact]
     public void AddedStopWord_RemovesToken()
     {
-        var profile = NameProfile.Create("Visual Studio Code", null, [], StopWords.Default.With(["visual"]));
+        var profile = NameProfile.Create("Visual Studio Code", null, [], new StopWords(["studio", "visual"]));
 
         Assert.Equal(["Code"], profile.ProgramTokens);
         Assert.False(StopWords.Default.Contains("visual"));

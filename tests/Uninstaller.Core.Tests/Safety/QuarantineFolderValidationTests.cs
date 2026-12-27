@@ -1,5 +1,7 @@
+using NSubstitute;
 using Uninstaller.Core.Paths;
 using Uninstaller.Core.Safety;
+using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.Core.Tests.Safety;
 
@@ -118,6 +120,39 @@ public sealed class QuarantineFolderValidationTests
         world.SetQuarantine(@"C:\Q2");
         VerdictAssert.Rejected(world.Guard.ValidateQuarantineFolder(@"C:\$UninstallerQuarantine\sub"), SafetyRuleId.S03, SafetyReason.InsideProtectedFolder);
         VerdictAssert.Rejected(world.Guard.ValidateQuarantineFolder(@"C:\$UninstallerQuarantine2"), SafetyRuleId.S03, SafetyReason.ProtectedFolder);
+    }
+
+    /// <summary>Whatever cannot be found out is a refusal, never "allowed" and never an exception.</summary>
+    [Theory]
+    [InlineData("settings", SafetyRuleId.S03, SafetyReason.CheckFailed)]
+    [InlineData("windowsFolder", SafetyRuleId.S03, SafetyReason.CheckFailed)]
+    [InlineData("listing", SafetyRuleId.S13, SafetyReason.CheckFailed)]
+    [InlineData("replacedByALink", SafetyRuleId.S13, SafetyReason.ReparsePointInPath)]
+    [InlineData("caseTwins", SafetyRuleId.S19, SafetyReason.AmbiguousCaseName)]
+    public void Doubt_IsARefusal(string doubt, SafetyRuleId rule, SafetyReason reason)
+    {
+        using var world = new GuardWorld();
+        world.Files.AddDirectory(@"C:\Data\Q");
+        switch (doubt)
+        {
+            case "settings":
+                world.Settings.Current.Returns(_ => throw new InvalidOperationException("Not loaded."));
+                break;
+            case "windowsFolder":
+                world.Environment.SetKnownFolder(Core.Abstractions.KnownFolder.Windows, null);
+                break;
+            case "listing":
+                world.Files.InjectFault(FakeFileSystemOperation.EnumerateDirectory, @"C:\Data", Core.Abstractions.IoErrorKind.AccessDenied);
+                break;
+            case "replacedByALink":
+                world.Files.InjectFault(FakeFileSystemOperation.EnumerateDirectory, @"C:\Data", Core.Abstractions.IoErrorKind.WrongEntryType);
+                break;
+            default:
+                world.Files.AddCaseSensitiveDirectory(@"C:\Twins").AddDirectory(@"C:\Twins\Q").AddDirectory(@"C:\Twins\q");
+                break;
+        }
+
+        VerdictAssert.Rejected(world.Guard.ValidateQuarantineFolder(doubt == "caseTwins" ? @"C:\Twins\Q" : @"C:\Data\Q"), rule, reason);
     }
 
     [Fact]

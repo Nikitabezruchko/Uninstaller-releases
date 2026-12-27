@@ -169,7 +169,6 @@ public sealed class TaskLeftoverProviderTests
         await Assert.ThrowsAsync<SystemIoException>(() => Provider(world, tasks).ScanAsync(context, CancellationToken.None));
     }
 
-
     [Fact]
     public async Task R12_SharedHostAtAnyLocationOrScriptOutsideTheRoots_NoTask_OwnFileArgumentInsideRootStays()
     {
@@ -198,7 +197,7 @@ public sealed class TaskLeftoverProviderTests
         var finding = Assert.Single(ScanWorld.All(await world.ScanAsync(targets, Provider(world, tasks))));
         var log = new ListLogger<TaskLeftoverProvider>();
 
-        Task<bool> Check(ForeignInstallIndex index) => TaskLocations.ReconfirmAsync(tasks, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, log, CancellationToken.None);
+        Task<bool> Check(ForeignInstallIndex index) => Reconfirm.RunAsync(tasks, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, log, CancellationToken.None);
 
         Assert.True(await Check(await world.Anchors.IndexAsync(targets)));
 
@@ -223,7 +222,7 @@ public sealed class TaskLeftoverProviderTests
 
         world.Anchors.Files.ReplaceWithJunction(Root + @"\bin", @"C:\Elsewhere");
 
-        Assert.False(await TaskLocations.ReconfirmAsync(tasks, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, new ListLogger<TaskLeftoverProvider>(), CancellationToken.None));
+        Assert.False(await Reconfirm.RunAsync(tasks, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, new ListLogger<TaskLeftoverProvider>(), CancellationToken.None));
     }
     [Fact]
     public async Task AC05_Reconfirm_RedirectedOtherActionAddedGoneOrClosedTask_OwnershipNotConfirmed()
@@ -236,7 +235,7 @@ public sealed class TaskLeftoverProviderTests
         var finding = Assert.Single(ScanWorld.All(await world.ScanAsync(targets, Provider(world, tasks))));
         var log = new ListLogger<TaskLeftoverProvider>();
 
-        Task<bool> Check() => TaskLocations.ReconfirmAsync(tasks, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, log, CancellationToken.None);
+        Task<bool> Check() => Reconfirm.RunAsync(tasks, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, log, CancellationToken.None);
 
         Assert.True(await Check());
         tasks.Add(@"\zorbix", Exec(Exe, "--a"), Exec(@"C:\Other\other.exe"));

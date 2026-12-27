@@ -71,6 +71,25 @@ public abstract class RegistryContractTests(Func<IRegistryContractWorld> createW
         AssertKind(IoErrorKind.NotFound, () => Reg.DeleteValue(Hkcu, R64, _world.Root, "missing"));
     }
 
+    /// <summary>The bulk read is the names plus the values, whatever the implementation does to be faster.</summary>
+    [Fact]
+    public void GetValues_AreTheWantedNamesWithTheirValues()
+    {
+        var longName = new string('n', 5000);
+        Reg.SetValue(Hkcu, R64, _world.Root, string.Empty, RegistryValue.String("d"));
+        Reg.SetValue(Hkcu, R64, _world.Root, "Zed", RegistryValue.ExpandString("%SystemRoot%"));
+        Reg.SetValue(Hkcu, R64, _world.Root, "skipped", RegistryValue.DWord(1));
+        Reg.SetValue(Hkcu, R64, _world.Root, longName, RegistryValue.Binary([1, 2, 3]));
+
+        var values = Reg.GetValues(Hkcu, R64, _world.Root, name => name != "skipped");
+
+        Assert.Equal(
+            [(string.Empty, RegistryValue.String("d")), (longName, RegistryValue.Binary([1, 2, 3])), ("Zed", RegistryValue.ExpandString("%SystemRoot%"))],
+            values);
+        Assert.Contains(longName, Reg.GetValueNames(Hkcu, R64, _world.Root));
+        Assert.Empty(Reg.GetValues(Hkcu, R64, _world.Root, _ => false));
+    }
+
     [Fact]
     public void StoredBytesAndAccess_AreQueriedWithoutChangingTheKey()
     {
@@ -138,6 +157,7 @@ public abstract class RegistryContractTests(Func<IRegistryContractWorld> createW
         Assert.Null(Reg.GetValue(Hkcu, R64, _world.Root, "missing"));
         AssertKind(IoErrorKind.NotFound, () => Reg.GetSubKeyNames(Hkcu, R64, missing));
         AssertKind(IoErrorKind.NotFound, () => Reg.GetValueNames(Hkcu, R64, missing));
+        AssertKind(IoErrorKind.NotFound, () => Reg.GetValues(Hkcu, R64, missing, _ => true));
         AssertKind(IoErrorKind.NotFound, () => Reg.SetValue(Hkcu, R64, missing, "v", RegistryValue.DWord(1)));
         AssertKind(IoErrorKind.NotFound, () => Reg.DeleteValue(Hkcu, R64, missing, "v"));
         AssertKind(IoErrorKind.NotFound, () => Reg.DeleteKeyTree(Hkcu, R64, missing));
@@ -195,6 +215,7 @@ public abstract class RegistryContractTests(Func<IRegistryContractWorld> createW
     [InlineData("GetKeyInfo")]
     [InlineData("GetSubKeyNames")]
     [InlineData("GetValueNames")]
+    [InlineData("GetValues")]
     [InlineData("GetValue")]
     [InlineData("GetValueBytes")]
     [InlineData("CreateKey")]
@@ -214,6 +235,7 @@ public abstract class RegistryContractTests(Func<IRegistryContractWorld> createW
     [Theory]
     [InlineData("GetSubKeyNames")]
     [InlineData("GetValueNames")]
+    [InlineData("GetValues")]
     [InlineData("GetValue")]
     [InlineData("GetValueBytes")]
     [InlineData("CreateKey")]
@@ -281,6 +303,7 @@ public abstract class RegistryContractTests(Func<IRegistryContractWorld> createW
         "GetKeyInfo" => () => Reg.GetKeyInfo(Hkcu, R64, subKey),
         "GetSubKeyNames" => () => Reg.GetSubKeyNames(Hkcu, R64, subKey),
         "GetValueNames" => () => Reg.GetValueNames(Hkcu, R64, subKey),
+        "GetValues" => () => Reg.GetValues(Hkcu, R64, subKey, _ => true),
         "GetValueBytes" => () => Reg.GetValueBytes(Hkcu, R64, subKey, "keep"),
         "GetValue" => () => Reg.GetValue(Hkcu, R64, subKey, "keep"),
         "CreateKey" => () => Reg.CreateKey(Hkcu, R64, subKey),

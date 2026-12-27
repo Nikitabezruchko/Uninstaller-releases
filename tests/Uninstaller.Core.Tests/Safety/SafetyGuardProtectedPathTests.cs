@@ -158,8 +158,8 @@ public sealed class SafetyGuardProtectedPathTests
         using var world = new GuardWorld();
         world.Files.AddShortName(@"C:\Program Files (x86)", "PROGRA~2");
 
-        var shortName = world.Evaluate(new TargetRequest.File(@"C:\PROGRA~2\", PathInputKind.Text, IsDirectory: true));
-        var dotDot = world.Evaluate(new TargetRequest.File(@"C:\Users\u\..\..\Windows", PathInputKind.Text, IsDirectory: true));
+        var shortName = world.EvaluatePath(@"C:\PROGRA~2\", isDirectory: true);
+        var dotDot = world.EvaluatePath(@"C:\Users\u\..\..\Windows", isDirectory: true);
 
         VerdictAssert.Rejected(shortName, SafetyRuleId.S03, SafetyReason.ProtectedFolder);
         VerdictAssert.Rejected(dotDot, SafetyRuleId.S03, SafetyReason.ProtectedFolder);

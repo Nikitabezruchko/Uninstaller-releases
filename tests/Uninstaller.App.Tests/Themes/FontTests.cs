@@ -1,11 +1,10 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using Uninstaller.App.Tests.Ui;
 
 namespace Uninstaller.App.Tests.Themes;
 
-/// <summary>F-011 AC-7, AC-8, AC-13: the interface font and the license of the shipped Inter.</summary>
+/// <summary>F-011: the interface font (Segoe UI of Windows, the user's choice of 2026-12-24).</summary>
 public sealed class FontTests
 {
     [Theory]
@@ -30,16 +29,6 @@ public sealed class FontTests
     {
         var family = (FontFamily)WpfHost.Load("Themes/Tokens.Shared.xaml")["Font.Ui"];
 
-        // The user chose the Windows font over the embedded Inter (2026-12-24).
         Assert.Equal("Segoe UI", family.Source);
     });
-
-    [Fact]
-    public void FontLicense_ShipsWithTheApplication()
-    {
-        var notices = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt"));
-
-        Assert.Contains("Inter Project Authors", notices, StringComparison.Ordinal);
-        Assert.Contains("SIL OPEN FONT LICENSE Version 1.1", notices, StringComparison.Ordinal);
-    }
 }

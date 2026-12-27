@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NSubstitute;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Journal;
 using Uninstaller.Core.Quarantine;
@@ -126,6 +127,58 @@ public sealed class QuarantineRootTests
         Assert.NotEmpty(world.Log.Warnings);
     }
 
+    /// <summary>FR-2: the folder of the settings is used only when it is plainly a folder that may be taken; it is never "repaired".</summary>
+    [Theory]
+    [InlineData("file")]
+    [InlineData("link")]
+    [InlineData("unreadable")]
+    public void SettingsFolderIsNotAPlainFolder_DefaultUsed_NothingChangedThere(string kind)
+    {
+        const string folder = @"C:\Data\Q";
+        var world = new QuarantineWorld();
+        world.Fs.AddDirectory(@"C:\Data");
+        _ = kind switch
+        {
+            "file" => world.Fs.AddFile(folder, "user"),
+            "link" => world.Fs.AddDirectory(@"D:\Elsewhere").AddJunction(folder, @"D:\Elsewhere"),
+            _ => world.Fs.AddDirectory(folder).DenyAccess(folder),
+        };
+        world.SetQuarantine(folder);
+
+        var result = world.CreateStore().OpenSession(Info()).Plan(File(@"C:\Users\u\AppData\Roaming\Vendor\a.txt"));
+
+        Assert.StartsWith(CRoot + @"\", result.Item!.ManifestPath, StringComparison.Ordinal);
+        Assert.All(world.Mutations.All, m => Assert.StartsWith(CRoot, m.Target, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(world.Log.Warnings, w => w.Message.Contains(folder, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SettingsFolderInAMissingFolder_BothAreCreated_OnlyTheRootIsProtected()
+    {
+        var world = new QuarantineWorld();
+        world.SetQuarantine(@"C:\Data\Q");
+
+        var result = world.CreateStore().OpenSession(Info()).Plan(File(@"C:\Users\u\AppData\Roaming\Vendor\a.txt"));
+
+        Assert.StartsWith(@"C:\Data\Q\", result.Item!.ManifestPath, StringComparison.Ordinal);
+        Assert.Equal((MutationKind.CreateDirectory, @"C:\Data"), (world.Mutations.All[0].Kind, world.Mutations.All[0].Target));
+        Assert.True(world.Fs.GetSecurity(@"C:\Data\Q")!.InheritanceDisabled);
+        Assert.Null(world.Fs.GetSecurity(@"C:\Data"));
+    }
+
+    [Fact]
+    public async Task SettingsNotLoaded_DefaultRootUsed_AndListed()
+    {
+        var world = new QuarantineWorld();
+        world.Settings.Current.Returns(_ => throw new InvalidOperationException("The settings are not loaded."));
+        var store = world.CreateStore();
+
+        var result = store.OpenSession(Info()).Plan(File(@"C:\Users\u\AppData\Roaming\Vendor\a.txt"));
+
+        Assert.StartsWith(CRoot + @"\", result.Item!.ManifestPath, StringComparison.Ordinal);
+        Assert.Single(await store.EnumerateAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task RootIsJunctionToWindows_Unavailable_WindowsUntouched_NotReadWhenListing_AC7()
     {
@@ -199,6 +252,22 @@ public sealed class QuarantineRootTests
         Assert.Equal(QuarantineFailureKind.QuarantineUnavailable, result.Failure!.Kind);
         Assert.Equal(0, world.Fs.CallCount(FakeFileSystemOperation.CreateProtectedDirectory));
         Assert.Null(world.Fs.GetSecurity(DRoot));
+    }
+
+    /// <summary>FR-12: nothing may be added to a record of a newer version, so it cannot be marked untrusted — the folder stays as it is.</summary>
+    [Fact]
+    public void WeakAcl_RecordOfANewerVersion_Unavailable_NothingChanged()
+    {
+        var world = new QuarantineWorld();
+        world.Fs.AddDirectory(CRoot, FileAttributes.Hidden | FileAttributes.System);
+        var op = world.NewOperationId();
+        world.AddRecord(CRoot, op, [world.Header(op, version: 2)]);
+
+        var result = world.CreateStore().OpenSession(Info()).Plan(File(@"C:\Users\u\AppData\Roaming\Vendor\a.txt"));
+
+        Assert.Null(result.Item);
+        Assert.True(world.Mutations.IsEmpty);
+        Assert.Empty(world.Journal.Entries);
     }
 
     [Fact]

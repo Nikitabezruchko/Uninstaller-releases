@@ -5,7 +5,6 @@ using Uninstaller.Core.Findings;
 using Uninstaller.Core.Programs.Msi;
 using Uninstaller.Core.Tests.Scanning;
 using Uninstaller.Testing;
-using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.Core.Tests.Anchors;
 

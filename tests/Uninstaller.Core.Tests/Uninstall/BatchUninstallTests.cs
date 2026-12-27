@@ -8,7 +8,6 @@ using Uninstaller.Core.Programs;
 using Uninstaller.Core.Quarantine;
 using Uninstaller.Core.Removal;
 using Uninstaller.Core.Scanning;
-using Uninstaller.Core.Settings;
 using Uninstaller.Core.Uninstall;
 
 namespace Uninstaller.Core.Tests.Uninstall;
@@ -614,6 +613,59 @@ public sealed class BatchUninstallTests
         Assert.Equal(JournalActionKind.BatchFinished, _f.Journal.Entries[^1].Kind);
     }
 
+    // R1-4: the screen could not be shown — the place of the only batch must not stay taken
+    [Fact]
+    public async Task AnAbandonedRun_FreesThePlace_AStartedOneKeepsItToTheEnd()
+    {
+        var batch = NewBatch(Make("a"));
+        var abandoned = batch.Create(_queue, _host)!;
+        Assert.Null(batch.Create(_queue, _host));
+        abandoned.Abandon();
+        Assert.False(batch.IsActive);
+
+        var active = false;
+        _ui.OnRun = _ =>
+        {
+            _run!.Abandon();
+            active = batch.IsActive;
+        };
+        await RunAsync(batch);
+
+        Assert.True(active);
+        Assert.False(batch.IsActive);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _run!.RunAsync(TestContext.Current.CancellationToken)); // a run is used once
+        Assert.Single(Calls("Run:"));
+    }
+
+    [Fact]
+    public async Task AnUnexpectedErrorInOneProgram_IsItsFailure_TheOthersGoOn()
+    {
+        var batch = NewBatch(Make("a"), Make("b"));
+        _host.OnOpen = id => _ = id == "a" ? throw new InvalidOperationException("the screen of the program") : id;
+        _host.Continue = BatchContinueAnswer.Continue;
+
+        var summary = await RunAsync(batch);
+
+        Assert.Equal([BatchItemStatus.Failed, BatchItemStatus.Removed], summary.Items.Select(i => i.Status));
+        Assert.Equal(["Run:b"], Calls("Run:"));
+        Assert.Equal(1, _host.ContinueAsked);
+    }
+
+    /// <summary>Who only watches the batch cannot stop it.</summary>
+    [Fact]
+    public async Task AWatcherThatThrows_ChangesNothing()
+    {
+        var batch = NewBatch(Make("a"), Make("b"));
+        batch.ActiveChanged += (_, _) => throw new InvalidOperationException("a window");
+        var events = Substitute.For<IProgress<BatchEvent>>();
+        events.When(e => e.Report(Arg.Any<BatchEvent>())).Do(_ => throw new InvalidOperationException("a list"));
+
+        var summary = await batch.Create(_queue, _host, events)!.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal((BatchEnd.Completed, 2), (summary.End, summary.Removed));
+        Assert.False(batch.IsActive);
+    }
+
     // The pure mapping (FR-8, FR-11)
     [Theory]
     [InlineData(WorkflowEnd.Completed, NativeOutcome.Removed, BatchItemStatus.Removed)]
@@ -630,13 +682,6 @@ public sealed class BatchUninstallTests
         var result = native is { } o ? new NativeResult(Guid.NewGuid(), program, o, TimeSpan.Zero) : null;
         var summary = new UninstallSummary(Guid.NewGuid(), program, [], result, ScanState.NotRun, [], null, false, end, null, null);
         Assert.Equal(expected, BatchOutcome.Map(summary));
-    }
-
-    private ISettingsStore Settings()
-    {
-        var settings = Substitute.For<ISettingsStore>();
-        settings.Current.Returns(new AppSettings { QuarantineFolder = @"C:\Quarantine" });
-        return settings;
     }
 
     private sealed class FakeUi : IBatchLeftoversUi

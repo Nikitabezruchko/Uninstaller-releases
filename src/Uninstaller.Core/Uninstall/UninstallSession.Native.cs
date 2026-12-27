@@ -29,7 +29,7 @@ public sealed partial class UninstallSession
     private async Task<UninstallSummary?> UninstallAsync(CancellationToken abort)
     {
         var ct = BeginStep(_uninstaller, abort);
-        var waiting = new Relay<UninstallerProgress>(p => Emit(new UninstallerWaiting(p.Elapsed, p.HasWindow)));
+        var waiting = new Relay<UninstallerProgress>(p => Emit(new UninstallerWaiting(p.Elapsed, p.HasWindow, p.ByHand)));
         NativeResult result;
         if (ct.IsCancellationRequested)
         {

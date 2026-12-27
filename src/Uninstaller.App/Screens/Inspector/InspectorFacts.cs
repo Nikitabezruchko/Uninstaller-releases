@@ -8,11 +8,10 @@ using Wpf.Ui.Controls;
 namespace Uninstaller.App.Screens.Inspector;
 
 /// <summary>F-025 FR-2…FR-4: an immutable snapshot of the texts of the inspector for one program. Pure: no I/O.</summary>
-/// <param name="BadgeKey">Resource key of the status pill.</param>
+/// <param name="Badge">The status pill.</param>
 /// <param name="FolderText">The install folder in full ("—" when none).</param>
 /// <param name="FolderFull">The full text of the folder for the tooltip; null when none.</param>
 public sealed record InspectorFacts(
-    string BadgeKey,
     string Badge,
     string Name,
     string? Publisher,
@@ -21,7 +20,6 @@ public sealed record InspectorFacts(
     string? FolderFull,
     string? Signature = null)
 {
-
     /// <summary>The letter tile shown while the program has no icon; the same as in the list.</summary>
     public string Letter => PlaceholderTile.For(Name).Letter;
 
@@ -32,7 +30,6 @@ public sealed record InspectorFacts(
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(l);
         var data = program.Data;
-        var badgeKey = BadgeKeyOf(program);
         var metrics = new List<InspectorMetric>
         {
             new(l["Inspector.Metric.Version"], string.IsNullOrWhiteSpace(data.Version) ? RowFormatter.Unknown : data.Version, SymbolRegular.Tag24),
@@ -65,12 +62,11 @@ public sealed record InspectorFacts(
 
         var full = data.InstallLocation is { } location && !string.IsNullOrWhiteSpace(location.Value) ? location.Value.Trim() : null;
         return new InspectorFacts(
-            badgeKey,
-            l[badgeKey],
+            l[BadgeKeyOf(program)],
             program.DisplayName,
             string.IsNullOrWhiteSpace(data.Publisher) ? null : data.Publisher,
             metrics,
-            full is null ? RowFormatter.Unknown : full,
+            full ?? RowFormatter.Unknown,
             full,
             insight is not { SignatureChecked: true } ? null
                 : insight.Signer is null ? l["Inspector.Signature.None"]

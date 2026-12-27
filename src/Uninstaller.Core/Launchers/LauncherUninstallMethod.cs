@@ -22,22 +22,7 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
     public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(15);
     private const int AbsentChecks = 2;
 
-    private readonly Lock _gate = new();
-    private TaskCompletionSource? _done;
     private int _busy;
-
-    /// <summary>The kind of removal the provider declared for the game (F-061 shows the manual-mode hint); null if not a launcher game.</summary>
-    public LauncherRemovalKind? RemovalKindOf(InstalledProgram program) =>
-        Identify(program) is { } id ? hub.FindGame(id.Launcher, id.Game)?.Removal?.Kind : null;
-
-    /// <summary>FR-11 "Done": asks the running wait to check the presence mark right now. False when nothing is being waited for.</summary>
-    public bool ConfirmDone()
-    {
-        lock (_gate)
-        {
-            return _done?.TrySetResult() ?? false;
-        }
-    }
 
     public async Task<bool> IsAvailableAsync(InstalledProgram program, CancellationToken ct)
     {
@@ -120,22 +105,15 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
             return Task.FromResult(initial);
         }
 
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
         return Task.Run(async () =>
         {
             try
             {
                 ct.ThrowIfCancellationRequested();
-                return await ExecuteAsync(initial, waiting, done, ct).ConfigureAwait(false);
+                return await ExecuteAsync(initial, waiting, ct).ConfigureAwait(false);
             }
             finally
             {
-                lock (_gate)
-                {
-                    _done = null;
-                }
-
                 Volatile.Write(ref _busy, 0);
             }
         });
@@ -160,7 +138,7 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
         return await FinishAsync(previous with { Outcome = gone ? NativeOutcome.Removed : previous.Outcome, EntryGone = gone }).ConfigureAwait(false);
     }
 
-    private async Task<NativeResult> ExecuteAsync(NativeResult initial, IProgress<UninstallerProgress>? waiting, TaskCompletionSource done, CancellationToken ct)
+    private async Task<NativeResult> ExecuteAsync(NativeResult initial, IProgress<UninstallerProgress>? waiting, CancellationToken ct)
     {
         var program = initial.Program;
         if (Identify(program) is not { } id)
@@ -213,7 +191,7 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
         // S-18: the journal first. Without it nothing is started.
         var started = new JournalEntry(JournalActionKind.UninstallerStarted, JournalResult.Ok)
         {
-            Program = Describe(program),
+            Program = program.ForJournal(),
             OperationId = initial.OperationId,
             Target = new(JournalTargetType.FileSystem, executable!),
             Data = new Dictionary<string, string>
@@ -224,7 +202,7 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
                 ["mode"] = removal.Kind.ToString(),
             },
         };
-        if (!await WriteAsync(started).ConfigureAwait(false))
+        if (!await journal.TryWriteAsync(started, log).ConfigureAwait(false))
         {
             return initial with { Outcome = NativeOutcome.StartFailed, Reason = NativeReason.JournalUnavailable, EntryGone = false };
         }
@@ -233,11 +211,11 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
         NativeResult result2;
         try
         {
-            result2 = await StartAndWaitAsync(initial, id, executable!, arguments, begin, waiting, done, ct).ConfigureAwait(false);
+            result2 = await StartAndWaitAsync(initial, id, executable!, arguments, removal.Kind == LauncherRemovalKind.Manual, begin, waiting, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Cancelled before or while starting: the launcher may be running; no process is touched.
+            // Cancelled before, while starting or during the wait: the launcher may be running; no process is touched.
             result2 = initial with { Outcome = NativeOutcome.WaitStopped, Elapsed = time.GetElapsedTime(begin), EntryGone = false };
         }
 
@@ -245,7 +223,7 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
     }
 
     private async Task<NativeResult> StartAndWaitAsync(NativeResult initial, (string Launcher, string Game) id, string executable, string arguments,
-        long begin, IProgress<UninstallerProgress>? waiting, TaskCompletionSource done, CancellationToken ct)
+        bool byHand, long begin, IProgress<UninstallerProgress>? waiting, CancellationToken ct)
     {
         UnelevatedStartResult start;
         try
@@ -270,37 +248,17 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
                 };
         }
 
-        lock (_gate)
-        {
-            _done = done; // R1-6: "Done" exists only from the start of the wait
-        }
-
         var absent = 0;
         while (true)
         {
             var elapsed = time.GetElapsedTime(begin);
-            waiting?.Report(new(elapsed));
+            waiting?.Report(new(elapsed, ByHand: byHand));
             if (elapsed >= Timeout)
             {
                 return initial with { Outcome = NativeOutcome.Unconfirmed, Elapsed = elapsed, EntryGone = false };
             }
 
-            using var tick = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            var delay = Task.Delay(PollInterval, time, tick.Token);
-            var first = await Task.WhenAny(delay, done.Task).ConfigureAwait(false);
-            await tick.CancelAsync().ConfigureAwait(false);
-            if (ct.IsCancellationRequested)
-            {
-                return initial with { Outcome = NativeOutcome.WaitStopped, Elapsed = time.GetElapsedTime(begin), EntryGone = false };
-            }
-
-            if (first == done.Task)
-            {
-                // FR-11 "Done": one immediate check decides.
-                var gone = !await IsPresentAsync(id, ct).ConfigureAwait(false);
-                return initial with { Outcome = gone ? NativeOutcome.Removed : NativeOutcome.Unconfirmed, Elapsed = time.GetElapsedTime(begin), EntryGone = gone };
-            }
-
+            await Task.Delay(PollInterval, time, ct).ConfigureAwait(false); // "stop waiting" ends it at once
             absent = await IsPresentAsync(id, ct).ConfigureAwait(false) ? 0 : absent + 1;
             if (absent >= AbsentChecks)
             {
@@ -432,8 +390,6 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
         return program with { SourceId = RegistryProgramSource.SourceId, Registrations = [.. program.Registrations.Take(keys)] };
     }
 
-    private static JournalProgram Describe(InstalledProgram p) => new(p.DisplayName, p.Data.Version, p.Data.Publisher);
-
     private async Task<NativeResult> FinishAsync(NativeResult result)
     {
         var data = new Dictionary<string, string>
@@ -450,32 +406,12 @@ public sealed class LauncherUninstallMethod(LauncherHub hub, IFileSystem files, 
             NativeOutcome.WaitStopped or NativeOutcome.Unconfirmed => JournalResult.Cancelled,
             _ => JournalResult.Ok,
         };
-        await WriteAsync(new JournalEntry(JournalActionKind.UninstallerFinished, status)
+        await journal.TryWriteAsync(new JournalEntry(JournalActionKind.UninstallerFinished, status)
         {
             OperationId = result.OperationId,
-            Program = Describe(result.Program),
+            Program = result.Program.ForJournal(),
             Data = data,
-        }).ConfigureAwait(false);
+        }, log).ConfigureAwait(false);
         return result;
-    }
-
-    private async Task<bool> WriteAsync(JournalEntry entry)
-    {
-        try
-        {
-            var write = await journal.WriteAsync(entry, CancellationToken.None).ConfigureAwait(false);
-            if (write.Succeeded)
-            {
-                return true;
-            }
-
-            log.LogError("Cannot journal {Action}: {Error}", entry.Kind, write.Error);
-        }
-        catch (Exception ex)
-        {
-            log.LogError(ex, "Cannot journal {Action}", entry.Kind);
-        }
-
-        return false;
     }
 }

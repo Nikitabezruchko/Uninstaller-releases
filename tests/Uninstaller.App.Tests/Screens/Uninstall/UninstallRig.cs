@@ -14,6 +14,7 @@ using Uninstaller.App.Tests.Ui;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Journal;
+using Uninstaller.Core.LostPrograms;
 using Uninstaller.Core.Paths;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Programs.Icons;
@@ -88,8 +89,11 @@ internal sealed class UninstallRig : IDisposable
             new ListLogger<ProgramIconService>(), parallelism: 1);
         Batch = new BatchUninstaller(workflow, new ProgramCatalogRefresh(Catalog, new ListLogger<ProgramCatalogRefresh>()), Journal,
             new ListLogger<BatchUninstaller>());
+        LostPrograms = new LostProgramFinder(new ProgramCatalogRefresh(Catalog, new ListLogger<ProgramCatalogRefresh>()), anchors, guard, normalizer, Files,
+            System.Environment, Registry, Substitute.For<IUserRegistries>(), new FakeServiceManager(), new FakeTaskScheduler(), new FakeProcessManager(),
+            Substitute.For<IFileSignatureReader>(), TestClock.Create(TestClock.DefaultStart.AddYears(1)), new ListLogger<LostProgramFinder>()); // a folder made today is not offered
         Coordinator = new UninstallCoordinator(workflow, Method, Catalog, DialogsService, Navigation, Shell, settings, icons,
-            new IconImageFactory(), Ui, L, [], new ListLogger<UninstallCoordinator>(), new ForcedUninstallGuard(Method), Batch);
+            new IconImageFactory(), Ui, L, [], new ListLogger<UninstallCoordinator>(), new ForcedUninstallGuard(Method), Batch, LostPrograms);
         var probe = new InstallFolderProbe(normalizer, System.Environment, Files, new ListLogger<InstallFolderProbe>());
         Inspector = new InspectorViewModel(Selection, probe, new FakeShellLauncher(), DialogsService, icons,
             new IconImageFactory(), Ui, L, new ListLogger<InspectorViewModel>(), [Coordinator], Method);
@@ -129,6 +133,9 @@ internal sealed class UninstallRig : IDisposable
     public ShellViewModel Shell { get; }
 
     public ProgramSelection Selection { get; } = new();
+
+    /// <summary>F-093: folders Windows has no entry of.</summary>
+    public LostProgramFinder LostPrograms { get; }
 
     public UninstallCoordinator Coordinator { get; }
 

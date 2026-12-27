@@ -104,9 +104,8 @@ public sealed class SafetyScenarioTests
         world.Files.AddFile(@"C:\ProgramData\Uninstaller\settings.json");
         world.Files.AddFile(@"C:\$UninstallerQuarantine\0193\manifest.json");
         world.Files.AddFile(@"C:\$UninstallerQuarantine\.uninstaller-quarantine");
-        var request = new TargetRequest.File(raw, PathInputKind.Text, isDirectory);
 
-        var evaluated = world.Evaluate(request);
+        var evaluated = world.EvaluatePath(raw, isDirectory);
         var target = world.File(Environment(world, raw), isDirectory);
 
         VerdictAssert.Rejected(evaluated, SafetyRuleId.S03);
@@ -147,7 +146,7 @@ public sealed class SafetyScenarioTests
     {
         using var world = new GuardWorld();
 
-        var verdict = world.Evaluate(new TargetRequest.File(installLocation, PathInputKind.Text, IsDirectory: true));
+        var verdict = world.EvaluatePath(installLocation, isDirectory: true);
 
         Assert.False(verdict.IsAllowed);
         Assert.True(verdict.Rule is SafetyRuleId.S19 or SafetyRuleId.S03, $"{verdict.Rule} {verdict.Reason}");
@@ -162,7 +161,7 @@ public sealed class SafetyScenarioTests
     {
         using var world = new GuardWorld();
 
-        var verdict = world.Evaluate(new TargetRequest.File(raw, PathInputKind.Literal, IsDirectory: true));
+        var verdict = world.EvaluatePath(raw, isDirectory: true, PathInputKind.Literal);
 
         VerdictAssert.Rejected(verdict, SafetyRuleId.S19, SafetyReason.NotNormalizable);
         Assert.Equal(PathRejectReason.UnsupportedForm, verdict.PathReason);

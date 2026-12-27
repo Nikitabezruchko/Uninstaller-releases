@@ -10,7 +10,7 @@ namespace Uninstaller.Core.Safety;
 /// <summary>
 /// The single point of S-03/S-04/S-13/S-19 (+ S-05/S-09 via additional rules), ADR-003, ADR-010 p.4. An ordered list of rules:
 /// the built-in ones are created here and cannot be switched off by configuration; additional <see cref="ISafetyRule"/>s come
-/// from DI and run after them in <see cref="Evaluate(FindingTarget, SafetyContext)"/> AND <see cref="Recheck"/> (S-14).
+/// from DI and run after them in <see cref="Evaluate"/> AND <see cref="Recheck"/> (S-14).
 /// Fail-closed: never throws for a target (only ArgumentNullException for null arguments), any failure is a rejection
 /// CheckFailed. Never changes anything. Thread-safe; the constructor does no I/O.
 /// </summary>
@@ -65,26 +65,25 @@ public sealed class SafetyGuard : ISafetyGuard
     /// <summary>Search-time check (FR-1). May use the caches of <paramref name="context"/> (one context per scan).</summary>
     public SafetyVerdict Evaluate(FindingTarget target, SafetyContext context) => Run(target, context, isRecheck: false);
 
-    /// <summary>Raw data of a provider: normalized here (an S-19 refusal is a verdict), then as <see cref="Evaluate(FindingTarget, SafetyContext)"/>.</summary>
-    public SafetyVerdict Evaluate(TargetRequest request, SafetyContext context)
+    /// <summary>A path as the system gives it: normalized here (an S-19 refusal is a verdict), then as <see cref="Evaluate"/>.</summary>
+    public SafetyVerdict EvaluatePath(string path, PathInputKind inputKind, bool isDirectory, SafetyContext context)
     {
-        ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(context);
 
         FindingTarget target;
         try
         {
-            var normalized = Normalize(request);
-            if (normalized.Rejection is { } rejection)
+            var normalized = _services.Normalizer.Normalize(path, inputKind);
+            if (!normalized.IsSuccess)
             {
-                return Report(rejection, Describe(request));
+                return Report(NotNormalizable(normalized.Reason), $"'{path}'");
             }
 
-            target = normalized.Target!;
+            target = new FileSystemTarget(normalized.Value, isDirectory);
         }
         catch (Exception e)
         {
-            return Report(SafetyVerdict.Reject(SafetyRuleId.S19, SafetyReason.CheckFailed, SubjectOf(e)), Describe(request), e);
+            return Report(SafetyVerdict.Reject(SafetyRuleId.S19, SafetyReason.CheckFailed, SubjectOf(e)), $"'{path}'", e);
         }
 
         return Run(target, context, isRecheck: false);
@@ -92,6 +91,25 @@ public sealed class SafetyGuard : ISafetyGuard
 
     /// <summary>Check right before removal (S-14, FR-3): every rule again, everything read afresh, no cache of the context.</summary>
     public SafetyVerdict Recheck(FindingTarget target, SafetyContext context) => Run(target, context, isRecheck: true);
+
+    /// <summary>S-09 alone (see the interface): the first refusal of a whole check may be another one and would hide it.</summary>
+    public SafetyVerdict? FindSharedUse(NormalizedPath file, SafetyContext context, bool isRecheck)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(context);
+
+        try
+        {
+            var (target, rejection) = Renormalize(new FileSystemTarget(file, IsDirectory: false), restore: false);
+            return rejection ?? _rules.Where(rule => rule.Id == SafetyRuleId.S09)
+                .Select(rule => rule.Check(new SafetyCheck(target!, context, isRecheck, allowsContainedRoots: false)))
+                .FirstOrDefault(verdict => verdict is { IsAllowed: false });
+        }
+        catch (Exception e)
+        {
+            return Report(SafetyVerdict.Reject(SafetyRuleId.S09, SafetyReason.CheckFailed, SubjectOf(e)), $"'{file}'", e);
+        }
+    }
 
     /// <summary>F-082 FR-8: as Evaluate, but S-05 does not object to roots of other programs inside the folder (see the interface).</summary>
     public SafetyVerdict EvaluateContainer(FileSystemTarget folder, SafetyContext context) =>
@@ -195,44 +213,6 @@ public sealed class SafetyGuard : ISafetyGuard
         // The same canonical (physical) key; the original view and spelling are kept for display.
         NormalizationResult<RegistryPath> Again(RegistryPath key) =>
             normalizer.NormalizeRegistryKey(key.Hive, key.OriginalView, key.OriginalSubKey, PathInputKind.Literal);
-    }
-
-    private (FindingTarget? Target, SafetyVerdict? Rejection) Normalize(TargetRequest request)
-    {
-        var normalizer = _services.Normalizer;
-        switch (request)
-        {
-            case TargetRequest.File file:
-                var path = normalizer.Normalize(file.Path, file.InputKind);
-                return path.IsSuccess ? (new FileSystemTarget(path.Value, file.IsDirectory), null) : (null, NotNormalizable(path.Reason));
-            case TargetRequest.RegistryKey key:
-                var keyPath = normalizer.NormalizeRegistryKey(key.KeyPath, key.View, key.InputKind);
-                return keyPath.IsSuccess ? (new RegistryKeyTarget(keyPath.Value), null) : (null, NotNormalizable(keyPath.Reason));
-            case TargetRequest.RegistryValue value:
-                var valueKey = normalizer.NormalizeRegistryKey(value.KeyPath, value.View, value.InputKind);
-                return valueKey.IsSuccess
-                    ? (new RegistryValueTarget(valueKey.Value, value.ValueName), null)
-                    : (null, NotNormalizable(valueKey.Reason));
-            case TargetRequest.AssociationReset reset:
-                var extension = normalizer.NormalizeRegistryKey(reset.ExtensionKeyPath, reset.View, reset.InputKind);
-                if (!extension.IsSuccess)
-                {
-                    return (null, NotNormalizable(extension.Reason));
-                }
-
-                // The target rejects an empty ProgId (F-009 FR-2): a verdict here, not an exception (P-04 design §3.3).
-                return string.IsNullOrWhiteSpace(reset.ProgId)
-                    ? (null, SafetyVerdict.Reject(SafetyRuleId.S04, SafetyReason.InvalidAssociationReset, extension.Value.ToString()))
-                    : (new AssociationResetTarget(extension.Value, reset.ProgId), null);
-            case TargetRequest.Service service:
-                return string.IsNullOrWhiteSpace(service.ServiceName) ? (null, EmptyIdentifier()) : (new ServiceTarget(service.ServiceName), null);
-            case TargetRequest.ScheduledTask task:
-                return string.IsNullOrWhiteSpace(task.TaskPath) ? (null, EmptyIdentifier()) : (new ScheduledTaskTarget(task.TaskPath), null);
-            case TargetRequest.FirewallRule rule:
-                return string.IsNullOrWhiteSpace(rule.RuleId) ? (null, EmptyIdentifier()) : (new FirewallRuleTarget(rule.RuleId), null);
-            default:
-                return (null, SafetyVerdict.Reject(SafetyRuleId.S19, SafetyReason.CheckFailed, request.GetType().Name));
-        }
     }
 
     private SafetyVerdict ValidateQuarantineFolderCore(string? candidate)
@@ -379,8 +359,6 @@ public sealed class SafetyGuard : ISafetyGuard
     private static SafetyVerdict NotNormalizable(PathRejectReason reason) =>
         SafetyVerdict.Reject(SafetyRuleId.S19, SafetyReason.NotNormalizable) with { PathReason = reason };
 
-    private static SafetyVerdict EmptyIdentifier() => SafetyVerdict.Reject(SafetyRuleId.S19, SafetyReason.EmptyIdentifier);
-
     private static string? SubjectOf(Exception e) => (e as SystemIoException)?.Target;
 
     private static string Describe(FindingTarget target) => target switch
@@ -393,17 +371,5 @@ public sealed class SafetyGuard : ISafetyGuard
         ScheduledTaskTarget task => $"task '{task.TaskPath}'",
         FirewallRuleTarget rule => $"firewall rule '{rule.RuleId}'",
         _ => target.GetType().Name,
-    };
-
-    private static string Describe(TargetRequest request) => request switch
-    {
-        TargetRequest.File file => $"'{file.Path}'",
-        TargetRequest.RegistryKey key => $"'{key.KeyPath}' [{key.View}]",
-        TargetRequest.RegistryValue value => $"'{value.KeyPath}' [{value.View}] value '{value.ValueName}'",
-        TargetRequest.AssociationReset reset => $"'{reset.ExtensionKeyPath}' [{reset.View}] handler '{reset.ProgId}'",
-        TargetRequest.Service service => $"service '{service.ServiceName}'",
-        TargetRequest.ScheduledTask task => $"task '{task.TaskPath}'",
-        TargetRequest.FirewallRule rule => $"firewall rule '{rule.RuleId}'",
-        _ => request.GetType().Name,
     };
 }

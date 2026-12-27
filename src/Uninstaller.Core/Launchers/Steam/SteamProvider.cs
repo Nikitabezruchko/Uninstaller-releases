@@ -21,7 +21,6 @@ public sealed partial class SteamProvider(IRegistry registry, IFileSystem files,
     private const long MaxManifestBytes = 1024 * 1024;
     private const int MaxIdLength = 10;
     private const string RemovalTemplate = "steam://uninstall/{id}";
-    private const string UninstallRoot = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 
     /// <summary>StateFlags bit StateFullyInstalled. A pending update (bit 2) does not hide a game (R1-3).</summary>
     private const long FullyInstalled = 4;
@@ -105,7 +104,7 @@ public sealed partial class SteamProvider(IRegistry registry, IFileSystem files,
         };
         foreach (var raw in candidates)
         {
-            if (CleanFolder(raw) is { } folder && IsDirectory(folder) && IsFile(folder + @"\steam.exe"))
+            if (CleanFolder(raw) is { } folder && ProviderReads.IsDirectory(files, folder) && ProviderReads.IsFile(files, folder + @"\steam.exe"))
             {
                 return CanonicalCase(folder);
             }
@@ -324,12 +323,12 @@ public sealed partial class SteamProvider(IRegistry registry, IFileSystem files,
     /// <summary>Uninstall entries "Steam App N" without a manifest stay games (without a folder): their presence mark is absent.</summary>
     private void AddLegacyEntries(string steamExe, Dictionary<string, LauncherGame> games, HashSet<string> seen, CancellationToken ct)
     {
-        foreach (var (hive, view) in new[] { (RegistryHive.LocalMachine, RegistryView.Registry64), (RegistryHive.LocalMachine, RegistryView.Registry32), (RegistryHive.CurrentUser, RegistryView.Registry64) })
+        foreach (var (hive, view) in ProviderReads.UninstallLocations)
         {
             IReadOnlyList<string> names;
             try
             {
-                names = registry.GetSubKeyNames(hive, view, UninstallRoot);
+                names = registry.GetSubKeyNames(hive, view, ProviderReads.UninstallRoot);
             }
             catch (SystemIoException)
             {
@@ -346,7 +345,7 @@ public sealed partial class SteamProvider(IRegistry registry, IFileSystem files,
                 }
 
                 var id = match.Groups[1].Value;
-                var display = ReadString(hive, view, $@"{UninstallRoot}\{keyName}", "DisplayName");
+                var display = ReadString(hive, view, $@"{ProviderReads.UninstallRoot}\{keyName}", "DisplayName");
                 games[id] = new LauncherGame(id, string.IsNullOrWhiteSpace(display) ? "Steam App " + id : display.Trim(), UninstallKeyName: keyName,
                     Removal: new LauncherRemoval(LauncherRemovalKind.Command, steamExe, RemovalTemplate));
             }
@@ -355,39 +354,8 @@ public sealed partial class SteamProvider(IRegistry registry, IFileSystem files,
 
     // ---- helpers ----
 
-    private string? ReadString(RegistryHive hive, RegistryView view, string subKey, string name)
-    {
-        try
-        {
-            return registry.GetValue(hive, view, subKey, name) switch
-            {
-                RegistryStringValue s => s.Value,
-                RegistryExpandStringValue e => e.Value,
-                _ => null,
-            };
-        }
-        catch (SystemIoException e)
-        {
-            log.LogInformation(e, "Steam: registry value {Name} of {Key} cannot be read.", name, subKey);
-            return null;
-        }
-    }
-
-    private bool IsDirectory(string path) => Try(() => files.GetEntry(path) is { IsDirectory: true });
-
-    private bool IsFile(string path) => Try(() => files.GetEntry(path) is { IsDirectory: false });
-
-    private bool Try(Func<bool> query)
-    {
-        try
-        {
-            return query();
-        }
-        catch (Exception e) when (e is SystemIoException or ArgumentException)
-        {
-            return false;
-        }
-    }
+    private string? ReadString(RegistryHive hive, RegistryView view, string subKey, string name) =>
+        ProviderReads.ReadString(registry, hive, view, subKey, name, log);
 
     private static string Decode(byte[] bytes) => Encoding.UTF8.GetString(bytes);
 

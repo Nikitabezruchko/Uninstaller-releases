@@ -61,6 +61,27 @@ public sealed class SafetyGuardGeneralTests
         Assert.Equal(SafetyReason.CheckFailed, world.Recheck(target).Reason);
     }
 
+    /// <summary>FR-4: the path itself cannot be worked out — a refusal, not an exception.</summary>
+    [Fact]
+    public void PathCannotBeWorkedOut_IsCheckFailed()
+    {
+        using var world = new GuardWorld();
+        world.Files.InjectFault(FakeFileSystemOperation.TryGetLongPath, @"C:\PROGRA~2", IoErrorKind.Other, times: 5);
+
+        var verdict = world.EvaluatePath(@"C:\PROGRA~2\App\x.dll", isDirectory: false);
+
+        Assert.False(verdict.IsAllowed);
+        Assert.Equal(SafetyRuleId.S19, verdict.Rule);
+    }
+
+    [Fact]
+    public void AMissingRule_IsAnErrorAtTheStart()
+    {
+        using var world = new GuardWorld(null!, new ThrowingRule());
+
+        Assert.Throws<ArgumentException>(() => world.Guard);
+    }
+
     /// <summary>AC-4: settings that cannot be read reject any file target.</summary>
     [Fact]
     public void UnreadableSettings_IsCheckFailed()

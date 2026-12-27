@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
+using Uninstaller.App.Screens.Quarantine;
 using Uninstaller.App.Tests.Ui;
 
 namespace Uninstaller.App.Tests.Dialogs;
@@ -54,8 +55,8 @@ public sealed class DialogCardLayoutTests
     {
         var m = WpfHost.Run(() =>
         {
-            var dialog = new ChoiceDialogViewModel<int>(
-                LocalizationService.Shared, "Title", "Message", [new(1, "A", "explained", IsPrimary: true), new(2, "B", "also")]);
+            var dialog = new QuarantineResultDialogViewModel(
+                "Title", "Message", DialogSeverity.Info, [new("A", "explained"), new("B", "also")], "Close", "Keep both", "Retry");
             var card = new DialogCard { DataContext = dialog };
             var root = WpfHost.Layout(card, 800, 600);
 
@@ -95,8 +96,7 @@ public sealed class DialogCardLayoutTests
     {
         var bounds = WpfHost.Run(() =>
         {
-            var dialog = new ChoiceDialogViewModel<int>(
-                LocalizationService.Shared, "Title", "Message", [new(1, go, "", IsPrimary: true), new(2, skip, ""), new(3, cancel, "")]);
+            var dialog = new QuarantineResultDialogViewModel("Title", "Message", DialogSeverity.Info, [], cancel, skip, go);
             var card = new DialogCard { DataContext = dialog };
             WpfHost.Layout(card, 800, 600);
             return WpfHost.Descendants<Button>(card).Where(b => b.DataContext is DialogButtonViewModel)

@@ -42,7 +42,7 @@ public sealed class SharedRegistryValueProvider(
             return [];
         }
 
-        var scan = new ScanState(index, [.. context.ScannedTargets.Select(t => new Subject(t, index))]);
+        var scan = new ScanState(index, context.Safety, [.. context.ScannedTargets.Select(t => new Subject(t, index))]);
         var result = new List<Candidate>();
         var containers = new HashSet<RegistryPath>();
         foreach (var hive in Hives)
@@ -159,30 +159,25 @@ public sealed class SharedRegistryValueProvider(
                 continue;
             }
 
+            // The binding is decided in memory; the counter and the Windows Installer database are read only for a value of a target.
+            var bound = scan.Subjects.Select(subject => NameEvidence(subject, path, name, $@"{container}\{name}")).OfType<Evidence>().ToList();
+            if (bound.Count == 0)
+            {
+                continue;
+            }
+
             try
             {
                 var value = registry.GetValue(hive, view, container.OriginalSubKey, name);
-                if (location == SharedLocation.SharedDlls && (value is not RegistryDWordValue { Value: 1 } || !SoleRegistration(scan, path, view, name)))
+                if (value is null
+                    || (location == SharedLocation.SharedDlls && (value is not RegistryDWordValue { Value: 1 } || !SoleRegistration(scan, path, view, name))))
                 {
                     continue;
                 }
 
-                if (value is null)
+                foreach (var evidence in bound)
                 {
-                    continue;
-                }
-
-                foreach (var subject in scan.Subjects)
-                {
-                    var source = $@"{container}\{name}";
-                    Evidence? evidence = subject.OwnExes.Contains(path)
-                        ? Exe(subject, path, name, source, EvidenceDataKeys.BindingName)
-                        : subject.FullRoots.FirstOrDefault(path.IsSameOrDescendantOf) is { } root
-                            ? new Evidence(EvidenceKind.ValueReferencesInstallRoot, Confidence.High, subject.Target.Program, source,
-                                [new(EvidenceDataKeys.Root, root.Value), new(EvidenceDataKeys.ValueName, name),
-                                 new(EvidenceDataKeys.ReferencedPaths, path.Value), new(EvidenceDataKeys.Binding, EvidenceDataKeys.BindingName)])
-                            : null;
-                    if (evidence is not null && LinkFree(path))
+                    if (LinkFree(path))
                     {
                         result.Add(new Candidate(new RegistryValueTarget(container, name), FindingGroup.Registry, [evidence], [path]));
                     }
@@ -195,13 +190,24 @@ public sealed class SharedRegistryValueProvider(
         }
     }
 
+    /// <summary>FR-5: the path in the value name is an own exe of the target or lies in its fully trusted root; otherwise null.</summary>
+    private static Evidence? NameEvidence(Subject subject, NormalizedPath path, string name, string source) =>
+        subject.OwnExes.Contains(path)
+            ? Exe(subject, path, name, source, EvidenceDataKeys.BindingName)
+            : subject.FullRoots.FirstOrDefault(path.IsSameOrDescendantOf) is { } root
+                ? new Evidence(EvidenceKind.ValueReferencesInstallRoot, Confidence.High, subject.Target.Program, source,
+                    [new(EvidenceDataKeys.Root, root.Value), new(EvidenceDataKeys.ValueName, name),
+                     new(EvidenceDataKeys.ReferencedPaths, path.Value), new(EvidenceDataKeys.Binding, EvidenceDataKeys.BindingName)])
+                : null;
+
     /// <summary>FR-3: the file is registered once (one view, one name) and is not a component of a Windows Installer product. A read
     /// failure or an unreadable installer database excludes the candidate.</summary>
     private bool SoleRegistration(ScanState scan, NormalizedPath path, RegistryView view, string name)
     {
+        SharedFileData shared;
         try
         {
-            scan.Shared ??= SharedFileData.Build(registry, normalizer, log);
+            shared = scan.Safety.GetSharedFileData(() => SharedFileData.Build(registry, normalizer, log));
         }
         catch (SystemIoException e)
         {
@@ -209,9 +215,9 @@ public sealed class SharedRegistryValueProvider(
             return false;
         }
 
-        return scan.Shared.MsiAvailable
-            && !scan.Shared.MsiClients.ContainsKey(path)
-            && scan.Shared.SharedDlls.TryGetValue(path, out var entries)
+        return shared.MsiAvailable
+            && !shared.MsiClients.ContainsKey(path)
+            && shared.SharedDlls.TryGetValue(path, out var entries)
             && entries is [var only]
             && only.View == view
             && only.ValueName.Equals(name, StringComparison.Ordinal);
@@ -271,15 +277,15 @@ public sealed class SharedRegistryValueProvider(
         }
     }
 
-    private sealed class ScanState(ForeignInstallIndex index, ImmutableArray<Subject> subjects)
+    private sealed class ScanState(ForeignInstallIndex index, SafetyContext safety, ImmutableArray<Subject> subjects)
     {
         public ForeignInstallIndex Index { get; } = index;
+
+        public SafetyContext Safety { get; } = safety;
 
         public ImmutableArray<Subject> Subjects { get; } = subjects;
 
         public HashSet<RegistryValueTarget> Seen { get; } = [];
-
-        public SharedFileData? Shared { get; set; }
     }
 
     /// <summary>A target with its own exes and fully trusted roots (as F-030: an exe in a foreign root is not an anchor here).</summary>

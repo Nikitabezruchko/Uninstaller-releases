@@ -14,8 +14,6 @@ public sealed class QuarantineRecordRow(QuarantineRecord record, bool isLive, IL
 
     public RecordBlock Block { get; } = QuarantineActionRules.BlockOf(record, isLive);
 
-    public DateTimeOffset Started => Record.Header?.StartedUtc ?? DateTimeOffset.MinValue;
-
     public string Name => Record.Header?.Info.Program.Name is { Length: > 0 } name ? name : l["Quarantine.UnknownProgram"];
 
     public string? Version => Record.Header?.Info.Program.Version;

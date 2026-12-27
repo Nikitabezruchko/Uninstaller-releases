@@ -2,6 +2,7 @@ using Uninstaller.App.Dialogs;
 using Uninstaller.App.Screens.Uninstall;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Journal;
+using Uninstaller.Core.Removal;
 using Uninstaller.Core.Scanning;
 using Uninstaller.Core.Uninstall;
 
@@ -44,6 +45,32 @@ public sealed class UninstallFlowTests : IDisposable
         UninstallRig.Click(dialog, button);
         await _rig.UntilAsync(() => answer.IsCompleted);
         Assert.Equal(expected, await answer);
+    }
+
+    /// <summary>F-055, F-069: closing a question of the workflow is its careful answer — nothing is erased for good and no game is lost.</summary>
+    [Fact]
+    public async Task ClosedQuestions_AreAnsweredCarefully()
+    {
+        IUninstallInteraction interaction = await ResultsAsync();
+        var permanent = new PermanentDeleteQuestion(new PermanentDeleteAssessment(1024, 0, false), SpaceEstimates.Empty, SpaceEstimates.Empty);
+        var library = new LibraryQuestion(3, 1024, SizeIncomplete: false);
+
+        Assert.Equal(PermanentDeleteAnswer.Quarantine, await AnswerAsync<PermanentDeleteQuestionViewModel, PermanentDeleteAnswer>(interaction.AskAsync(permanent, UninstallRig.Ct), Close));
+        Assert.Equal(LibraryAnswer.Keep, await AnswerAsync<LibraryQuestionViewModel, LibraryAnswer>(interaction.AskAsync(library, UninstallRig.Ct), Close));
+        Assert.Same(GameChoice.Closed, await AnswerAsync<GameChoiceViewModel, GameChoice>(interaction.ChooseGamesAsync(new GameChoiceRequest([]), UninstallRig.Ct), Close));
+        Assert.Equal(ProcessAnswer.Cancel, await interaction.AskAsync(new UnknownQuestion(), UninstallRig.Ct)); // nobody is asked what the screen cannot show
+
+        static void Close(DialogViewModel dialog) => dialog.CancelCommand.Execute(null);
+    }
+
+    private sealed record UnknownQuestion() : UninstallQuestion<ProcessAnswer>(ProcessAnswer.Cancel);
+
+    private async Task<TAnswer> AnswerAsync<TDialog, TAnswer>(Task<TAnswer> asked, Action<TDialog> press)
+        where TDialog : DialogViewModel
+    {
+        press(await _rig.DialogAsync<TDialog>());
+        await _rig.UntilAsync(() => asked.IsCompleted);
+        return await asked;
     }
 
     [Fact]
@@ -202,14 +229,15 @@ public sealed class UninstallFlowTests : IDisposable
         Assert.Contains(inWindow, HintAt(5, false), StringComparison.Ordinal);
         Assert.Contains(background, HintAt(8, false), StringComparison.Ordinal);
         Assert.Contains(inWindow, HintAt(9, null), StringComparison.Ordinal);
+        Assert.Contains("в открывшемся лаунчере", HintAt(10, null, byHand: true), StringComparison.Ordinal);
 
         flow.StopWaitingCommand.Execute(null);
         UninstallRig.Click(await _rig.DialogAsync<UninstallerQuestionViewModel>(), 2);
         await SummaryAsync(flow);
 
-        string HintAt(int seconds, bool? hasWindow)
+        string HintAt(int seconds, bool? hasWindow, bool byHand = false)
         {
-            ((IProgress<WorkflowEvent>)flow).Report(new UninstallerWaiting(TimeSpan.FromSeconds(seconds), hasWindow));
+            ((IProgress<WorkflowEvent>)flow).Report(new UninstallerWaiting(TimeSpan.FromSeconds(seconds), hasWindow, byHand));
             _rig.Ui.RunAll();
             return flow.WaitingHint;
         }

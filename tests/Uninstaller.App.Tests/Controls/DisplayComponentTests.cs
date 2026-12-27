@@ -48,9 +48,6 @@ public sealed class DisplayComponentTests
 
     [Theory]
     [InlineData("Badge.Status", "Brush.PillText", "Brush.PillBackground", null, 0)]
-    [InlineData("Badge.Confidence.High", "Brush.SuccessText", "Brush.SuccessBackground", null, 0)]
-    [InlineData("Badge.Confidence.Medium", "Brush.Warning", "Brush.WarningBackground", null, 0)]
-    [InlineData("Badge.Confidence.Low", "Brush.Sub", null, "Brush.Sub", 1)]
     public void Badge_HasPillShapeAndVariantColors(string key, string text, string? fill, string? outline, double thickness) =>
         WpfHost.Run(() =>
         {

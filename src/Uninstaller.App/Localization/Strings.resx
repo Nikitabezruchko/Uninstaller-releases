@@ -688,6 +688,9 @@
   <data name="Flow.WaitingHintBackground" xml:space="preserve">
     <value>The uninstaller is working in the background, this may take a few minutes. If its window appears, finish the removal there</value>
   </data>
+  <data name="Flow.WaitingHintByHand" xml:space="preserve">
+    <value>Remove the game in the launcher that has opened, the uninstall will continue by itself</value>
+  </data>
   <data name="Flow.StopWaiting" xml:space="preserve">
     <value>Stop waiting</value>
   </data>
@@ -1046,7 +1049,7 @@
     <value>The disk is full</value>
   </data>
   <data name="Removal.Reason.HasDependents" xml:space="preserve">
-    <value>Other running services depend on this service</value>
+    <value>Other services depend on this service</value>
   </data>
   <data name="Removal.Reason.StopTimeout" xml:space="preserve">
     <value>The service did not stop in 30 seconds, so it was not removed</value>

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Findings;
+using Uninstaller.Core.Safety;
+using Uninstaller.Core.Safety.Rules;
 using Uninstaller.Core.Scanning;
 using Uninstaller.Core.Scanning.Providers;
 using Uninstaller.Testing;
@@ -105,6 +107,48 @@ public sealed class SharedRegistryValueProviderTests
 
         Assert.Equal(Expect($@"{Lm}\{SharedDlls}|{Root}\one.dll"), Values(result));
     }
+
+    /// <summary>The Windows Installer database is tens of thousands of keys: a counter of another program is no reason to read it.</summary>
+    [Fact]
+    public async Task ForeignCounters_DoNotReadTheInstallerDatabase()
+    {
+        using var world = NewWorld();
+        world.Anchors.System.Registry.AddValue(Lm, V64, SharedDlls, @"C:\Program Files\Other\foreign.dll", RegistryValue.DWord(1))
+            .AddValue(Lm, V32, SharedDlls, @"C:\Program Files\Other\foreign32.dll", RegistryValue.DWord(1));
+        var recording = new RecordingRegistry(world.Anchors.System.Registry);
+
+        var result = await world.ScanAsync(await world.CaptureAsync("z"), Provider(world, recording));
+
+        Assert.Empty(result.Findings);
+        Assert.Equal(0, InstallerReads(recording));
+    }
+
+    /// <summary>The own counter needs the database, S-09 of the guard needs it for every file: one search reads it once.</summary>
+    [Fact]
+    public async Task OwnCounter_InstallerDatabaseIsReadOncePerSearch()
+    {
+        using var world = NewWorld();
+        world.Anchors.Files.AddFile($@"{Root}\own.dll");
+        world.Anchors.System.Registry.AddValue(Lm, V64, SharedDlls, $@"{Root}\own.dll", RegistryValue.DWord(1));
+        var recording = new RecordingRegistry(world.Anchors.System.Registry);
+        world.GuardOverride = new SafetyGuard(world.Anchors.Normalizer, world.Anchors.System.Environment, world.Anchors.System.FileSystem,
+            world.Anchors.System.Registry, world.Anchors.Settings,
+            [new ForeignRootRule(), new SharedFileRule(recording, world.Anchors.Normalizer, new ListLogger<SharedFileRule>())], world.Anchors.GuardLog);
+        var targets = await world.CaptureAsync("z");
+        var file = new TestProvider("files", world.File($@"{Root}\own.dll", "z"));
+
+        var result = await world.ScanAsync(targets, Provider(world, recording), file);
+
+        Assert.Equal(Expect($@"{Lm}\{SharedDlls}|{Root}\own.dll"), Values(result));
+        Assert.NotNull(ScanWorld.At(result, $@"{Root}\own.dll"));
+        Assert.Equal(1, InstallerReads(recording));
+
+        await world.ScanAsync(targets, Provider(world, recording), file);
+        Assert.Equal(2, InstallerReads(recording)); // the next search reads afresh
+    }
+
+    private static int InstallerReads(RecordingRegistry registry) => registry.Calls.Count(c =>
+        c.Operation == nameof(IRegistry.GetSubKeyNames) && c.SubKey.EndsWith(@"Installer\UserData", StringComparison.OrdinalIgnoreCase));
 
     [Fact]
     public async Task AC03_LinkContainersAndEntries_NotEnteredNotOffered()

@@ -11,7 +11,7 @@ public sealed class ColorTokenTests
     private const string Expected =
         "Text=#FFE9EAEE Sub=#FFA0A2AD Accent=#FF5566C0 OnAccent=#FFFFFFFF Icon=#FFA3B0F2 " +
         "Chip=#FF282A32 ChipHover=#FF31343E Hover=#FF23252E Sel=#FF323645 Edge=#12FFFFFF " +
-        "Track=#FF33353C PillText=#FFB4B7C4 PillBackground=#FF282A32 Success=#FF86C79B SuccessText=#FF86C79B " +
+        "Track=#FF33353C PillText=#FFB4B7C4 PillBackground=#FF282A32 Success=#FF86C79B " +
         "SuccessBackground=#2686C79B Warning=#FFDCC07E WarningBackground=#26DCC07E Error=#FFEB948C Backdrop=#AD0A0B0D " +
         "WindowBackground=#FF17181D Panel=#FF1E2026 Modal=#FF1E2026 GoBorder=#1FFFFFFF GoHoverOverlay=#1FFFFFFF " +
         "SwitchKnob=#FFFFFFFF Tile1=#FFA3B0F2 Tile2=#FFC6A6E8 Tile3=#FFE89AB0 Tile4=#FFE0A080 " +

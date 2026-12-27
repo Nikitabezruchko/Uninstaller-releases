@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Runtime.InteropServices;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Platform.Errors;
@@ -8,6 +9,8 @@ namespace Uninstaller.Platform.Tasks;
 /// Task Scheduler 2.0 (COM "Schedule.Service", late bound) — F-033 READS ONLY (this file; the writes of F-051 are in WindowsTaskScheduler.Write.cs): Connect, GetFolder(s), GetTasks (hidden ones too),
 /// Definition.Actions. A task is never run, enabled, disabled, changed or removed; an action is never executed. The constructor
 /// touches nothing. A task or folder that cannot be read is its own entry, the rest are read; the folder depth is limited.
+/// A COM object is passed to a method as <c>object</c>: a call with a <c>dynamic</c> argument is bound anew for every COM object
+/// (about 0.5 ms each), which made the pass over all tasks four times slower.
 /// </summary>
 internal sealed partial class WindowsTaskScheduler : ITaskScheduler
 {
@@ -36,7 +39,7 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
         try
         {
             var result = new List<ScheduledTaskRead>();
-            Walk(service.GetFolder("\\"), 0, result, ct);
+            Walk((object)service.GetFolder("\\"), 0, result, ct);
             return result;
         }
         catch (Exception e) when (IsComFailure(e))
@@ -45,7 +48,7 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
         }
         finally
         {
-            Release(service);
+            Release((object)service);
         }
     }
 
@@ -61,7 +64,7 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
             {
                 root = service.GetFolder("\\");
                 task = root.GetTask(path);
-                return Define(task);
+                return Define((object)task);
             }
             catch (Exception e) when (IsComFailure(e) && e.HResult is HResultFileNotFound or HResultPathNotFound)
             {
@@ -73,13 +76,13 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
             }
             finally
             {
-                Release(task);
-                Release(root);
+                Release((object?)task);
+                Release((object?)root);
             }
         }
         finally
         {
-            Release(service);
+            Release((object)service);
         }
     }
 
@@ -98,18 +101,19 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
         }
     }
 
-    private static void Walk(dynamic folder, int depth, List<ScheduledTaskRead> result, CancellationToken ct)
+    private static void Walk(object comFolder, int depth, List<ScheduledTaskRead> result, CancellationToken ct)
     {
+        dynamic folder = comFolder;
         try
         {
             ct.ThrowIfCancellationRequested();
             string folderPath = folder.Path;
             try
             {
-                dynamic tasks = folder.GetTasks(EnumHidden);
+                object tasks = folder.GetTasks(EnumHidden);
                 try
                 {
-                    foreach (dynamic task in tasks)
+                    foreach (object task in (IEnumerable)tasks)
                     {
                         ct.ThrowIfCancellationRequested();
                         result.Add(ReadEntry(task));
@@ -131,7 +135,7 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
                 return;
             }
 
-            dynamic folders;
+            object folders;
             try
             {
                 folders = folder.GetFolders(0);
@@ -144,7 +148,7 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
 
             try
             {
-                foreach (dynamic child in folders)
+                foreach (object child in (IEnumerable)folders)
                 {
                     try
                     {
@@ -164,16 +168,16 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
         }
         finally
         {
-            Release(folder);
+            Release(comFolder);
         }
     }
 
-    private static ScheduledTaskRead ReadEntry(dynamic task)
+    private static ScheduledTaskRead ReadEntry(object task)
     {
         string path = string.Empty;
         try
         {
-            path = task.Path;
+            path = ((dynamic)task).Path;
             return new ScheduledTaskRead(path, Define(task), null);
         }
         catch (Exception e) when (IsComFailure(e))
@@ -186,23 +190,25 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
         }
     }
 
-    private static ScheduledTaskDefinition Define(dynamic task)
+    private static ScheduledTaskDefinition Define(object comTask)
     {
+        dynamic task = comTask;
         string path = task.Path;
         bool enabled = task.Enabled;
         dynamic definition = task.Definition;
-        dynamic? settings = null;
-        dynamic? collection = null;
+        object? settings = null;
+        object? collection = null;
         try
         {
             settings = definition.Settings;
-            bool hidden = settings.Hidden;
+            bool hidden = ((dynamic)settings!).Hidden;
             collection = definition.Actions;
             var actions = new List<ScheduledTaskAction>();
-            foreach (dynamic action in collection)
+            foreach (object comAction in (IEnumerable)collection!)
             {
                 try
                 {
+                    dynamic action = comAction;
                     int type = action.Type;
                     actions.Add(type switch
                     {
@@ -215,7 +221,7 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
                 }
                 finally
                 {
-                    Release(action);
+                    Release(comAction);
                 }
             }
 
@@ -225,7 +231,7 @@ internal sealed partial class WindowsTaskScheduler : ITaskScheduler
         {
             Release(collection);
             Release(settings);
-            Release(definition);
+            Release((object)definition);
         }
     }
 

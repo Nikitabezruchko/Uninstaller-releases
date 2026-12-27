@@ -21,7 +21,7 @@ public sealed class InstallPathCheckerTests
     private static RegText T(string value) => new(value, false);
 
     private InstallPathState Check(string? location = null, string? uninstall = null, string? icon = null) =>
-        _checker.Check(new ProgramData
+        _checker.CreateSession().Check(new ProgramData
         {
             InstallLocation = location is null ? null : T(location),
             UninstallString = uninstall is null ? null : T(uninstall),

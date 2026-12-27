@@ -180,7 +180,6 @@ public sealed class XboxGameTests : IDisposable
         var method = new LauncherUninstallMethod(new LauncherHub([]), _world.Files, starter, new MemoryJournal(), TestClock.Create(), new ListLogger<LauncherUninstallMethod>());
 
         Assert.False(await method.IsAvailableAsync(game, _ct));
-        Assert.Null(method.RemovalKindOf(game));
         Assert.Empty(starter.Started);
     }
 }

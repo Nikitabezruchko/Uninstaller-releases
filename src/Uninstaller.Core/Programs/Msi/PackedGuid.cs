@@ -3,10 +3,12 @@ namespace Uninstaller.Core.Programs.Msi;
 /// <summary>Windows Installer "packed" GUIDs (32 hex digits, groups reversed): UpgradeCodes (F-027) and component clients (S-09).</summary>
 internal static class PackedGuid
 {
+    public static bool IsPacked(string text) => text.Length == 32 && text.All(char.IsAsciiHexDigit);
+
     /// <summary>Packed (32 hex digits) → "{GUID}" upper case; null if not a packed GUID.</summary>
     public static string? Unpack(string packed)
     {
-        if (packed.Length != 32 || !packed.All(char.IsAsciiHexDigit))
+        if (!IsPacked(packed))
         {
             return null;
         }

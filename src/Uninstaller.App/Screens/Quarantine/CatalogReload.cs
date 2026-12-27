@@ -11,7 +11,7 @@ public interface ICatalogReload
     Task<bool> EnsureLoadedAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Asks the single owner of catalog runs (ADR-013) for a re-read and waits until a settled snapshot (no source loading) is published.</summary>
+/// <summary>Asks the single owner of catalog runs (ADR-013) for a full re-read and waits until all the sources are read.</summary>
 public sealed class CatalogReload(ProgramCatalog catalog, CatalogRefreshCoordinator coordinator) : ICatalogReload
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(90);
@@ -23,33 +23,21 @@ public sealed class CatalogReload(ProgramCatalog catalog, CatalogRefreshCoordina
             return true;
         }
 
-        var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        long startVersion = long.MaxValue; // until the request is made no snapshot counts as "ours"
-        bool Done()
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRefreshingChanged(object? sender, EventArgs e)
         {
-            var current = catalog.Current;
-            return current.Version > startVersion && !current.Sources.Values.Any(s => s.State == SourceState.Loading);
-        }
-
-        void OnChanged(object? sender, CatalogChangedEventArgs e)
-        {
-            if (Done())
+            if (!coordinator.IsRefreshing)
             {
-                settled.TrySetResult();
+                read.TrySetResult();
             }
         }
 
-        catalog.Changed += OnChanged; // subscribed first: a snapshot published right after the request cannot be missed
+        coordinator.IsRefreshingChanged += OnRefreshingChanged; // subscribed first: the end of the read cannot be missed
         try
         {
-            startVersion = catalog.Current.Version;
-            coordinator.RefreshAll(); // false: the sources of an active run are being read — that run publishes the snapshot we wait for
-            if (Done())
-            {
-                settled.TrySetResult();
-            }
-
-            await settled.Task.WaitAsync(Timeout, cancellationToken);
+            coordinator.RefreshAll(); // false: a full read is running already, its end is the one to wait for
+            OnRefreshingChanged(this, EventArgs.Empty);
+            await read.Task.WaitAsync(Timeout, cancellationToken);
         }
         catch (TimeoutException)
         {
@@ -57,7 +45,7 @@ public sealed class CatalogReload(ProgramCatalog catalog, CatalogRefreshCoordina
         }
         finally
         {
-            catalog.Changed -= OnChanged;
+            coordinator.IsRefreshingChanged -= OnRefreshingChanged;
         }
 
         return IsLoaded(catalog.Current);

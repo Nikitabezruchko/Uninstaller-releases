@@ -37,7 +37,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
 
         var audit = new RemovalJournal(journal, quarantine, permanent);
         var content = index?.Targets == plan.Targets
-            ? new RemovalContent(files, registry, environment, normalizer, guard, index, plan.Selected, log, plan.ExpectedKeys) : null;
+            ? new RemovalContent(files, registry, environment, normalizer, guard, index, plan.Selected, log) : null;
         var run = new Run(files, _handlers, audit, content, plan, pending, permanent, log);
         var items = new RemovalItemResult[plan.Selected.Length];
         var clock = Stopwatch.StartNew();
@@ -47,8 +47,12 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
         string? failure = null;
         try
         {
-            foreach (var i in Enumerable.Range(0, items.Length).OrderBy(n => Order(plan.Selected[n].Target)))
+            var queue = Enumerable.Range(0, items.Length).OrderBy(n => Order(plan.Selected[n].Target)).ToList();
+            var services = queue.Count(n => plan.Selected[n].Target is ServiceTarget);
+            var tries = new Dictionary<int, int>();
+            for (var next = 0; next < queue.Count; next++)
             {
+                var i = queue[next];
                 var finding = plan.Selected[i];
                 if (failure is null && token.IsCancellationRequested)
                 {
@@ -58,6 +62,18 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                 var outcome = failure is not null || cancelled
                     ? new RemovalOutcome(RemovalStatus.NotExecuted, failure ?? "Cancelled")
                     : await run.ItemAsync(finding);
+
+                // F-050 FR-3: a service goes after the ones that depend on it. It is refused before any change, so it is simply tried again
+                // after the other services of the plan; every service at most as many times as there are services.
+                if (!audit.Unavailable && outcome is { Status: RemovalStatus.Skipped, ReasonCode: "HasDependents" } && next + 1 < services
+                    && (tries[i] = tries.GetValueOrDefault(i) + 1) < services)
+                {
+                    run.Forget(finding.Target);
+                    queue.RemoveAt(next--);
+                    queue.Insert(services - 1, i);
+                    continue;
+                }
+
                 if (!audit.Unavailable && !await audit.ItemAsync(JournalActionKind.RemovalItemResult, finding, finding.Target,
                         (outcome.Status == RemovalStatus.NotExecuted ? null : run.Size) ?? finding.SizeBytes ?? 0, outcome)
                     && outcome.Status is RemovalStatus.AlreadyAbsent or RemovalStatus.Skipped)
@@ -154,6 +170,9 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
         private readonly List<FindingTarget> _movedTrees = [];
         private readonly FindingTarget[] _blocked = plan.Selected.Where(f => !f.IsSelectable).Select(f => f.Target).ToArray();
         public long? Size { get; private set; }
+
+        /// <summary>The item was refused before any change and will be tried again.</summary>
+        public void Forget(FindingTarget target) => _attempts.Remove(target);
 
         public async Task<RemovalOutcome> ItemAsync(Finding finding)
         {

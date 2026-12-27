@@ -16,41 +16,43 @@ public sealed class ButtonStyleTests
     private static readonly string[] AllStyles =
     [
         "Button.Chip", "Button.Chip.Dialog", "Button.Chip.Action", "Button.Chip.Icon",
-        "Button.Go", "Button.Go.Dialog", "Button.Go.Action", "Button.Go.Icon",
+        "Button.Go", "Button.Go.Dialog", "Button.Go.Action",
     ];
 
     public static TheoryData<string> Styles { get; } = new(AllStyles);
 
     [Theory]
-    [InlineData("", 30, 15)]
-    [InlineData(".Dialog", 38, 19)]
-    [InlineData(".Action", 44, 22)]
-    [InlineData(".Icon", 36, 18)]
-    public void SizeVariant_HasHeightAndRadius_ForChipAndGo(string variant, double height, double radius) => WpfHost.Run(() =>
+    [InlineData("Button.Chip", 30, 15)]
+    [InlineData("Button.Chip.Dialog", 38, 19)]
+    [InlineData("Button.Chip.Action", 44, 22)]
+    [InlineData("Button.Chip.Icon", 36, 18)]
+    [InlineData("Button.Go", 30, 15)]
+    [InlineData("Button.Go.Dialog", 38, 19)]
+    [InlineData("Button.Go.Action", 44, 22)]
+    public void SizeVariant_HasHeightAndRadius(string key, double height, double radius) => WpfHost.Run(() =>
     {
-        foreach (var key in new[] { "Button.Chip" + variant, "Button.Go" + variant })
-        {
-            var button = WpfHost.Styled(key, new Button { Content = "OK", VerticalAlignment = VerticalAlignment.Top });
+        var button = WpfHost.Styled(key, new Button { Content = "OK", VerticalAlignment = VerticalAlignment.Top });
 
-            Assert.Equal(height, button.ActualHeight);
-            Assert.Equal(new CornerRadius(radius), WpfHost.Part<Border>(button, "Root").CornerRadius);
-            Assert.NotNull(button.FocusVisualStyle);
-        }
+        Assert.Equal(height, button.ActualHeight);
+        Assert.Equal(new CornerRadius(radius), WpfHost.Part<Border>(button, "Root").CornerRadius);
+        Assert.NotNull(button.FocusVisualStyle);
     });
 
     [Theory]
     [InlineData("Button.Chip")]
     [InlineData("Button.Go")]
-    public void DialogAndIconVariants_HaveSpecifiedWidth(string family) => WpfHost.Run(() =>
+    public void DialogAndActionVariants_HaveSpecifiedWidth(string family) => WpfHost.Run(() =>
     {
         var dialog = WpfHost.Styled(family + ".Dialog", new Button { Content = "OK", HorizontalAlignment = HorizontalAlignment.Left });
-        var icon = WpfHost.Styled(family + ".Icon", new Button());
         var action = WpfHost.Styled(family + ".Action", new Button { Content = "OK" });
 
         Assert.True(dialog.ActualWidth >= 96, $"dialog width {dialog.ActualWidth}");
-        Assert.Equal(48, icon.ActualWidth);
         Assert.Equal(400, action.ActualWidth);
     });
+
+    [Fact]
+    public void IconVariant_HasSpecifiedWidth() => WpfHost.Run(() =>
+        Assert.Equal(48, WpfHost.Styled("Button.Chip.Icon", new Button()).ActualWidth));
 
     [Fact]
     public void Chip_UsesChipFillAndEdgeBorder() => WpfHost.Run(() =>

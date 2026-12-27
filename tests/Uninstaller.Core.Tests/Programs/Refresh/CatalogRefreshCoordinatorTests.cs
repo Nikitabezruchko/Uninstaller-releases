@@ -216,6 +216,27 @@ public sealed class CatalogRefreshCoordinatorTests : IDisposable
         Assert.False(_coordinator.IsRefreshing);
     }
 
+    /// <summary>FR-8: only a repeated F5 is ignored. A change noticed in the background reads one source, which is not what the key asks for.</summary>
+    [Fact]
+    public async Task F5_WhileOneSourceIsReadInTheBackground_IsDoneRightAfterIt()
+    {
+        await StartedAsync();
+        _registry.Hold();
+        _monitor.Raise(WatchTarget.UninstallMachine64);
+        _time.Advance(TimeSpan.FromMilliseconds(1500));
+        await WaitAsync(() => _registry.ReadCount == 2);
+        Assert.False(_coordinator.IsRefreshing);
+
+        Assert.True(_coordinator.RefreshAll());
+        Assert.True(_coordinator.IsRefreshing); // at once: the user sees that the key was heard
+        Assert.False(_coordinator.RefreshAll());
+
+        _registry.Release();
+        await WaitAsync(() => _store.ReadCount == 2 && !_coordinator.IsRunning);
+        Assert.Equal(3, _registry.ReadCount);
+        Assert.False(_coordinator.IsRefreshing);
+    }
+
     [Fact]
     public async Task RequestDuringEnrichment_CancelsTheRun_AndTheNextOneCoversBothSources_ADR013()
     {

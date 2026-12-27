@@ -158,30 +158,11 @@ internal static class TaskLocations
             return "S-05";
         }
 
+        if (references.Any(checks.IsShared))
+        {
+            return "S-09";
+        }
+
         return checks.Resolver.FindConflicts(new ScheduledTaskTarget(task.TaskPath), finding.Confidence, references).IsEmpty ? null : "S-06";
-    }
-
-    /// <summary>FR-5, S-14: does the ownership still hold? The task is read again; it must exist and pass <see cref="Check"/> on the given
-    /// FRESH index. Any change, disappearance or read failure means "not confirmed".</summary>
-    public static async Task<bool> ReconfirmAsync(ITaskScheduler tasks, IFileSystem files, ISystemEnvironment environment,
-        PathNormalizer normalizer, ForeignInstallIndex index, Finding finding, ILogger log, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(finding);
-        if (finding.Target is not ScheduledTaskTarget task)
-        {
-            return false;
-        }
-
-        try
-        {
-            var fresh = await tasks.GetTaskAsync(task.TaskPath, ct).ConfigureAwait(false);
-            return fresh is not null
-                && Check(finding, fresh, new ServiceChecks(index, new OwnershipResolver(index, [])), files, environment, normalizer, log) is null;
-        }
-        catch (SystemIoException e)
-        {
-            log.LogInformation(e, "Leftovers (tasks): task '{Path}' cannot be read again ({Kind}); the ownership is not confirmed.", task.TaskPath, e.Kind);
-            return false;
-        }
     }
 }

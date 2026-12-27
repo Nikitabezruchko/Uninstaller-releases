@@ -18,7 +18,7 @@ public sealed class FakeServiceManager : IServiceManager
     /// <summary>Names whose configuration cannot be read (access denied).</summary>
     public ISet<string> Unreadable { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Active dependent services per service name.</summary>
+    /// <summary>Dependent services per service name.</summary>
     public Dictionary<string, IReadOnlyList<string>> Dependents { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public ServiceStopResult StopResult { get; set; } = ServiceStopResult.Stopped;
@@ -40,11 +40,16 @@ public sealed class FakeServiceManager : IServiceManager
     /// <summary>After the delete call, reading the service fails (access denied).</summary>
     public bool ReadFailsAfterDelete { get; set; }
 
-    /// <summary>Names whose full details cannot be read (access denied), the plain configuration is still readable.</summary>
+    /// <summary>Names whose full details cannot be read (<see cref="DetailsError"/>), the plain configuration is still readable.</summary>
     public ISet<string> DetailsUnreadable { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    public IoErrorKind DetailsError { get; set; } = IoErrorKind.AccessDenied;
 
     /// <summary>Runs inside the stop call before it answers (the copy must exist by then) — and may change the world.</summary>
     public Action<string>? OnStop { get; set; }
+
+    /// <summary>Runs before the details are read.</summary>
+    public Action<string>? OnRead { get; set; }
 
     /// <summary>Runs inside the delete call before it acts.</summary>
     public Action<string>? OnDelete { get; set; }
@@ -159,15 +164,16 @@ public sealed class FakeServiceManager : IServiceManager
     public async Task<ServiceDetails?> GetDetailsAsync(string name, CancellationToken ct)
     {
         await Gate($"GetDetails:{name}", ct);
+        OnRead?.Invoke(name);
         if (Unreadable.Contains(name) || DetailsUnreadable.Contains(name) || (ReadFailsAfterDelete && Calls.Contains($"Delete:{name}")))
         {
-            throw new SystemIoException(IoErrorKind.AccessDenied, name, "The service cannot be queried.");
+            throw new SystemIoException(DetailsError, name, "The service cannot be queried.");
         }
 
         return Find(name);
     }
 
-    public async Task<IReadOnlyList<string>> GetActiveDependentsAsync(string name, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> GetDependentsAsync(string name, CancellationToken ct)
     {
         await Gate($"Dependents:{name}", ct);
         return Dependents.GetValueOrDefault(name) ?? [];

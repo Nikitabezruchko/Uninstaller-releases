@@ -140,24 +140,13 @@ public sealed class WindowsComponentSwitch(IWindowsFeatures features, IProcessRu
             .Where(f => f.Enabled is not null && Allowed.Contains(f.Name) && f.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
             .Select(f => new WindowsComponent(f.Name, string.IsNullOrWhiteSpace(f.Caption) ? f.Name : f.Caption.Trim(), f.Enabled!.Value)).FirstOrDefault();
 
-    private async Task<bool> WriteAsync(Guid id, WindowsComponent component, JournalActionKind kind, JournalResult status, string dism,
-        params (string Key, string Value)[] data)
-    {
-        try
+    private Task<bool> WriteAsync(Guid id, WindowsComponent component, JournalActionKind kind, JournalResult status, string dism,
+        params (string Key, string Value)[] data) =>
+        journal.TryWriteAsync(new JournalEntry(kind, status)
         {
-            var write = await journal.WriteAsync(new JournalEntry(kind, status)
-            {
-                OperationId = id,
-                Program = new JournalProgram(component.Title, null, null),
-                Target = new(JournalTargetType.FileSystem, dism),
-                Data = data.Append(("source", "windows-component")).Append(("feature", component.Name)).ToDictionary(d => d.Item1, d => d.Item2),
-            }, CancellationToken.None).ConfigureAwait(false);
-            return write.Succeeded;
-        }
-        catch (Exception e)
-        {
-            log.LogError(e, "Cannot journal the change of a Windows component.");
-            return false;
-        }
-    }
+            OperationId = id,
+            Program = new JournalProgram(component.Title, null, null),
+            Target = new(JournalTargetType.FileSystem, dism),
+            Data = data.Append(("source", "windows-component")).Append(("feature", component.Name)).ToDictionary(d => d.Item1, d => d.Item2),
+        }, log);
 }

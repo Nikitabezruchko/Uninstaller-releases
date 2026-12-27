@@ -5,7 +5,6 @@ using System.Windows.Media;
 using NSubstitute;
 using Uninstaller.App.Controls;
 using Uninstaller.App.Dialogs;
-using Uninstaller.App.Localization;
 using Uninstaller.App.Screens.Categories;
 using Uninstaller.App.Screens.Disks;
 using Uninstaller.App.Screens.Inspector;
@@ -32,7 +31,6 @@ namespace Uninstaller.App.Tests.Shell;
 public sealed class MinimumSizeLayoutTests
 {
     private const double MinWidth = 1100;
-    private const double MinHeight = 640;
 
     public static TheoryData<int, int, bool> SidePanelCases()
     {

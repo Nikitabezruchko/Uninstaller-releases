@@ -81,6 +81,23 @@ public sealed class WindowsRegistry : IRegistry
         return data is null ? null : RegistryValueCodec.Decode(type, data, display);
     }
 
+    public IReadOnlyList<(string Name, RegistryValue Value)> GetValues(RegistryHive hive, RegistryView view, string subKey, Func<string, bool> wanted)
+    {
+        ArgumentNullException.ThrowIfNull(wanted);
+        var (physical, display) = Map(hive, view, subKey);
+        using var key = OpenExisting(hive, physical, Native.KeyQueryValue, display);
+        var result = new List<(string, RegistryValue)>();
+        foreach (var name in Sorted(RegistryHandles.ValueNames(key.Handle, display)))
+        {
+            if (wanted(name) && RegistryHandles.QueryValue(key.Handle, name, out var type, display) is { } data)
+            {
+                result.Add((name, RegistryValueCodec.Decode(type, data, display)));
+            }
+        }
+
+        return result;
+    }
+
     public RegistryValueBytes? GetValueBytes(RegistryHive hive, RegistryView view, string subKey, string valueName)
     {
         ArgumentNullException.ThrowIfNull(valueName);

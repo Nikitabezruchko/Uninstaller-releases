@@ -8,8 +8,6 @@ public sealed class QaM1FindingInvariantTests
 {
     private static readonly Func<Finding, RemovalTargets, Finding>[] Operations =
     [
-        (f, t) => f.WithMergedEvidence([FindingFixtures.Anchor(FindingFixtures.A, Confidence.High, @"C:\Apps\X")]),
-        (f, t) => f.WithMergedEvidence([FindingFixtures.Anchor(FindingFixtures.G, Confidence.High, @"C:\Apps\Y")]),
         (f, t) => f.WithSize(1234),
         (f, t) => f.WithSize(null),
         (f, t) => f.WithChildren([]),
@@ -65,8 +63,7 @@ public sealed class QaM1FindingInvariantTests
         var owner = ownerIndex == 0 ? targets.Primary : targets.Additional[0];
         var finding = FindingFixtures.Create(targets, owner, (FindingGroup)groupValue, (Confidence)confidenceValue);
 
-        finding = finding.WithMergedEvidence([FindingFixtures.Anchor(owner.Program, Confidence.High, @"C:\Apps\Z")]).WithSize(5)
-            .WithSkipReason(FindingFixtures.OwnedBy(FindingFixtures.B, "Other"));
+        finding = finding.WithSize(5).WithSkipReason(FindingFixtures.OwnedBy(FindingFixtures.B, "Other"));
 
         AssertSkipped(finding);
     }

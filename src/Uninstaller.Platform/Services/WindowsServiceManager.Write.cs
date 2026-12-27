@@ -22,7 +22,7 @@ internal sealed partial class WindowsServiceManager
         return Task.Run(() => Details(registry, name, ct), ct);
     }
 
-    public Task<IReadOnlyList<string>> GetActiveDependentsAsync(string name, CancellationToken ct)
+    public Task<IReadOnlyList<string>> GetDependentsAsync(string name, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return Task.Run(() => Dependents(name, ct), ct);
@@ -149,16 +149,23 @@ internal sealed partial class WindowsServiceManager
 
         var failure = ReadFailure(service, bad);
         var security = ReadSecurity(service, bad);
-        CheckRegistryKey(registry, name, bad);
+        if (CheckRegistryKey(registry, name, bad))
+        {
+            return Marked(name);
+        }
+
         return new ServiceDetails(name, read.Config.ServiceType, read.Config.StartType, read.Config.ErrorControl, read.Binary, read.Group,
             read.Dependencies, read.Account, read.Display, description, delayed, sid, privileges, preshutdown, failure, security, state, bad);
     }
 
-    /// <summary>Values the SCM itself writes into the key of a service; all of them are carried by the copy (the SCM API fields).</summary>
+    /// <summary>
+    /// Values the SCM itself writes into the key of a service; the copy carries them (the SCM API fields). Two are special: "Tag" is not here,
+    /// because the copy does not hold it; "WOW64" is lost, but it only redirects paths inside the Windows folder, and such a service is never removed (S-03).
+    /// </summary>
     private static readonly HashSet<string> ScmValues = new(StringComparer.OrdinalIgnoreCase)
     {
         "Type", "Start", "ErrorControl", "ImagePath", "DisplayName", "Description", "ObjectName", "DependOnService", "DependOnGroup",
-        "Group", "Tag", "DelayedAutostart", "FailureActions", "FailureCommand", "FailureActionsOnNonCrashFailures", "RebootMessage",
+        "Group", "DelayedAutostart", "FailureActions", "FailureCommand", "FailureActionsOnNonCrashFailures", "RebootMessage",
         "RequiredPrivileges", "ServiceSidType", "PreshutdownTimeout", "WOW64",
     };
 
@@ -166,28 +173,35 @@ internal sealed partial class WindowsServiceManager
     /// S-12: DeleteService removes the WHOLE registry key of the service. The copy holds only what the SCM API returns, so anything
     /// else in the key (a Parameters subkey, an Environment value, own values of the program) would be lost for good while the restore
     /// would report success. Such a service is marked unrestorable (it is then never removed). Read-only, 64-bit view;
-    /// fail-closed: a key that cannot be read or is missing is "Unreadable:Registry".
+    /// fail-closed: a key that cannot be read or is missing, or an unknown control set, is "Unreadable:Registry".
+    /// True: the service is marked for deletion. While somebody holds a handle of it, Windows only writes "DeleteFlag" into the key: opening
+    /// and reading the service still work and do not tell (P-86 safety S1-1).
     /// </summary>
-    private static void CheckRegistryKey(IRegistry registry, string name, List<string> bad)
+    internal static bool CheckRegistryKey(IRegistry registry, string name, List<string> bad)
     {
         // No link, no odd name: the name goes into a path as one segment.
         if (name.Contains('\\', StringComparison.Ordinal) || name.Contains('/', StringComparison.Ordinal))
         {
-            bad.Add("Unreadable:Registry");
-            return;
+            bad.Add(ServiceDetails.UnreadableKey);
+            return false;
         }
 
-        var path = @"SYSTEM\CurrentControlSet\Services\" + name;
         try
         {
+            var path = ControlSet.Path(registry, @"Services\" + name);
             if (!registry.KeyExists(RegistryHive.LocalMachine, RegistryView.Registry64, path))
             {
-                bad.Add("Unreadable:Registry");
-                return;
+                bad.Add(ServiceDetails.UnreadableKey);
+                return false;
             }
 
             foreach (var value in registry.GetValueNames(RegistryHive.LocalMachine, RegistryView.Registry64, path))
             {
+                if (value.Equals("DeleteFlag", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
                 if (!ScmValues.Contains(value))
                 {
                     bad.Add("RegistryValue:" + value);
@@ -212,8 +226,10 @@ internal sealed partial class WindowsServiceManager
         }
         catch (SystemIoException)
         {
-            bad.Add("Unreadable:Registry");
+            bad.Add(ServiceDetails.UnreadableKey);
         }
+
+        return false;
     }
 
     private static unsafe (Scm.QueryServiceConfigW Config, string? Binary, string? Group, string? Account, string? Display, IReadOnlyList<string> Dependencies) Unpack(byte* p)
@@ -363,7 +379,7 @@ internal sealed partial class WindowsServiceManager
                     var buffer = (byte*)NativeMemory.AllocZeroed(Math.Max(size, 1u));
                     try
                     {
-                        if (Scm.EnumDependentServices(service, Scm.StateActive, buffer, size, out var needed, out var returned))
+                        if (Scm.EnumDependentServices(service, Scm.StateAll, buffer, size, out var needed, out var returned))
                         {
                             var result = new List<string>();
                             var entries = (Scm.EnumServiceStatus*)buffer;

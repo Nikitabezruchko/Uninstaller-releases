@@ -32,8 +32,6 @@ internal sealed class LiteralPath
     /// <summary>Root + segments, no prefix — the form returned to callers.</summary>
     public string Display => Root + string.Join('\\', Segments);
 
-    public bool IsUnc => Root.StartsWith(@"\\", StringComparison.Ordinal);
-
     /// <summary>"\\?\C:\a\b" / "\\?\UNC\server\share\a".</summary>
     public string Win32Extended => ToExtended(Display);
 

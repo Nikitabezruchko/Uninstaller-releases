@@ -1,4 +1,3 @@
-using Uninstaller.Core.Findings;
 using Uninstaller.Core.Paths;
 
 namespace Uninstaller.Core.Anchors;

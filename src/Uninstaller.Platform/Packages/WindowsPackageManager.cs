@@ -14,6 +14,8 @@ namespace Uninstaller.Platform.Packages;
 /// </summary>
 internal sealed class WindowsPackageManager : IPackageManager
 {
+    private const int MaxReaders = 8;
+
     public Task<IReadOnlyList<PackageEntry>> GetInstalledPackagesAsync(CancellationToken ct) => Task.Run(() => Enumerate(ct), ct);
 
     public Task<bool> GetIsRemovalBlockedAsync(string familyName, CancellationToken ct) => Task.Run(
@@ -38,33 +40,34 @@ internal sealed class WindowsPackageManager : IPackageManager
 
     private static IReadOnlyList<PackageEntry> Enumerate(CancellationToken ct)
     {
-        IEnumerable<Package> packages;
+        List<Package> packages;
         try
         {
-            packages = new PackageManager().FindPackagesForUser(string.Empty);
+            packages = [.. new PackageManager().FindPackagesForUser(string.Empty)];
         }
         catch (Exception e)
         {
             throw new SystemIoException(IoErrorKind.Other, "PackageManager", "The package deployment service cannot be queried.", innerException: e);
         }
 
-        var result = new List<PackageEntry>();
-        foreach (var package in packages)
-        {
-            ct.ThrowIfCancellationRequested();
-            string? fullName = null;
-            try
-            {
-                fullName = package.Id.FullName;
-                result.Add(new PackageEntry(Read(package, fullName), fullName, null));
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                result.Add(new PackageEntry(null, fullName, e.Message));
-            }
-        }
+        // Every property is a call of its own (the localized name alone takes milliseconds), and the list is read for the catalog and
+        // before every search: several packages at once, in the order of Windows.
+        return [.. packages.AsParallel().AsOrdered().WithCancellation(ct)
+            .WithDegreeOfParallelism(Math.Clamp(System.Environment.ProcessorCount, 1, MaxReaders)).Select(ReadEntry)];
+    }
 
-        return result;
+    private static PackageEntry ReadEntry(Package package)
+    {
+        string? fullName = null;
+        try
+        {
+            fullName = package.Id.FullName;
+            return new PackageEntry(Read(package, fullName), fullName, null);
+        }
+        catch (Exception e)
+        {
+            return new PackageEntry(null, fullName, e.Message);
+        }
     }
 
     private static PackageInfo Read(Package package, string fullName)

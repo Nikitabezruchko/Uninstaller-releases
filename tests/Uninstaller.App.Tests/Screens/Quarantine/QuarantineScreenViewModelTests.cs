@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.IO;
 using NSubstitute;
+using Uninstaller.App.Dialogs;
 using Uninstaller.App.Screens.Quarantine;
 using Uninstaller.App.Tests.Localization;
 using Uninstaller.Core.Quarantine;
@@ -571,6 +573,129 @@ public sealed class QuarantineScreenViewModelTests : IDisposable
 
         await _rig.Store.Received(1).RemoveFinishedRecordAsync(done.Op, Arg.Any<CancellationToken>());
     }
+
+    // ---- errors are shown, never swallowed ----
+
+    [Fact]
+    public async Task Load_StoreFails_ShowsTheError_RetryLoadsTheList()
+    {
+        _rig.Store.EnumerateAsync(Arg.Any<CancellationToken>()).Returns(
+            _ => Task.FromException<IReadOnlyList<QuarantineRecord>>(new IOException("the disk is gone")),
+            _ => Task.FromResult<IReadOnlyList<QuarantineRecord>>(_rig.Records));
+        SimpleRecord("Alpha", T0);
+
+        await Vm.LoadAsync();
+        Assert.True(Vm.HasError);
+        Assert.False(Vm.IsEmpty); // "nothing here" would be a lie
+
+        Vm.RetryCommand.Execute(null);
+        Assert.False(Vm.HasError);
+        Assert.Single(Vm.Rows);
+    }
+
+    [Fact]
+    public async Task ActionFails_SaysSo_AndTheNextOneIsPossible()
+    {
+        var (_, items) = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.InQuarantine));
+        await Select(AddRecord("Alpha", T0, items: items));
+        _rig.Restore.RestoreAsync(default!, default, Ct).ReturnsForAnyArgs<RestoreSummary>(_ => throw new IOException("the disk is gone"));
+
+        await Vm.RestoreCommand.ExecuteAsync(null);
+
+        Assert.Equal(_rig.L["Quarantine.ActionFailed"], _rig.Dialogs.Shown.Single().Message);
+        Assert.False(Vm.IsBusy);
+        Assert.True(Vm.RestoreCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Restore_RecordCouldNotBeUpdated_IsSaid_AndThereIsNoToast()
+    {
+        var (_, items) = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.InQuarantine));
+        await Select(AddRecord("Alpha", T0, items: items));
+        _rig.Restore.RestoreAsync(default!, default, Ct).ReturnsForAnyArgs(Summary((items[0], new(RestoreStatus.Restored))) with { RecordError = "JournalFailed" });
+
+        await Vm.RestoreCommand.ExecuteAsync(null);
+
+        Assert.EndsWith(ReasonTexts.Of(_rig.L, "JournalFailed"), _rig.Dialogs.Shown.Single().Message, StringComparison.Ordinal);
+        Assert.Null(_rig.Notices.Toast);
+    }
+
+    [Fact]
+    public async Task RemoveRecord_Refused_IsSaid()
+    {
+        var (op, items) = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.Restored));
+        await Select(AddRecord("Done", T0, items: items));
+        _rig.Store.RemoveFinishedRecordAsync(op, Arg.Any<CancellationToken>()).Returns(false);
+        _rig.Dialogs.Answer = Confirmed;
+
+        await Vm.RemoveRecordCommand.ExecuteAsync(null);
+
+        Assert.Equal(_rig.L["Quarantine.RemoveRecord.Failed"], _rig.Dialogs.Shown[^1].Message);
+    }
+
+    // ---- erasing is stopped between items: what was erased stays erased, nothing more is touched ----
+
+    /// <param name="throws">The store gives up in the middle of the second item; otherwise it finishes the item and the loop stops before the next one.</param>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Purge_CancelledBetweenItems_TouchesNothingMore_AndSaysSo(bool all, bool throws)
+    {
+        var (op, items) = Items(
+            (QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.InQuarantine),
+            (QuarantineItemKind.File, @"C:\A\2.txt", QuarantineItemState.InQuarantine),
+            (QuarantineItemKind.File, @"C:\A\3.txt", QuarantineItemState.InQuarantine));
+        var (otherOp, other) = Items((QuarantineItemKind.File, @"C:\B\1.txt", QuarantineItemState.InQuarantine));
+        var record = AddRecord("Alpha", T0, items: items);
+        AddRecord("Beta", T0.AddMinutes(-1), items: other);
+        await Select(record);
+        _rig.Dialogs.Answer = Confirmed;
+        _rig.Store.PurgeItemAsync(items[1], Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            Vm.CancelCommand.Execute(null);
+            return throws
+                ? Task.FromCanceled<QuarantinePurgeItemResult>(call.Arg<CancellationToken>())
+                : Task.FromResult(new QuarantinePurgeItemResult(QuarantinePurgeStatus.Purged, 1));
+        });
+
+        await (all ? Vm.PurgeAllCommand : Vm.PurgeCommand).ExecuteAsync(null);
+
+        await _rig.Store.DidNotReceive().PurgeItemAsync(items[2], Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _rig.Store.DidNotReceive().PurgeItemAsync(other[0], Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _rig.Store.Received(1).RemoveFinishedRecordAsync(op, CancellationToken.None); // the store decides whether anything is left in it
+        await _rig.Store.DidNotReceive().RemoveFinishedRecordAsync(otherOp, Arg.Any<CancellationToken>());
+        var result = _rig.Dialogs.Shown[^1];
+        Assert.StartsWith(_rig.L["Quarantine.Result.Cancelled"], result.Message, StringComparison.Ordinal);
+        Assert.Contains(_rig.L.Format("Quarantine.Result.Counter", _rig.L.FormatEnum(QuarantinePurgeStatus.Purged), throws ? 1 : 2), result.Message, StringComparison.Ordinal);
+        Assert.Null(_rig.Notices.Toast);
+        Assert.False(Vm.IsBusy);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Purge_JournalStopsTheRun_IsSaid_AndTheRecordStays(bool all)
+    {
+        var (op, items) = Items(
+            (QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.InQuarantine),
+            (QuarantineItemKind.File, @"C:\A\2.txt", QuarantineItemState.InQuarantine),
+            (QuarantineItemKind.File, @"C:\A\3.txt", QuarantineItemState.InQuarantine));
+        await Select(AddRecord("Alpha", T0, items: items));
+        _rig.Store.PurgeItemAsync(items[1], Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new QuarantinePurgeItemResult(QuarantinePurgeStatus.JournalFailed));
+        _rig.Dialogs.Answer = Confirmed;
+
+        await (all ? Vm.PurgeAllCommand : Vm.PurgeCommand).ExecuteAsync(null);
+
+        await _rig.Store.DidNotReceive().PurgeItemAsync(items[2], Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _rig.Store.DidNotReceive().RemoveFinishedRecordAsync(op, Arg.Any<CancellationToken>()); // the first item is erased, but the record cannot be trusted now
+        Assert.EndsWith(_rig.L["Quarantine.Result.PurgeStopped"], _rig.Dialogs.Shown[^1].Message, StringComparison.Ordinal);
+        Assert.Null(_rig.Notices.Toast);
+    }
+
+    private static DialogButtonViewModel Confirmed(DialogViewModel d) => d.Buttons.FirstOrDefault(b => b.IsDanger) ?? d.Buttons[^1];
 
     // ---- AC-14 ----
 

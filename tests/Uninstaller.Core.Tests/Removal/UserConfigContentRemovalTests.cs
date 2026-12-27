@@ -2,7 +2,6 @@ using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Paths;
 using Uninstaller.Core.Programs;
-using Uninstaller.Core.Removal;
 using Uninstaller.Core.Safety;
 using Uninstaller.Core.Scanning;
 using static Uninstaller.Core.Tests.Removal.RemovalFixture;

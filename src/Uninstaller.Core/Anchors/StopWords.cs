@@ -22,14 +22,13 @@ public sealed class StopWords
         "professional", "home", "standard", "premium", "bit", "english", "russian", "systems",
     ];
 
-    private readonly HashSet<string> _words;
     private readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> _lookup;
 
     /// <exception cref="ArgumentException">A null element.</exception>
     public StopWords(IEnumerable<string> words)
     {
         ArgumentNullException.ThrowIfNull(words);
-        _words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var word in words)
         {
             if (word is null)
@@ -37,20 +36,13 @@ public sealed class StopWords
                 throw new ArgumentException("A stop word is null.", nameof(words));
             }
 
-            _words.Add(word);
+            set.Add(word);
         }
 
-        _lookup = _words.GetAlternateLookup<ReadOnlySpan<char>>();
+        _lookup = set.GetAlternateLookup<ReadOnlySpan<char>>();
     }
 
     public static StopWords Default { get; } = new([.. S07Words, .. AdditionalWords]);
-
-    /// <summary>A new list: this one + <paramref name="extra"/>.</summary>
-    public StopWords With(IEnumerable<string> extra)
-    {
-        ArgumentNullException.ThrowIfNull(extra);
-        return new StopWords([.. _words, .. extra]);
-    }
 
     public bool Contains(ReadOnlySpan<char> word) => _lookup.Contains(word);
 }

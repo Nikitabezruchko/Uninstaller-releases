@@ -111,7 +111,7 @@ public sealed class FirewallLeftoverProviderTests
         var firewall = new FakeFirewall().Add("zorbix", Exe);
         var targets = await world.CaptureAsync("z");
         var finding = Assert.Single(ScanWorld.All(await world.ScanAsync(targets, Provider(world, firewall))));
-        var checks = new ServiceChecks(await world.Anchors.IndexAsync(targets), new OwnershipResolver(await world.Anchors.IndexAsync(targets), []));
+        var checks = new ServiceChecks(await world.Anchors.IndexAsync(targets), new OwnershipResolver(await world.Anchors.IndexAsync(targets), []), _ => false);
         var bare = Finding.Create(new Candidate(finding.Target, FindingGroup.Firewall, [new Evidence(EvidenceKind.PathInsideInstallRoot, Confidence.High, finding.Owner.Program, "x", [new(EvidenceDataKeys.Root, Root)], coversContents: true)]), finding.Owner, targets);
 
         Assert.Equal("MissingSafetyData", FirewallLocations.Check(bare, await firewall.GetRulesAsync(CancellationToken.None), checks,
@@ -225,7 +225,7 @@ public sealed class FirewallLeftoverProviderTests
         var finding = Assert.Single(ScanWorld.All(await world.ScanAsync(targets, Provider(world, firewall))), f => ((FirewallRuleTarget)f.Target).RuleId == "zorbix");
         var log = new ListLogger<FirewallLeftoverProvider>();
 
-        Task<bool> Check() => FirewallLocations.ReconfirmAsync(firewall, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, log, CancellationToken.None);
+        Task<bool> Check() => Reconfirm.RunAsync(firewall, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, log, CancellationToken.None);
 
         Assert.True(await Check());
         firewall.Remove("zorbix").Add("zorbix", @"C:\Other\other.exe");
@@ -261,7 +261,7 @@ public sealed class FirewallLeftoverProviderTests
         var finding = Assert.Single(ScanWorld.All(await world.ScanAsync(targets, Provider(world, firewall))));
         var log = new ListLogger<FirewallLeftoverProvider>();
 
-        async Task<bool> Check() => await FirewallLocations.ReconfirmAsync(firewall, world.Anchors.System.FileSystem, world.Anchors.System.Environment,
+        async Task<bool> Check() => await Reconfirm.RunAsync(firewall, world.Anchors.System.FileSystem, world.Anchors.System.Environment,
             world.Anchors.Normalizer, await world.Anchors.IndexAsync(targets), finding, log, CancellationToken.None);
 
         Assert.True(await Check());
@@ -282,7 +282,7 @@ public sealed class FirewallLeftoverProviderTests
         var finding = Assert.Single(ScanWorld.All(await world.ScanAsync(targets, Provider(world, firewall))));
         world.Anchors.Add("inner", "Inner Tool", Root + @"\bin", icon: Root + @"\bin\a.exe");
 
-        Assert.False(await FirewallLocations.ReconfirmAsync(firewall, world.Anchors.System.FileSystem, world.Anchors.System.Environment,
+        Assert.False(await Reconfirm.RunAsync(firewall, world.Anchors.System.FileSystem, world.Anchors.System.Environment,
             world.Anchors.Normalizer, await world.Anchors.IndexAsync(targets), finding, new ListLogger<FirewallLeftoverProvider>(), CancellationToken.None)); // S-05/S-06
     }
 }

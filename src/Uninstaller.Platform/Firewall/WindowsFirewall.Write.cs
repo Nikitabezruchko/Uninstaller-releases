@@ -46,12 +46,12 @@ internal sealed partial class WindowsFirewall
     }
 
     /// <summary>The name of a rule; a name that cannot be read (or is empty) is an exception: uniqueness would be unprovable.</summary>
-    private static string NameOf(dynamic rule)
+    private static string NameOf(object rule)
     {
         string? name;
         try
         {
-            name = (string?)rule.Name;
+            name = (string?)((dynamic)rule).Name;
         }
         catch (Exception e) when (IsComFailure(e))
         {
@@ -66,8 +66,7 @@ internal sealed partial class WindowsFirewall
     private static FirewallRuleDetailsRead ReadDetails(IRegistry registry, string name, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var local = FirewallSources.NamesOf(registry, LocalStore, ct);
-        var policy = PolicyStores.Select(s => FirewallSources.NamesOf(registry, s, ct)).ToList();
+        var (local, policy) = FirewallSources.ReadStores(registry, ct);
         dynamic? policyObject = null;
         dynamic? rules = null;
         try
@@ -75,7 +74,7 @@ internal sealed partial class WindowsFirewall
             rules = OpenRules(out policyObject);
             var matches = 0;
             FirewallRuleDetails? found = null;
-            foreach (dynamic rule in rules)
+            foreach (object rule in rules)
             {
                 try
                 {
@@ -99,14 +98,15 @@ internal sealed partial class WindowsFirewall
         }
         finally
         {
-            Release(rules);
-            Release(policyObject);
+            Release((object?)rules);
+            Release((object?)policyObject);
         }
     }
 
     /// <summary>Every parameter of one rule; a property that cannot be read is named in <c>Unreadable</c> (the rule is then never copied).</summary>
-    private static FirewallRuleDetails ReadRule(dynamic rule, HashSet<string>? local, List<HashSet<string>?> policy)
+    private static FirewallRuleDetails ReadRule(object comRule, HashSet<string>? local, List<HashSet<string>?> policy)
     {
+        dynamic rule = comRule;
         var bad = new List<string>();
         T? Get<T>(string property, Func<T?> getter)
         {
@@ -162,7 +162,7 @@ internal sealed partial class WindowsFirewall
             Get("RemoteUserAuthorizedList", () => (string?)rule.RemoteUserAuthorizedList),
             Get("RemoteMachineAuthorizedList", () => (string?)rule.RemoteMachineAuthorizedList),
             Get("SecureFlags", () => (int)rule.SecureFlags));
-        return new FirewallRuleDetails(DefinitionOf((object)rule, name, direction, enabled, action, profiles, package, local, policy), data, bad);
+        return new FirewallRuleDetails(DefinitionOf(comRule, name, direction, enabled, action, profiles, package, local, policy), data, bad);
     }
 
     private static FirewallRemoveResult RemoveRule(string name, CancellationToken ct)
@@ -175,7 +175,7 @@ internal sealed partial class WindowsFirewall
             rules = OpenRules(out policyObject);
             var matches = 0;
             string? exact = null;
-            foreach (dynamic rule in rules)
+            foreach (object rule in rules)
             {
                 try
                 {
@@ -213,8 +213,8 @@ internal sealed partial class WindowsFirewall
         }
         finally
         {
-            Release(rules);
-            Release(policyObject);
+            Release((object?)rules);
+            Release((object?)policyObject);
         }
     }
 
@@ -227,7 +227,7 @@ internal sealed partial class WindowsFirewall
         try
         {
             rules = OpenRules(out policyObject);
-            foreach (dynamic rule in rules)
+            foreach (object rule in rules)
             {
                 try
                 {
@@ -252,16 +252,16 @@ internal sealed partial class WindowsFirewall
             created.Direction = data.Direction == FirewallDirection.In ? DirectionIn : DirectionOut;
             created.Action = data.Allow ? ActionAllow : ActionBlock;
             created.Protocol = data.Protocol;
-            SetText(created, "Description", data.Description);
-            SetText(created, "ApplicationName", data.ApplicationName);
-            SetText(created, "ServiceName", data.ServiceName);
-            SetText(created, "LocalPorts", data.LocalPorts);
-            SetText(created, "RemotePorts", data.RemotePorts);
-            SetText(created, "LocalAddresses", data.LocalAddresses);
-            SetText(created, "RemoteAddresses", data.RemoteAddresses);
-            SetText(created, "IcmpTypesAndCodes", data.IcmpTypesAndCodes);
-            SetText(created, "InterfaceTypes", data.InterfaceTypes);
-            SetText(created, "Grouping", data.Grouping);
+            SetText((object)created, "Description", data.Description);
+            SetText((object)created, "ApplicationName", data.ApplicationName);
+            SetText((object)created, "ServiceName", data.ServiceName);
+            SetText((object)created, "LocalPorts", data.LocalPorts);
+            SetText((object)created, "RemotePorts", data.RemotePorts);
+            SetText((object)created, "LocalAddresses", data.LocalAddresses);
+            SetText((object)created, "RemoteAddresses", data.RemoteAddresses);
+            SetText((object)created, "IcmpTypesAndCodes", data.IcmpTypesAndCodes);
+            SetText((object)created, "InterfaceTypes", data.InterfaceTypes);
+            SetText((object)created, "Grouping", data.Grouping);
             if (data.Interfaces.Count > 0)
             {
                 created.Interfaces = data.Interfaces.Cast<object>().ToArray();
@@ -288,19 +288,20 @@ internal sealed partial class WindowsFirewall
         }
         finally
         {
-            Release(created);
-            Release(rules);
-            Release(policyObject);
+            Release((object?)created);
+            Release((object?)rules);
+            Release((object?)policyObject);
         }
     }
 
-    private static void SetText(dynamic rule, string property, string? value)
+    private static void SetText(object comRule, string property, string? value)
     {
         if (string.IsNullOrEmpty(value))
         {
             return;
         }
 
+        dynamic rule = comRule;
         switch (property)
         {
             case "Description": rule.Description = value; break;

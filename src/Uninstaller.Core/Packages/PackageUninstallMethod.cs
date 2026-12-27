@@ -135,12 +135,12 @@ public sealed class PackageUninstallMethod(IEnumerable<IPackageTool> tools, IPro
         // S-18: the journal first. Without it nothing is started.
         var started = new JournalEntry(JournalActionKind.UninstallerStarted, JournalResult.Ok)
         {
-            Program = Describe(program),
+            Program = program.ForJournal(),
             OperationId = initial.OperationId,
             Target = new(JournalTargetType.FileSystem, command.Executable),
             Data = new Dictionary<string, string> { ["arguments"] = command.Arguments, ["source"] = tool.Id },
         };
-        if (!await WriteAsync(started).ConfigureAwait(false))
+        if (!await journal.TryWriteAsync(started, log).ConfigureAwait(false))
         {
             return initial with { Outcome = NativeOutcome.StartFailed, Reason = NativeReason.JournalUnavailable, EntryGone = false };
         }
@@ -228,8 +228,6 @@ public sealed class PackageUninstallMethod(IEnumerable<IPackageTool> tools, IPro
         _ => NativeOutcome.Error,
     };
 
-    private static JournalProgram Describe(InstalledProgram p) => new(p.DisplayName, p.Data.Version, p.Data.Publisher);
-
     private async Task<NativeResult> FinishAsync(NativeResult result)
     {
         var data = new Dictionary<string, string>
@@ -247,32 +245,12 @@ public sealed class PackageUninstallMethod(IEnumerable<IPackageTool> tools, IPro
             NativeOutcome.WaitStopped or NativeOutcome.Unconfirmed or NativeOutcome.UserCancelled => JournalResult.Cancelled,
             _ => JournalResult.Ok,
         };
-        await WriteAsync(new JournalEntry(JournalActionKind.UninstallerFinished, status)
+        await journal.TryWriteAsync(new JournalEntry(JournalActionKind.UninstallerFinished, status)
         {
             OperationId = result.OperationId,
-            Program = Describe(result.Program),
+            Program = result.Program.ForJournal(),
             Data = data,
-        }).ConfigureAwait(false);
+        }, log).ConfigureAwait(false);
         return result;
-    }
-
-    private async Task<bool> WriteAsync(JournalEntry entry)
-    {
-        try
-        {
-            var write = await journal.WriteAsync(entry, CancellationToken.None).ConfigureAwait(false);
-            if (write.Succeeded)
-            {
-                return true;
-            }
-
-            log.LogError("Cannot journal {Action}: {Error}", entry.Kind, write.Error);
-        }
-        catch (Exception ex)
-        {
-            log.LogError(ex, "Cannot journal {Action}", entry.Kind);
-        }
-
-        return false;
     }
 }

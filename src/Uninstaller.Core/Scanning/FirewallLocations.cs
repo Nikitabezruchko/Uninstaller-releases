@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Uninstaller.Core.Abstractions;
-using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Paths;
 
@@ -115,29 +114,11 @@ internal static class FirewallLocations
             return "S-05";
         }
 
+        if (checks.IsShared(exe))
+        {
+            return "S-09";
+        }
+
         return checks.Resolver.FindConflicts(new FirewallRuleTarget(target.RuleId), finding.Confidence, [exe]).IsEmpty ? null : "S-06";
-    }
-
-    /// <summary>FR-5, S-14: does the ownership still hold? ALL rules are read again (a lookup by name would return only one of several
-    /// duplicates); any change, disappearance, duplicate or read failure means "not confirmed".</summary>
-    public static async Task<bool> ReconfirmAsync(IFirewall firewall, IFileSystem files, ISystemEnvironment environment,
-        PathNormalizer normalizer, ForeignInstallIndex index, Finding finding, ILogger log, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(finding);
-        if (finding.Target is not FirewallRuleTarget rule)
-        {
-            return false;
-        }
-
-        try
-        {
-            var fresh = await firewall.GetRulesAsync(ct).ConfigureAwait(false);
-            return Check(finding, fresh, new ServiceChecks(index, new OwnershipResolver(index, [])), files, environment, normalizer, log) is null;
-        }
-        catch (SystemIoException e)
-        {
-            log.LogInformation(e, "Leftovers (firewall): rule '{Name}' cannot be read again ({Kind}); the ownership is not confirmed.", rule.RuleId, e.Kind);
-            return false;
-        }
     }
 }

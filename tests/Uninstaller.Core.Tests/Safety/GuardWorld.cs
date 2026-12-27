@@ -72,7 +72,7 @@ internal sealed class GuardWorld : IDisposable
 
     public SafetyVerdict Evaluate(FindingTarget target) => Guard.Evaluate(target, Context);
 
-    public SafetyVerdict Evaluate(TargetRequest request) => Guard.Evaluate(request, Context);
+    public SafetyVerdict EvaluatePath(string path, bool isDirectory, PathInputKind kind = PathInputKind.Text) => Guard.EvaluatePath(path, kind, isDirectory, Context);
 
     public SafetyVerdict Recheck(FindingTarget target) => Guard.Recheck(target, Context);
 

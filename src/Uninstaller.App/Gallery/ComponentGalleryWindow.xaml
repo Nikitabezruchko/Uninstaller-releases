@@ -34,7 +34,6 @@
                 <TextBlock Style="{StaticResource Text.InspectorTitle}" Text="InspectorTitle 16/600 — Название / Title" />
                 <TextBlock Style="{StaticResource Text.BigNumber}" Text="1,2 ГБ / 1.2 GB" />
                 <TextBlock Style="{StaticResource Text.ColumnHeader}" Text="ColumnHeader 11/600 — Размер / Size" />
-                <TextBlock Style="{StaticResource Text.MetricLabel}" Text="MetricLabel 11/400 — Издатель / Publisher" />
                 <TextBlock Style="{StaticResource Text.MetricValue}" Text="MetricValue 13/600 — Щука / Pike" />
 
                 <TextBlock Style="{StaticResource Section}" Text="Chip and go buttons (enabled / disabled / long text)" />
@@ -51,7 +50,6 @@
                     <Button Style="{StaticResource Button.Chip.Dialog}" Content="Отмена" Margin="0,0,8,0" />
                     <Button Style="{StaticResource Button.Go.Dialog}" Content="OK" Margin="0,0,8,0" />
                     <Button Style="{StaticResource Button.Chip.Icon}" controls:Frost.Icon="Delete24" ToolTip="Delete" Margin="0,0,8,0" />
-                    <Button Style="{StaticResource Button.Go.Icon}" controls:Frost.Icon="Delete24" ToolTip="Delete" Margin="0,0,8,0" />
                     <Button Style="{StaticResource Button.Chip.Icon}" controls:Frost.Icon="Delete24" ToolTip="Delete" IsEnabled="False" />
                 </WrapPanel>
                 <Grid Width="300" HorizontalAlignment="Left">
@@ -83,9 +81,6 @@
                 <TextBlock Style="{StaticResource Section}" Text="Badges" />
                 <StackPanel Orientation="Horizontal">
                     <ContentControl Style="{StaticResource Badge.Status}" Content="Загрузка" Margin="0,0,8,0" />
-                    <ContentControl Style="{StaticResource Badge.Confidence.High}" Content="Высокая" Margin="0,0,8,0" />
-                    <ContentControl Style="{StaticResource Badge.Confidence.Medium}" Content="Средняя" Margin="0,0,8,0" />
-                    <ContentControl Style="{StaticResource Badge.Confidence.Low}" Content="Низкая" />
                 </StackPanel>
 
                 <TextBlock Style="{StaticResource Section}" Text="Metric cells" />

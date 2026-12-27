@@ -25,7 +25,6 @@ public sealed record ProcessesRemainingQuestion(ImmutableArray<ProcessInstance> 
 public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore settings, IFileSystem files, ISafetyGuard guard,
     ICatalogRefresh catalog, IAnchorService anchors, IJournal journal, ILogger<CloseProcessesStep> log) : IUninstallStep
 {
-    private readonly WorkflowJournal _journal = new(journal, log);
     public const string StepId = "closeProcesses";
 
     /// <summary>BUG-047-01: the instance ended without (or before) our request — the goal is reached.</summary>
@@ -181,7 +180,7 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
             return "UnconfirmedExecutable";
         }
 
-        var verdict = guard.Evaluate(new TargetRequest.File(process.Path, PathInputKind.Literal, false), new SafetyContext { Index = index });
+        var verdict = guard.EvaluatePath(process.Path, PathInputKind.Literal, isDirectory: false, new SafetyContext { Index = index });
         if (!verdict.IsAllowed || verdict.Target is not FileSystemTarget file || verdict.TargetLink != TargetLinkKind.None)
         {
             return verdict.Rule?.ToCode() ?? "UnsafePath";
@@ -228,13 +227,13 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
             data["pid"] = process.Pid.ToString(CultureInfo.InvariantCulture);
         }
 
-        if (!await _journal.WriteAsync(new JournalEntry(JournalActionKind.ProcessClose, result)
+        if (!await journal.TryWriteAsync(new JournalEntry(JournalActionKind.ProcessClose, result)
         {
             OperationId = context.WorkflowId,
-            Program = WorkflowJournal.Describe(context.Program),
+            Program = context.Program.ForJournal(),
             Target = process is null ? null : new JournalTarget(JournalTargetType.FileSystem, process.Path),
             Data = data,
-        }).ConfigureAwait(false))
+        }, log).ConfigureAwait(false))
         {
             throw new InvalidOperationException("Cannot record process closure.");
         }

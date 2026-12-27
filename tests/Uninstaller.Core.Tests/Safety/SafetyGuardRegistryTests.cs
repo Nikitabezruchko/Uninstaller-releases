@@ -123,9 +123,7 @@ public sealed class SafetyGuardRegistryTests
         using var world = new GuardWorld();
 
         VerdictAssert.Allowed(world.Evaluate(new AssociationResetTarget(world.KeyPath(@"HKCU\Software\Classes\.txt"), "Discord.File")));
-        // F-009 FR-2: a target with an empty ProgId can't be created; the guard rejects the raw request before creating it (P-04 §3.3).
-        VerdictAssert.Rejected(world.Evaluate(new TargetRequest.AssociationReset(@"HKCU\Software\Classes\.txt", RegistryView.Registry64, "", PathInputKind.Literal)), SafetyRuleId.S04, SafetyReason.InvalidAssociationReset);
-        VerdictAssert.Rejected(world.Evaluate(new TargetRequest.AssociationReset(@"HKCU\Software\Classes\.txt", RegistryView.Registry64, "  ", PathInputKind.Literal)), SafetyRuleId.S04, SafetyReason.InvalidAssociationReset);
+        // F-009 FR-2: a target with an empty ProgId can't be created (FindingTargetTests).
         VerdictAssert.Rejected(world.Evaluate(new AssociationResetTarget(world.KeyPath(@"HKCU\Software\Discord\.txt"), "Discord.File")), SafetyRuleId.S04, SafetyReason.InvalidAssociationReset);
         VerdictAssert.Rejected(world.Evaluate(new AssociationResetTarget(world.KeyPath(@"HKCU\Software\Classes\.txt\OpenWithProgids"), "Discord.File")), SafetyRuleId.S04, SafetyReason.InvalidAssociationReset);
     }

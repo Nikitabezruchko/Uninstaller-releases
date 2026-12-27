@@ -9,14 +9,10 @@ internal static class EvidenceList
 
     /// <exception cref="ArgumentNullException"><paramref name="evidence"/> is null.</exception>
     /// <exception cref="ArgumentException">A null element, or the result is empty.</exception>
-    public static ImmutableArray<Evidence> Build(IEnumerable<Evidence> evidence, string paramName) =>
-        Append(ImmutableArray<Evidence>.Empty, evidence, paramName);
-
-    /// <summary>F-028 merge: <paramref name="existing"/> + new items, exact duplicates (<see cref="Evidence.Equals(Evidence?)"/>) collapsed.</summary>
-    public static ImmutableArray<Evidence> Append(ImmutableArray<Evidence> existing, IEnumerable<Evidence> evidence, string paramName)
+    public static ImmutableArray<Evidence> Build(IEnumerable<Evidence> evidence, string paramName)
     {
         ArgumentNullException.ThrowIfNull(evidence, paramName);
-        var builder = existing.ToBuilder();
+        var builder = ImmutableArray.CreateBuilder<Evidence>();
 
         // Linear search is fastest for the usual 1–3 items; a set takes over for big merges (P-04 review R1-4).
         HashSet<Evidence>? seen = null;

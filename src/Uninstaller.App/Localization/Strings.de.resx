@@ -688,6 +688,9 @@
   <data name="Flow.WaitingHintBackground" xml:space="preserve">
     <value>Das Deinstallationsprogramm arbeitet im Hintergrund, das kann einige Minuten dauern. Falls sein Fenster erscheint, schließen Sie die Entfernung dort ab</value>
   </data>
+  <data name="Flow.WaitingHintByHand" xml:space="preserve">
+    <value>Entfernen Sie das Spiel im geöffneten Launcher, danach geht es von selbst weiter</value>
+  </data>
   <data name="Flow.StopWaiting" xml:space="preserve">
     <value>Nicht länger warten</value>
   </data>
@@ -1052,7 +1055,7 @@
     <value>Der Datenträger ist voll</value>
   </data>
   <data name="Removal.Reason.HasDependents" xml:space="preserve">
-    <value>Andere laufende Dienste hängen von diesem Dienst ab</value>
+    <value>Andere Dienste hängen von diesem Dienst ab</value>
   </data>
   <data name="Removal.Reason.StopTimeout" xml:space="preserve">
     <value>Der Dienst wurde nicht innerhalb von 30 Sekunden beendet und daher nicht entfernt</value>

@@ -28,14 +28,11 @@ public sealed class ProgramListModel(ILocalizer l, Batch.BatchChecks? checks = n
 
     private readonly Dictionary<string, ProgramRowViewModel> _rows = new(StringComparer.Ordinal);
     private CatalogSnapshot _applied = CatalogSnapshot.Empty;
-    private ProgramQuery _query = ProgramQuery.Default;
 
     public RangeObservableCollection<ProgramRowViewModel> Rows { get; } = [];
 
     /// <summary>All programs of the catalog (rows exist for every one; what is visible is decided by the query, F-023), before the query.</summary>
     public int CatalogCount => _rows.Count;
-
-    public ProgramQuery Query => _query;
 
     public ProgramRowViewModel? Find(ProgramId id) => _rows.GetValueOrDefault(id.Value);
 
@@ -97,7 +94,6 @@ public sealed class ProgramListModel(ILocalizer l, Batch.BatchChecks? checks = n
     public ApplyResult Requery(ProgramQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        _query = query;
         var culture = l.Culture;
         var words = query.Words;
         var desired = new List<ProgramRowViewModel>(_rows.Count);

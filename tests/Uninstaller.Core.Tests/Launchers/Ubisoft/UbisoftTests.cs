@@ -150,9 +150,10 @@ public sealed class UbisoftTests
         world.Files.AddDirectory(@"C:\Games\Ubisoft\Foo");
         AddInstall(world, "3539", @"C:\Games\Ubisoft\Foo");
         var program = Merged(await world.LoadAsync(), "3539");
-        var method = new LauncherUninstallMethod(world.Hub, world.Files, new CountingStarter(), new MemoryJournal(), TestClock.Create(), new ListLogger<LauncherUninstallMethod>());
 
-        Assert.Equal(LauncherRemovalKind.Manual, method.RemovalKindOf(program));
+        var game = world.Hub.FindGame(program.Data.LauncherId!, program.Data.LauncherGameId!);
+
+        Assert.Equal(LauncherRemovalKind.Manual, game!.Removal!.Kind);
     }
 
     [Fact]

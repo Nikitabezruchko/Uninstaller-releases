@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
-using Uninstaller.App.Screens.Inspector;
 using Uninstaller.App.Services;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Uninstall;

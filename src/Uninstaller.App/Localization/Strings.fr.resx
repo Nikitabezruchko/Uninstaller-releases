@@ -688,6 +688,9 @@
   <data name="Flow.WaitingHintBackground" xml:space="preserve">
     <value>Le désinstallateur travaille en arrière-plan, cela peut prendre quelques minutes. Si sa fenêtre apparaît, terminez-y la suppression</value>
   </data>
+  <data name="Flow.WaitingHintByHand" xml:space="preserve">
+    <value>Supprimez le jeu dans le lanceur qui s'est ouvert, la suite se fera d'elle-même</value>
+  </data>
   <data name="Flow.StopWaiting" xml:space="preserve">
     <value>Ne plus attendre</value>
   </data>
@@ -1052,7 +1055,7 @@
     <value>Le disque est plein</value>
   </data>
   <data name="Removal.Reason.HasDependents" xml:space="preserve">
-    <value>D'autres services en cours d'exécution dépendent de ce service</value>
+    <value>D'autres services dépendent de ce service</value>
   </data>
   <data name="Removal.Reason.StopTimeout" xml:space="preserve">
     <value>Le service ne s'est pas arrêté en 30 secondes, il n'a donc pas été supprimé</value>

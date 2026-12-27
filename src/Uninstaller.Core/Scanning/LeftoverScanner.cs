@@ -86,7 +86,7 @@ public sealed class LeftoverScanner(
         }
 
         var context = new ScanContext(targets, [.. targets.All.Where(t => !excluded.Contains(t))], request.Index, request.Catalog, settings.Current);
-        var safety = new SafetyContext { Index = request.Index };
+        var safety = context.Safety;
         try
         {
             // 1. Providers.
@@ -245,6 +245,11 @@ public sealed class LeftoverScanner(
         try
         {
             verdict = guard.Evaluate(candidate.Target, safety);
+            if (verdict is { IsAllowed: true } && candidate.Target is ServiceTarget or ScheduledTaskTarget or FirewallRuleTarget)
+            {
+                // S-09: the file is kept for another program, so the service, the task or the rule that uses it is kept too.
+                verdict = candidate.ReferencedPaths.Select(p => guard.FindSharedUse(p, safety, isRecheck: false)).FirstOrDefault(v => v is not null) ?? verdict;
+            }
 
             // F-082 FR-8: a folder rejected ONLY because roots of other programs lie inside is kept as a container (element-wise).
             // Any other reason (S-03, S-13, S-19, "inside a foreign root") is never rescued; the second call is made only here.

@@ -4,7 +4,7 @@ using Uninstaller.Core.Safety;
 
 namespace Uninstaller.Core.Tests.Safety;
 
-/// <summary>F-008 S-19 (FR-8, FR-20): raw provider data through TargetRequest.</summary>
+/// <summary>F-008 S-19 (FR-8, FR-20): raw paths through EvaluatePath. Raw registry keys and identifiers: see PathNormalizerRejectionTests and FindingTargetTests, no target can be made of them.</summary>
 public sealed class SafetyGuardNormalizationTests
 {
     /// <summary>AC-8.</summary>
@@ -17,47 +17,21 @@ public sealed class SafetyGuardNormalizationTests
     {
         using var world = new GuardWorld();
 
-        var verdict = world.Evaluate(new TargetRequest.File(path, PathInputKind.Text, IsDirectory: true));
+        var verdict = world.EvaluatePath(path, isDirectory: true);
 
         VerdictAssert.Rejected(verdict, SafetyRuleId.S19, SafetyReason.NotNormalizable);
         Assert.Equal(expected, verdict.PathReason);
         Assert.Null(verdict.Target);
     }
 
-    /// <summary>AC-9.</summary>
-    [Theory]
-    [InlineData(@"HKCR\Discord")]
-    [InlineData(@"HKU\S-1-5-21-1\Software\X")]
-    public void RegistryKey_UnsupportedHive_IsRejected(string key)
-    {
-        using var world = new GuardWorld();
-
-        var verdict = world.Evaluate(new TargetRequest.RegistryKey(key, RegistryView.Registry64, PathInputKind.Text));
-
-        VerdictAssert.Rejected(verdict, SafetyRuleId.S19, SafetyReason.NotNormalizable);
-        Assert.Equal(PathRejectReason.UnsupportedForm, verdict.PathReason);
-    }
-
-    /// <summary>AC-10, FR-20.</summary>
+    /// <summary>A path that normalizes is judged exactly like the target (FR-8): the allowed target carries the canonical path.</summary>
     [Fact]
-    public void EmptyIdentifiers_AreRejected_NamedServiceIsAllowed()
+    public void NormalizablePath_IsEvaluatedAsTarget()
     {
         using var world = new GuardWorld();
 
-        VerdictAssert.Rejected(world.Evaluate(new TargetRequest.Service("")), SafetyRuleId.S19, SafetyReason.EmptyIdentifier);
-        VerdictAssert.Rejected(world.Evaluate(new TargetRequest.ScheduledTask("   ")), SafetyRuleId.S19, SafetyReason.EmptyIdentifier);
-        VerdictAssert.Rejected(world.Evaluate(new TargetRequest.FirewallRule(" ")), SafetyRuleId.S19, SafetyReason.EmptyIdentifier);
-        VerdictAssert.Allowed(world.Evaluate(new TargetRequest.Service("DiscordSvc")));
-    }
-
-    /// <summary>A request that normalizes is judged exactly like the target (FR-8): the allowed target carries the canonical path.</summary>
-    [Fact]
-    public void NormalizableRequest_IsEvaluatedAsTarget()
-    {
-        using var world = new GuardWorld();
-
-        var allowed = world.Evaluate(new TargetRequest.File(@"%APPDATA%\Discord\", PathInputKind.Text, IsDirectory: true));
-        var rejected = world.Evaluate(new TargetRequest.File(@"%windir%\System32", PathInputKind.Text, IsDirectory: true));
+        var allowed = world.EvaluatePath(@"%APPDATA%\Discord\", isDirectory: true);
+        var rejected = world.EvaluatePath(@"%windir%\System32", isDirectory: true);
 
         VerdictAssert.Allowed(allowed);
         Assert.Equal(world.File(@"C:\Users\u\AppData\Roaming\Discord", isDirectory: true), allowed.Target);

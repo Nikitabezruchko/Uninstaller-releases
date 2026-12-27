@@ -161,6 +161,15 @@ public sealed class FakeRegistry : IRegistry
     }
 
     /// <summary>
+    /// The control sets as Windows has them: the settings lie in SYSTEM\ControlSet00N, the number in use is in SYSTEM\Select, and
+    /// SYSTEM\CurrentControlSet is only a link (Foreign: nothing goes through it). Not logged.
+    /// </summary>
+    public FakeRegistry AddControlSet(int number = 1) =>
+        AddValue(RegistryHive.LocalMachine, RegistryView.Registry64, @"SYSTEM\Select", "Current", RegistryValue.DWord((uint)number))
+            .AddKey(RegistryHive.LocalMachine, RegistryView.Registry64, $@"SYSTEM\ControlSet{number:D3}")
+            .AddLink(RegistryHive.LocalMachine, RegistryView.Registry64, @"SYSTEM\CurrentControlSet", $@"\Registry\Machine\SYSTEM\ControlSet{number:D3}");
+
+    /// <summary>
     /// Replaces an existing ordinary key (with its whole subtree) by a link to target — models a race by another process between
     /// a check and an action (S-14, F-008 AC-43). Not logged.
     /// </summary>

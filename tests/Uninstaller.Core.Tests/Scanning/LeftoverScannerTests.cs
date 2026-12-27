@@ -108,6 +108,28 @@ public sealed class LeftoverScannerTests
         Assert.Contains(@"C:\Windows\System32\foo.dll", entry.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>S-09: a service, a task and a firewall rule stay with a file that another program needs.</summary>
+    [Theory]
+    [InlineData(Foo, 1, 3)]
+    [InlineData(Foo, 2, 0)]
+    [InlineData(@"E:\Apps\Foo", 1, 3)]
+    [InlineData(@"E:\Apps\Foo", 2, 0)] // P-87: the file itself is refused by S-12 first
+    public async Task S09_WhatUsesASharedFile_IsNotProposed(string root, int counter, int found)
+    {
+        using var world = new ScanWorld();
+        world.Anchors.System.Environment.AddVolume(@"E:\", VolumeKind.Fixed, "exFAT");
+        world.Anchors.Add("foo", "Foo", root);
+        var exe = $@"{root}\svc.exe";
+        world.Anchors.System.Registry.AddValue(RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\Microsoft\Windows\CurrentVersion\SharedDLLs", exe, RegistryValue.DWord((uint)counter));
+        var file = world.File(exe, "foo");
+        Candidate Uses(FindingTarget target, FindingGroup group) => new(target, group, file.Evidence, [((FileSystemTarget)file.Target).Path]);
+
+        var result = await world.ScanAsync(await world.CaptureAsync("foo"), new TestProvider("a", Uses(new ServiceTarget("FooSvc"), FindingGroup.Services),
+            Uses(new ScheduledTaskTarget(@"\Foo"), FindingGroup.Tasks), Uses(new FirewallRuleTarget("Foo"), FindingGroup.Firewall)));
+
+        Assert.Equal(found, result.Findings.Length);
+    }
+
     [Fact]
     public async Task AC07_GuardThrowsOnOneCandidate_RejectedOthersKeptErrorLogged()
     {

@@ -1,9 +1,7 @@
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Findings;
-using Uninstaller.Core.Scanning;
 using Uninstaller.Core.Scanning.Providers;
 using Uninstaller.Testing;
-using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.Core.Tests.Scanning.Providers;
 

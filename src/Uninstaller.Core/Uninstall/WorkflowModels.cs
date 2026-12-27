@@ -45,7 +45,7 @@ public abstract record WorkflowEvent;
 
 public sealed record StepStateChanged(WorkflowStep Step, StepState State) : WorkflowEvent;
 
-public sealed record UninstallerWaiting(TimeSpan Elapsed, bool? HasWindow = null) : WorkflowEvent;
+public sealed record UninstallerWaiting(TimeSpan Elapsed, bool? HasWindow = null, bool ByHand = false) : WorkflowEvent;
 
 public sealed record ScanProgressed(ScanProgress Progress) : WorkflowEvent;
 

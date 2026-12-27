@@ -22,7 +22,7 @@ public sealed class StoreBrokenAggregationTests
         };
         var source = new FakeProgramSource("store") { Records = [new ProgramRecord(new ProgramId("pfn:Offline_abc"), "store", null, 0, data, [])] };
         var checker = new InstallPathChecker(new PathNormalizer(system.Environment, system.FileSystem), system.Environment, system.FileSystem, new ListLogger<InstallPathChecker>());
-        Assert.Equal(InstallPathState.NotVerified, checker.Check(data)); // precondition: the built-in alone says "not verified"
+        Assert.Equal(InstallPathState.NotVerified, checker.CreateSession().Check(data)); // precondition: the built-in alone says "not verified"
         var catalog = new ProgramCatalog([source], [], [new BuiltInProgramClassifier(), new StoreProgramClassifier()], checker, TestClock.Create(), new ListLogger<ProgramCatalog>());
 
         await catalog.LoadAsync(CancellationToken.None);

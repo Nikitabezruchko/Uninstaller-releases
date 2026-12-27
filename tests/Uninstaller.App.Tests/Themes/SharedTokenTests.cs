@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Effects;
 using Uninstaller.App.Tests.Ui;
 
 namespace Uninstaller.App.Tests.Themes;
@@ -26,7 +24,6 @@ public sealed class SharedTokenTests
     [InlineData("Text.InspectorTitle", 20, 600, "Brush.Text")]
     [InlineData("Text.BigNumber", 32, 700, "Brush.Text")]
     [InlineData("Text.ColumnHeader", 12, 600, "Brush.Sub")]
-    [InlineData("Text.MetricLabel", 12, 400, "Brush.Sub")]
     [InlineData("Text.MetricValue", 13, 600, "Brush.Text")]
     public void TextStyle_HasSizeWeightAndDynamicColor(string key, double size, int weight, string brushKey) => WpfHost.Run(() =>
     {
@@ -47,10 +44,10 @@ public sealed class SharedTokenTests
             "Size.Window.Width=1100 Size.Window.Height=720 Size.Window.MinWidth=1100 Size.Window.MinHeight=640 " +
             "Size.TitleBar.Height=32 Size.WindowButton.Width=34 Size.WindowButton.Height=26 Size.WindowButton.Icon=11 " +
             "Opacity.WindowButtonIcon=0.78 Opacity.WindowButtonIconHover=1 Size.Sidebar.Width=196 Size.Inspector.Width=316 " +
-            "Space.InspectorGap=10 Size.MenuItem.Height=32 Size.MenuItem.Icon=16 Size.MenuItem.CounterFont=12 " +
+            "Size.MenuItem.Height=32 Size.MenuItem.Icon=16 Size.MenuItem.CounterFont=12 " +
             "Size.Button.Height=30 Size.RoundButton.Width=48 Size.RoundButton.Height=36 Size.ActionButton.Height=44 " +
-            "Size.ActionColumn.Width=72 Size.DialogButton.Height=38 Size.DialogButton.MinWidth=96 Size.RowIcon=36 " +
-            "Space.RowGap=4 Size.Switch.Width=36 Size.Switch.Height=22 Size.Switch.Knob=18 Size.Modal.Width=480";
+            "Size.DialogButton.Height=38 Size.DialogButton.MinWidth=96 Size.RowIcon=36 " +
+            "Size.Switch.Width=36 Size.Switch.Height=22 Size.Switch.Knob=18 Size.Modal.Width=480";
         foreach (var pair in doubles.Split(' '))
         {
             var parts = pair.Split('=');

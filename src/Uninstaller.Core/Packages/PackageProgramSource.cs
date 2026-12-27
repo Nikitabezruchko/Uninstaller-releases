@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Uninstaller.Core.Anchors;
-using Uninstaller.Core.Launchers;
 using Uninstaller.Core.Programs;
 
 namespace Uninstaller.Core.Packages;

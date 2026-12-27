@@ -15,7 +15,7 @@ public sealed class FirewallReconcileRule(IFirewall firewall, ISystemEnvironment
     public bool AppliesTo(QuarantineItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return FirewallRestore.IsOurItem(item, environment);
+        return SlotCopy.IsOurItem(item, QuarantineItemKind.FirewallRule, environment);
     }
 
     public (QuarantineOutcome Outcome, string? ReasonCode)? Reconcile(QuarantineItem item, IFileSystem files)
@@ -27,8 +27,7 @@ public sealed class FirewallReconcileRule(IFirewall firewall, ISystemEnvironment
             return null;
         }
 
-        var copy = FirewallRestore.ReadCopy(item, QuarantineLayout.Join(QuarantineLayout.RecordFolderOf(item.ManifestPath), item.Slot!), files);
-        var validCopy = copy is not null && string.Equals(copy.Name, item.Source, StringComparison.Ordinal);
+        var validCopy = SlotCopy.Read(item, files, FirewallBackup.Decode) is { } copy && FirewallRestore.IsOfItem(copy, item);
 
         // The reconciliation is synchronous and runs on a background thread (QuarantineStore): the read cannot deadlock.
         // A SystemIoException ("cannot tell") goes up: TryReconcile leaves the item as it is.

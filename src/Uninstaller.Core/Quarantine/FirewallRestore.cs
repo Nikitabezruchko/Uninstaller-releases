@@ -21,39 +21,9 @@ internal static class FirewallRestore
     {
         var item = action.Item;
         var store = action.Store ?? throw new ArgumentException("A restore action is created by RestoreExecutor only.", nameof(action));
-        if (!IsOurItem(item, store))
+        if (SlotCopy.Open(item, QuarantineItemKind.FirewallRule, store, FirewallBackup.Decode, c => IsOfItem(c, item), out var copy) is { } unusable)
         {
-            return new(RestoreStatus.Corrupt, "InvalidMetadata");
-        }
-
-        FirewallRuleData? copy;
-        try
-        {
-            var slot = QuarantineLayout.Join(QuarantineLayout.RecordFolderOf(item.ManifestPath), item.Slot!);
-            if (store.Files.GetQuarantineSource(slot) is null)
-            {
-                return new(RestoreStatus.Missing, "MissingSlot");
-            }
-
-            copy = ReadCopy(item, slot, store.Files);
-        }
-        catch (SystemIoException e) when (e.Kind is IoErrorKind.LinkInPath or IoErrorKind.WrongEntryType)
-        {
-            return new(RestoreStatus.Corrupt, "UnsafeSlot");
-        }
-        catch (SystemIoException)
-        {
-            return new(RestoreStatus.Corrupt, "InvalidExport");
-        }
-
-        if (copy is null)
-        {
-            return new(RestoreStatus.Corrupt, "InvalidExport");
-        }
-
-        if (!string.Equals(copy.Name, item.Source, StringComparison.Ordinal))
-        {
-            return new(RestoreStatus.Corrupt, "InvalidMetadata"); // the copy is not the rule of the intent
+            return unusable;
         }
 
         // A copy that could not be recreated as it was (a package, authorized users, an unplain name) is never created.
@@ -126,34 +96,8 @@ internal static class FirewallRestore
         }
     }
 
-    /// <summary>The item is exactly what F-052 writes: kind, a firewall slot, the part on the system volume, a name.</summary>
-    internal static bool IsOurItem(QuarantineItem item, QuarantineStore store) => IsOurItem(item, store.Environment);
-
-    internal static bool IsOurItem(QuarantineItem item, ISystemEnvironment environment) =>
-        item.Kind == QuarantineItemKind.FirewallRule && item.Slot is { } slot && QuarantineLayout.IsValidSlot(slot)
-        && slot.StartsWith(QuarantineLayout.SlotFolder(QuarantineSlotKind.Firewall) + "\\", StringComparison.Ordinal)
-        && item.ValueName is null && !string.IsNullOrWhiteSpace(item.Source) && ServiceRestore.IsOnSystemVolume(item.RootPath, environment);
-
-    /// <summary>The copy in the slot if it reads as exactly what was written (size, schema); null otherwise.</summary>
-    internal static FirewallRuleData? ReadCopy(QuarantineItem item, string slotPath, IFileSystem files)
-    {
-        if (files.GetQuarantineSource(slotPath) is not { IsReparsePoint: false, IsDirectory: false })
-        {
-            return null;
-        }
-
-        byte[] content;
-        try
-        {
-            content = files.ReadAllBytes(slotPath);
-        }
-        catch (SystemIoException e) when (e.Kind == IoErrorKind.NotFound)
-        {
-            return null;
-        }
-
-        return content.LongLength != item.SizeBytes ? null : FirewallBackup.Decode(content);
-    }
+    /// <summary>The copy is the rule of the record; the case counts (rules that differ only in it may exist side by side).</summary>
+    internal static bool IsOfItem(FirewallRuleData copy, QuarantineItem item) => string.Equals(copy.Name, item.Source, StringComparison.Ordinal);
 
     /// <summary>S-03, S-13, S-05/S-06 for the program of the rule in the context of the restore; no list of programs — no write.</summary>
     private static RestoreOutcome? PathRejection(FirewallRuleData copy, RestoreAction action, QuarantineStore store)

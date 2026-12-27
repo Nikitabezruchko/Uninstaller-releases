@@ -249,9 +249,11 @@ public sealed class FileRestoreTests
     private sealed class RejectingGuard(ISafetyGuard inner, string fragment) : ISafetyGuard
     {
         public SafetyVerdict Evaluate(FindingTarget target, SafetyContext context) => inner.Evaluate(target, context);
-        public SafetyVerdict Evaluate(TargetRequest request, SafetyContext context) => inner.Evaluate(request, context);
+        public SafetyVerdict EvaluatePath(string path, PathInputKind inputKind, bool isDirectory, SafetyContext context) =>
+            inner.EvaluatePath(path, inputKind, isDirectory, context);
         public SafetyVerdict EvaluateContainer(FileSystemTarget folder, SafetyContext context) => inner.EvaluateContainer(folder, context);
         public SafetyVerdict ValidateQuarantineFolder(string candidate) => inner.ValidateQuarantineFolder(candidate);
+        public SafetyVerdict? FindSharedUse(NormalizedPath file, SafetyContext context, bool isRecheck) => inner.FindSharedUse(file, context, isRecheck);
         public SafetyVerdict Recheck(FindingTarget target, SafetyContext context) =>
             target is FileSystemTarget file && file.Path.Value.Contains(fragment, StringComparison.Ordinal)
                 ? SafetyVerdict.Reject(SafetyRuleId.S03, SafetyReason.ProtectedFolder, file.Path.Value)

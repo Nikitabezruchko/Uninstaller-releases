@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using Uninstaller.Core.Abstractions;
@@ -346,44 +347,51 @@ public sealed partial class WindowsFileSystem
     private static unsafe int TryList(SafeFileHandle directory, string display, out List<FileSystemEntry> children)
     {
         children = [];
-        var buffer = new byte[DirectoryBufferSize];
-        var infoClass = Native.FileFullDirectoryRestartInfo;
-        fixed (byte* start = buffer)
+        var buffer = ArrayPool<byte>.Shared.Rent(DirectoryBufferSize); // one search lists thousands of folders
+        try
         {
-            while (true)
+            var infoClass = Native.FileFullDirectoryRestartInfo;
+            fixed (byte* start = buffer)
             {
-                if (!Kernel32.GetFileInformationByHandleEx(directory, infoClass, start, (uint)buffer.Length))
-                {
-                    var error = Marshal.GetLastPInvokeError();
-                    if (error == Win32Error.NoMoreFiles)
-                    {
-                        break;
-                    }
-
-                    return error;
-                }
-
-                infoClass = Native.FileFullDirectoryInfo;
-                var offset = 0;
                 while (true)
                 {
-                    var entry = start + offset;
-                    var nameLength = *(uint*)(entry + 60);
-                    var name = new string((char*)(entry + 68), 0, (int)(nameLength / 2));
-                    if (name is not "." and not "..")
+                    if (!Kernel32.GetFileInformationByHandleEx(directory, infoClass, start, DirectoryBufferSize))
                     {
-                        children.Add(FromDirectoryInfo(directory, entry, name, Join(display, name)));
+                        var error = Marshal.GetLastPInvokeError();
+                        if (error == Win32Error.NoMoreFiles)
+                        {
+                            break;
+                        }
+
+                        return error;
                     }
 
-                    var next = *(uint*)entry;
-                    if (next == 0)
+                    infoClass = Native.FileFullDirectoryInfo;
+                    var offset = 0;
+                    while (true)
                     {
-                        break;
-                    }
+                        var entry = start + offset;
+                        var nameLength = *(uint*)(entry + 60);
+                        var name = new string((char*)(entry + 68), 0, (int)(nameLength / 2));
+                        if (name is not "." and not "..")
+                        {
+                            children.Add(FromDirectoryInfo(directory, entry, name, Join(display, name)));
+                        }
 
-                    offset += (int)next;
+                        var next = *(uint*)entry;
+                        if (next == 0)
+                        {
+                            break;
+                        }
+
+                        offset += (int)next;
+                    }
                 }
             }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
 
         children.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));

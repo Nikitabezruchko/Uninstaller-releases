@@ -9,7 +9,7 @@ namespace Uninstaller.Core.Programs.Refresh;
 /// <summary>
 /// F-026 / ADR-013: the single owner of <see cref="ProgramCatalog.RefreshAsync"/> runs — the first load, system change signals
 /// (debounced per source), F5/"Retry" and the auto-refresh setting. At most one run is active: until its sources are read newer
-/// requests only accumulate (F5 is refused); after that a newer request cancels it and the sources of the cancelled run are merged
+/// requests only accumulate (a second full one is refused); after that a newer request cancels it and the sources of the cancelled run are merged
 /// into the next one (null = all). Callers never wait for a run. All state is under one lock; handles are disposed outside it.
 /// </summary>
 public sealed class CatalogRefreshCoordinator(
@@ -66,7 +66,7 @@ public sealed class CatalogRefreshCoordinator(
         public bool SourcesRead { get; set; }
     }
 
-    /// <summary>A full re-read whose sources are still being read (the F5 indicator).</summary>
+    /// <summary>A full re-read is asked for and its sources are not read yet (the F5 indicator).</summary>
     public bool IsRefreshing
     {
         get
@@ -93,7 +93,7 @@ public sealed class CatalogRefreshCoordinator(
     /// <summary>Raised on a pool thread.</summary>
     public event EventHandler? IsRefreshingChanged;
 
-    private bool IsRefreshingCore => _run is { Ids: null, SourcesRead: false };
+    private bool IsRefreshingCore => _pendingAll || _run is { Ids: null, SourcesRead: false };
 
     /// <summary>Does not block: subscribes (when the setting is on) and requests the first full load.</summary>
     public void Start() => Locked(() =>
@@ -124,13 +124,13 @@ public sealed class CatalogRefreshCoordinator(
         Request(null);
     });
 
-    /// <summary>F5 / "Retry": a full re-read. False — ignored, because the sources of the active run are being read.</summary>
+    /// <summary>F5 / "Retry": a full re-read, after the background read of a single source if there is one. False — ignored: see <see cref="IsRefreshing"/>.</summary>
     public bool RefreshAll()
     {
         var accepted = false;
         Locked(() =>
         {
-            if (_disposed || _run is { SourcesRead: false })
+            if (_disposed || IsRefreshingCore)
             {
                 return;
             }

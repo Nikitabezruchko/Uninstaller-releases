@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
+using Uninstaller.App.Screens.Quarantine;
 using Uninstaller.App.Tests.Ui;
 using Uninstaller.Testing;
 
@@ -85,7 +86,7 @@ public sealed class DialogServiceTests
         var service = Service();
         DialogViewModel<DialogAck> message = new MessageDialogViewModel(_l, DialogSeverity.Info, "t", "m");
         DialogViewModel<DialogAck> confirm = Confirm();
-        var choice = new ChoiceDialogViewModel<int>(_l, "t", "m", [new(1, "A", IsPrimary: true), new(2, "B")]);
+        var choice = new QuarantineResultDialogViewModel("t", "m", DialogSeverity.Info, [], "Close", "Keep both", "Retry");
 
         var results = new List<Task>
         {
@@ -102,7 +103,7 @@ public sealed class DialogServiceTests
         _ui.RunAll();
         Assert.Null(await Completed((Task<DialogAck?>)results[0]));
         Assert.Null(await Completed((Task<DialogAck?>)results[1]));
-        Assert.Null(await Completed((Task<Choice<int>?>)results[2]));
+        Assert.Null(await Completed((Task<Choice<QuarantineResultAction>?>)results[2]));
     }
 
     [Fact]

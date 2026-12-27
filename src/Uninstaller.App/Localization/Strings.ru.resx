@@ -688,6 +688,9 @@
   <data name="Flow.WaitingHintBackground" xml:space="preserve">
     <value>Деинсталлятор работает в фоне, это может занять несколько минут. Если появится его окно, завершите удаление в нём</value>
   </data>
+  <data name="Flow.WaitingHintByHand" xml:space="preserve">
+    <value>Удалите игру в открывшемся лаунчере, дальше всё продолжится само</value>
+  </data>
   <data name="Flow.StopWaiting" xml:space="preserve">
     <value>Перестать ждать</value>
   </data>
@@ -1046,7 +1049,7 @@
     <value>Диск заполнен</value>
   </data>
   <data name="Removal.Reason.HasDependents" xml:space="preserve">
-    <value>От этой службы зависят другие работающие службы</value>
+    <value>От этой службы зависят другие службы</value>
   </data>
   <data name="Removal.Reason.StopTimeout" xml:space="preserve">
     <value>Служба не остановилась за 30 секунд, поэтому не удалена</value>

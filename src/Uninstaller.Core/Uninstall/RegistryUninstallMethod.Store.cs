@@ -138,11 +138,11 @@ public sealed partial class RegistryUninstallMethod
         AddPackage(data, program);
         var started = new JournalEntry(JournalActionKind.UninstallerStarted, JournalResult.Ok)
         {
-            Program = Describe(program),
+            Program = program.ForJournal(),
             OperationId = initial.OperationId,
             Data = data,
         };
-        if (!await WriteAsync(started).ConfigureAwait(false))
+        if (!await journal.TryWriteAsync(started, log).ConfigureAwait(false))
         {
             return initial with { Outcome = NativeOutcome.StartFailed, Reason = NativeReason.JournalUnavailable, EntryGone = false };
         }

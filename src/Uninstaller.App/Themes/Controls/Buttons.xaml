@@ -139,11 +139,4 @@
         <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.RoundButton}" />
         <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.RoundButton}" />
     </Style>
-    <Style x:Key="Button.Go.Icon" TargetType="Button" BasedOn="{StaticResource Button.Go}">
-        <Setter Property="Width" Value="{DynamicResource Size.RoundButton.Width}" />
-        <Setter Property="Height" Value="{DynamicResource Size.RoundButton.Height}" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="controls:Frost.CornerRadius" Value="{DynamicResource Radius.RoundButton}" />
-        <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus.RoundButton}" />
-    </Style>
 </ResourceDictionary>

@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
-using Uninstaller.App.Screens.Inspector;
 using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
 using Uninstaller.Core.Programs;
@@ -80,6 +79,11 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
     [NotifyPropertyChangedFor(nameof(WaitingHint))]
     private bool _isUninstallerInBackground;
 
+    /// <summary>F-068 FR-8: the launcher has no command for it, the user removes the game in the launcher.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitingHint))]
+    private bool _isRemovedByHand;
+
     [ObservableProperty]
     private string _scanText = string.Empty;
 
@@ -152,7 +156,8 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
 
     public string WaitingText => _l.Format("Flow.Waiting", _program.DisplayName);
 
-    public string WaitingHint => _l[IsUninstallerInBackground ? "Flow.WaitingHintBackground" : "Flow.WaitingHint"];
+    public string WaitingHint => _l[IsRemovedByHand ? "Flow.WaitingHintByHand"
+        : IsUninstallerInBackground ? "Flow.WaitingHintBackground" : "Flow.WaitingHint"];
 
     public bool IsWorking => Stage == FlowStage.Working;
 
@@ -280,7 +285,6 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
             var response = await _dialogs.ShowAsync(processPrompt, ct).ConfigureAwait(false);
             return response is null ? question.Conservative : (TAnswer)(object)response.Value;
         }
-
 
         if (question is PermanentDeleteQuestion permanent)
         {
@@ -456,6 +460,7 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
     /// <summary>A window counts at once, its absence only after a while: windows open late and replace one another.</summary>
     private void TrackWindow(UninstallerWaiting waiting)
     {
+        IsRemovedByHand = waiting.ByHand;
         if (waiting.HasWindow != false)
         {
             _noWindowSince = null;
@@ -473,6 +478,7 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
         {
             _noWindowSince = null;
             IsUninstallerInBackground = false;
+            IsRemovedByHand = false;
         }
 
         var stage = step.Kind switch
@@ -520,10 +526,10 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
             _log.LogError(e, "The uninstall of {Program} failed.", _program.Id);
         }
     }
+
     /// <summary>A complete search that found nothing: the screen of the leftovers would only ask for one more press. An incomplete
     /// search and skipped findings are still shown.</summary>
     private bool NothingToChoose(WorkflowScan scan) => scan.ShownFor(_showOtherPrograms).IsEmpty && scan.Result.Status == Core.Scanning.ScanStatus.Completed;
-
 
     private void ShowResults(WorkflowScan scan)
     {

@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using Uninstaller.Core.Abstractions;
-using Uninstaller.Core.Findings;
 using Uninstaller.Core.Paths;
 using Uninstaller.Core.Quarantine;
 
@@ -72,9 +71,6 @@ internal static partial class StartupLocations
         return s.Count == i + CurrentVersion.Length + 1 && Same(s, i, CurrentVersion)
             && (s[^1].Equals("Run", StringComparison.OrdinalIgnoreCase) || s[^1].Equals("RunOnce", StringComparison.OrdinalIgnoreCase));
     }
-
-    /// <summary>The mark kind of the finding's target when it is a value of a StartupApproved key; else null.</summary>
-    public static StartupMarkKind? MarkKindOf(FindingTarget target) => target is RegistryValueTarget v ? MarkKindOf(v.Key) : null;
 
     /// <summary>
     /// FR-1: the ONE executable of a command line, or null. The value is REG_SZ (no '%': never expanded, S-19) or REG_EXPAND_SZ (expanded

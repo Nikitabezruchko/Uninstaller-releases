@@ -6,6 +6,30 @@ namespace Uninstaller.Platform.Firewall;
 internal static class FirewallSources
 {
     private const string NameField = "Name=";
+    private const string GroupPolicyStore = @"SOFTWARE\Policies\Microsoft\WindowsFirewall\FirewallRules";
+
+    // Below the control set in use.
+    private const string LocalStore = @"Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules";
+    private const string DeviceManagerStore = @"Services\SharedAccess\Parameters\FirewallPolicy\Mdm\FirewallRules";
+
+    /// <summary>The names of the local store and of every policy store. Null = that store cannot be proved, also when it is not known
+    /// which control set is in use.</summary>
+    public static (HashSet<string>? Local, List<HashSet<string>?> Policy) ReadStores(IRegistry registry, CancellationToken ct)
+    {
+        HashSet<string>? InUse(string store)
+        {
+            try
+            {
+                return NamesOf(registry, ControlSet.Path(registry, store), ct);
+            }
+            catch (SystemIoException)
+            {
+                return null;
+            }
+        }
+
+        return (InUse(LocalStore), [NamesOf(registry, GroupPolicyStore, ct), InUse(DeviceManagerStore)]);
+    }
 
     /// <summary>The names of the rules of one store (the "Name=" field of every value). Null = the store cannot be proved (unreadable, a link,
     /// or a value with more than one "Name=" field — free text such as a description could forge a name). A missing store is an empty set.</summary>

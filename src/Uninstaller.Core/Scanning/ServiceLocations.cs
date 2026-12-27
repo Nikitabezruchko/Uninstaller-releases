@@ -7,8 +7,9 @@ using Uninstaller.Core.Paths;
 
 namespace Uninstaller.Core.Scanning;
 
-/// <summary>The fresh program index of a removal run and the S-06 resolver built on it (F-050).</summary>
-internal sealed record ServiceChecks(ForeignInstallIndex Index, OwnershipResolver Resolver);
+/// <summary>The fresh program index of a removal run and the S-06 resolver built on it (F-050). <paramref name="IsShared"/>: the file is kept
+/// for another program (S-09), so whatever starts it stays too.</summary>
+internal sealed record ServiceChecks(ForeignInstallIndex Index, OwnershipResolver Resolver, Func<NormalizedPath, bool> IsShared);
 
 /// <summary>
 /// F-032: ONE definition of how the start command of a service is read and how its ownership is re-confirmed (FR-5), so the search and
@@ -39,7 +40,7 @@ internal static class ServiceLocations
     /// <summary>
     /// The ownership checks of F-050 FR-1 on ONE read of the service (the fresh index of the run): the command is still byte-equal to
     /// the one of the finding and of an own-process service, its exe is no Windows file (S-03), binds to the owner, is no link nor behind
-    /// one (S-13), has no foreign owner (S-05) and no other program claims it or the paths of its arguments (S-06).
+    /// one (S-13), has no foreign owner (S-05), is not shared (S-09) and no other program claims it or the paths of its arguments (S-06).
     /// Null = still ours; otherwise the reason code. Never throws for a normal refusal; "cannot tell" is "CheckFailed".
     /// </summary>
     public static string? Check(Finding finding, ServiceKind kind, string? command, ServiceChecks checks, IFileSystem files,
@@ -87,6 +88,11 @@ internal static class ServiceLocations
         if (references.Any(p => checks.Index.GetOwners(p).Programs.Any(o => o.Target is not null && o.Target != finding.Owner)))
         {
             return "S-05";
+        }
+
+        if (references.Any(checks.IsShared))
+        {
+            return "S-09";
         }
 
         return checks.Resolver.FindConflicts(new ServiceTarget(service.ServiceName), finding.Confidence, references).IsEmpty ? null : "S-06";
@@ -139,29 +145,11 @@ internal static class ServiceLocations
             return "S-05"; // a remaining program owns the exe or a path it mentions: the anti-cheat is not "shared leftovers" any more
         }
 
+        if (references.Any(checks.IsShared))
+        {
+            return "S-09";
+        }
+
         return checks.Resolver.FindConflicts(new ServiceTarget(service.ServiceName), finding.Confidence, references).IsEmpty ? null : "S-06";
-    }
-
-    /// <summary>FR-5, S-14: does the ownership still hold? The service is read again; it must exist and pass <see cref="Check"/>
-    /// (same command, own-process, S-03/S-05/S-06 on the given FRESH index). Any change, disappearance or read failure means "not confirmed".</summary>
-    public static async Task<bool> ReconfirmAsync(IServiceManager services, IFileSystem files, ISystemEnvironment environment,
-        PathNormalizer normalizer, ForeignInstallIndex index, Finding finding, ILogger log, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(finding);
-        if (finding.Target is not ServiceTarget service)
-        {
-            return false;
-        }
-
-        try
-        {
-            return await services.GetConfigurationAsync(service.ServiceName, ct).ConfigureAwait(false) is { } fresh
-                && Check(finding, fresh.Kind, fresh.BinaryPath, new ServiceChecks(index, new OwnershipResolver(index, [])), files, environment, normalizer, log) is null;
-        }
-        catch (SystemIoException e)
-        {
-            log.LogInformation(e, "Leftovers (services): service '{Name}' cannot be read again ({Kind}); the ownership is not confirmed.", service.ServiceName, e.Kind);
-            return false;
-        }
     }
 }

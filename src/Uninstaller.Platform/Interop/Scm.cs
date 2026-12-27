@@ -81,7 +81,6 @@ internal static unsafe partial class Scm
     public const uint AccessReadControl = 0x00020000;
     public const uint DaclSecurityInformation = 0x00000004;
     public const int ControlStop = 1;
-    public const uint StateActive = 1;
     public const uint StateStopped = 1;
     public const uint AcceptStop = 1;
     public const int InfoLevelStatusProcess = 0;

@@ -33,10 +33,15 @@ internal static class ServiceQuarantine
     /// <summary>FR-3: the stop must be confirmed within this time.</summary>
     public static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>FR-4: how long the service is looked for after the deletion. Windows takes the record away in the background.</summary>
+    public static readonly TimeSpan GoneTimeout = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan GonePoll = TimeSpan.FromMilliseconds(200);
+
     /// <param name="validate">The ownership checks on a FRESH read (S-03, S-05, S-06, S-14); null = still ours, else the reason code.</param>
     public static async Task<ServiceQuarantineResult> RunAsync(
         QuarantineSession session, IServiceManager services, IFileSystem files, string name,
-        Func<ServiceDetails, string?> validate, TimeSpan stopTimeout)
+        Func<ServiceDetails, string?> validate, TimeSpan stopTimeout, TimeSpan goneTimeout)
     {
         // 1. Read and check (FR-1, FR-3): reads only.
         ServiceDetails? first;
@@ -54,7 +59,7 @@ internal static class ServiceQuarantine
                 return new(ServiceQuarantineStatus.Refused, refusal);
             }
 
-            dependents = await services.GetActiveDependentsAsync(name, CancellationToken.None).ConfigureAwait(false);
+            dependents = await services.GetDependentsAsync(name, CancellationToken.None).ConfigureAwait(false);
         }
         catch (SystemIoException e)
         {
@@ -136,10 +141,16 @@ internal static class ServiceQuarantine
                 return Complete(session, item, QuarantineOutcome.Moved, null, ServiceQuarantineStatus.Absent, null, stopped);
             }
 
-            var changed = current.State != ServiceRunState.Stopped || current.MarkedForDeletion
+            if (current.MarkedForDeletion)
+            {
+                // Somebody else deleted it while we worked: it will disappear, so no outcome line, for the same reason as in step 7.
+                return new(ServiceQuarantineStatus.Failed, "MarkedForDeletion", stopped);
+            }
+
+            var changed = current.State != ServiceRunState.Stopped
                 || !ServiceBackup.Encode(current with { State = first.State }).AsSpan().SequenceEqual(bytes);
             var code = changed ? "ObjectChanged" : validate(current) is { } recheck ? recheck : null;
-            if (code is null && (await services.GetActiveDependentsAsync(name, CancellationToken.None).ConfigureAwait(false)).Count > 0)
+            if (code is null && (await services.GetDependentsAsync(name, CancellationToken.None).ConfigureAwait(false)).Count > 0)
             {
                 code = "HasDependents";
             }
@@ -165,28 +176,33 @@ internal static class ServiceQuarantine
                 e.Kind == IoErrorKind.AccessDenied ? "AccessDenied" : "DeleteFailed", stopped);
         }
 
-        // 7. The outcome (FR-4): confirmed by reading. "Marked for deletion" is not "gone".
-        ServiceDetails? after;
-        try
+        // 7. The outcome (FR-4): only "gone", read from the system, is an outcome. The call succeeded, so the service will disappear: at once,
+        // when the last handle of it is closed, or at the restart. "Not removed" must never be recorded now: the copy could not be put back then.
+        var waiting = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
         {
-            after = await services.GetDetailsAsync(name, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (SystemIoException)
-        {
-            // Cannot tell: no outcome line — the reconciliation at the next start reads the system and decides (FR-4).
-            return new(ServiceQuarantineStatus.Failed, "CheckFailed", stopped);
-        }
+            try
+            {
+                if (await services.GetDetailsAsync(name, CancellationToken.None).ConfigureAwait(false) is null)
+                {
+                    return Complete(session, item, QuarantineOutcome.Moved, null, ServiceQuarantineStatus.Quarantined, null, stopped);
+                }
+            }
+            catch (SystemIoException)
+            {
+                // Cannot tell: no outcome line — the reconciliation at the next start reads the system and decides (FR-4).
+                return new(ServiceQuarantineStatus.Failed, "CheckFailed", stopped);
+            }
 
-        if (after is { MarkedForDeletion: true })
-        {
-            // "Marked for deletion" is NOT gone (FR-3). No outcome line: the item stays incomplete, and the reconciliation at every
-            // start writes "in quarantine" once the service has really disappeared (the copy stays restorable), never before.
-            return new(ServiceQuarantineStatus.Failed, "MarkedForDeletion", stopped);
-        }
+            if (waiting.Elapsed >= goneTimeout)
+            {
+                // No outcome line: the item stays incomplete, and the reconciliation at every start writes "in quarantine" once the service
+                // has really disappeared (the copy stays restorable), never before.
+                return new(ServiceQuarantineStatus.Failed, "MarkedForDeletion", stopped);
+            }
 
-        return after is null
-            ? Complete(session, item, QuarantineOutcome.Moved, null, ServiceQuarantineStatus.Quarantined, null, stopped)
-            : Finish(session, item, QuarantineReasons.ServiceStillPresent, "DeleteFailed", stopped);
+            await Task.Delay(GonePoll, CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Eligibility (FR-1, FR-3, AC-2) and the ownership checks on one read. Null = may go on.</summary>

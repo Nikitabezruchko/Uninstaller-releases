@@ -94,7 +94,7 @@ public sealed class EpicProviderTests
     }
 
     [Fact]
-    public async Task AC5_ManualMode_OpensTheLauncher_DoneWhileTheManifestIsThere_IsNotConfirmed()
+    public async Task AC5_ManualMode_OpensTheLauncher_TheManifestStays_IsNotConfirmed()
     {
         using var world = NewWorld();
         EpicFixture.AddManifest(world.World.System, "Foo", "Foo Game", @"D:\Games\Foo");
@@ -105,13 +105,7 @@ public sealed class EpicProviderTests
         var method = new LauncherUninstallMethod(world.Hub, world.Files, starter, new MemoryJournal(), time, new ListLogger<LauncherUninstallMethod>());
 
         var run = method.RunAsync(program, null, _ct);
-        await time.DriveAsync(run, second =>
-        {
-            if (second == 3)
-            {
-                    Assert.True(method.ConfirmDone());
-            }
-        }, _ct);
+        await time.DriveAsync(run, null, _ct);
 
         var result = await run;
 

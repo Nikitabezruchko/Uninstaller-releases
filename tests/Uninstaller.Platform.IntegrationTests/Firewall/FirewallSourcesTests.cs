@@ -39,6 +39,39 @@ public sealed class FirewallSourcesTests
         Assert.Null(FirewallSources.NamesOf(link, Store, Ct));
     }
 
+    /// <summary>P-86: on a real Windows the stores lie in a numbered control set, "CurrentControlSet" is a link that is never followed.</summary>
+    [Fact]
+    public void ReadStores_AreTheOnesOfTheControlSetInUse()
+    {
+        const string policy = @"Services\SharedAccess\Parameters\FirewallPolicy";
+        var registry = new FakeRegistry().AddControlSet(2);
+        foreach (var (store, name) in new[]
+        {
+            ($@"SYSTEM\ControlSet002\{policy}\FirewallRules", "Own"),
+            ($@"SYSTEM\ControlSet002\{policy}\Mdm\FirewallRules", "Managed"),
+            (@"SOFTWARE\Policies\Microsoft\WindowsFirewall\FirewallRules", "Company"),
+            ($@"SYSTEM\ControlSet001\{policy}\FirewallRules", "Old"),
+        })
+        {
+            registry.AddValue(RegistryHive.LocalMachine, RegistryView.Registry64, store, "{1}", RegistryValue.String("v2.31|Name=" + name));
+        }
+
+        var (local, policies) = FirewallSources.ReadStores(registry, Ct);
+
+        Assert.Equal([FirewallRuleSource.Local, FirewallRuleSource.Policy, FirewallRuleSource.Policy, FirewallRuleSource.Unknown],
+            new[] { "Own", "Managed", "Company", "Old" }.Select(n => FirewallSources.SourceOf(n, local, policies)));
+    }
+
+    [Fact]
+    public void ReadStores_ControlSetInUseIsNotKnown_NoRuleIsLocal()
+    {
+        var (local, policies) = FirewallSources.ReadStores(new FakeRegistry(), Ct);
+
+        Assert.Equal(FirewallRuleSource.Unknown, FirewallSources.SourceOf("Own", local, policies));
+        Assert.Null(local);
+        Assert.Contains(null, policies);
+    }
+
     [Fact]
     public void SourceOf_LocalOnlyIfLocalAndNoPolicy_EverythingDoubtfulIsUnknownOrPolicy()
     {

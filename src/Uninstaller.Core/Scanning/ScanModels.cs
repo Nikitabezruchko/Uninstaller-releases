@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Programs;
+using Uninstaller.Core.Safety;
 using Uninstaller.Core.Settings;
 
 namespace Uninstaller.Core.Scanning;
@@ -20,6 +21,7 @@ public sealed class ScanContext
         Index = index;
         Catalog = catalog;
         Settings = settings;
+        Safety = new SafetyContext { Index = index };
     }
 
     public RemovalTargets Targets { get; }
@@ -33,6 +35,10 @@ public sealed class ScanContext
     public CatalogSnapshot Catalog { get; }
 
     public AppSettings Settings { get; }
+
+    /// <summary>The guard context of this scan: every candidate is judged with it. A provider takes from it only the data S-09 needs as
+    /// well, so that one search reads them once; another scan and the removal have their own (S-14).</summary>
+    internal SafetyContext Safety { get; }
 }
 
 /// <summary>Input of one scan (FR-1).</summary>

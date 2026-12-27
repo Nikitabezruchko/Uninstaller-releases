@@ -15,10 +15,12 @@ internal sealed class CountingStarter : IUnelevatedLauncher
 
     public UnelevatedStartResult Answer { get; set; } = new(UnelevatedStartState.Started);
 
+    public Exception? Failure { get; set; }
+
     public Task<UnelevatedStartResult> StartAsync(string executable, string arguments, CancellationToken ct)
     {
         Started.Add((executable, arguments));
-        return Task.FromResult(Answer);
+        return Failure is null ? Task.FromResult(Answer) : Task.FromException<UnelevatedStartResult>(Failure);
     }
 }
 
@@ -196,25 +198,6 @@ public sealed class LauncherUninstallMethodTests
     }
 
     [Fact]
-    public async Task AC14_DoneWithGoneMark_Removed_DoneWithPresentMark_Unconfirmed()
-    {
-        foreach (var (gone, expected) in new[] { (true, NativeOutcome.Removed), (false, NativeOutcome.Unconfirmed) })
-        {
-            _provider.Presence = n => n == 0 || !gone;
-            var program = Game("g1");
-            var method = Method();
-            var run = method.RunAsync(program, null, _ct);
-            while (!_starter.Started.Any() || !method.ConfirmDone())
-            {
-                await Task.Delay(1, _ct);
-            }
-
-            Assert.Equal(expected, (await run).Outcome);
-            _starter.Started.Clear();
-        }
-    }
-
-    [Fact]
     public async Task AC14_StopWaiting_ReturnsQuicklyAsWaitStopped_ProcessUntouched()
     {
         var program = Game("g1");
@@ -233,17 +216,22 @@ public sealed class LauncherUninstallMethodTests
         Assert.Equal(NativeOutcome.WaitStopped, result.Outcome);
     }
 
-    [Fact]
-    public async Task FR8_ManualMode_OpensTheLauncherWithoutArguments()
+    /// <summary>The user removes the game in the launcher: the screen must say so instead of pointing at an uninstaller window.</summary>
+    [Theory]
+    [InlineData(LauncherRemovalKind.Manual, "", true)]
+    [InlineData(LauncherRemovalKind.Command, "--uninstall g1", false)]
+    public async Task FR8_ManualMode_OpensTheLauncherWithoutArguments_AndSaysItIsByHand(LauncherRemovalKind kind, string arguments, bool byHand)
     {
         _provider.Presence = n => n < 1;
-        var program = Game("g1", new LauncherRemoval(LauncherRemovalKind.Manual));
+        var program = Game("g1", new LauncherRemoval(kind, ArgumentsTemplate: kind == LauncherRemovalKind.Command ? "--uninstall {id}" : null));
+        var progress = new List<UninstallerProgress>();
 
-        var result = await DriveAsync(Method().RunAsync(program, null, _ct));
+        var result = await DriveAsync(Method().RunAsync(program, new Uninstall.WorkflowFixture.SyncProgress<UninstallerProgress>(progress.Add), _ct));
 
         Assert.Equal(NativeOutcome.Removed, result.Outcome);
-        Assert.Equal([(Exe, "")], _starter.Started);
-        Assert.Equal(LauncherRemovalKind.Manual, Method().RemovalKindOf(program));
+        Assert.Equal([(Exe, arguments)], _starter.Started);
+        Assert.NotEmpty(progress);
+        Assert.All(progress, p => Assert.Equal(byHand, p.ByHand));
     }
 
     [Fact]
@@ -276,6 +264,75 @@ public sealed class LauncherUninstallMethodTests
         Assert.Empty(_starter.Started); // the launcher is not touched: the wait is F-044's (processes)
     }
 
+    /// <summary>"Check again" after the wait: the presence mark of the launcher decides, nothing is started, and unknown is never "removed".</summary>
+    [Theory]
+    [InlineData("gone", NativeOutcome.Removed, true)]
+    [InlineData("present", NativeOutcome.Unconfirmed, false)]
+    [InlineData("unreadable", NativeOutcome.Unconfirmed, false)]
+    public async Task CheckAgain_ThePresenceMarkDecides(string mark, NativeOutcome outcome, bool gone)
+    {
+        _provider.Presence = _ => mark switch
+        {
+            "gone" => false,
+            "present" => true,
+            _ => throw new SystemIoException(IoErrorKind.Busy, @"D:\Launcher\manifest"),
+        };
+        var previous = new NativeResult(Guid.NewGuid(), Game("g1"), NativeOutcome.Unconfirmed, TimeSpan.FromMinutes(15), false);
+
+        var result = await Method().RecheckAsync(previous, _ct);
+
+        Assert.Equal((outcome, gone), (result.Outcome, result.EntryGone));
+        Assert.Empty(_starter.Started);
+        Assert.Equal(previous.OperationId, Assert.Single(_journal.Entries).OperationId);
+    }
+
+    [Fact]
+    public async Task CheckAgain_OfAGameWithItsOwnUninstaller_GoesToF044()
+    {
+        var game = Game("g1", new LauncherRemoval(LauncherRemovalKind.NativeUninstaller));
+        var merged = game with { SourceId = "registry", LinkedKeys = ["HKLM\\K"], Registrations = [new ProgramData { DisplayName = "Game", KeyName = "K" }, game.Data] };
+        _native.RecheckAsync(Arg.Any<NativeResult>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<NativeResult>() with { Outcome = NativeOutcome.Removed });
+        var previous = new NativeResult(Guid.NewGuid(), merged, NativeOutcome.Unconfirmed, TimeSpan.Zero, false);
+
+        var result = await Method().RecheckAsync(previous, _ct);
+
+        Assert.Equal(NativeOutcome.Removed, result.Outcome);
+        Assert.Same(merged, result.Program);
+        await _native.Received(1).RecheckAsync(Arg.Is<NativeResult>(r => r.Program.Registrations.Length == 1), Arg.Any<CancellationToken>());
+        Assert.Equal(0, _provider.PresenceCalls);
+    }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, 5)]
+    public async Task LauncherDoesNotStart_StartFailedAtOnce_WithTheSystemCode(bool throws, int? code)
+    {
+        _starter.Failure = throws ? new InvalidOperationException("no shell") : null;
+        _starter.Answer = new UnelevatedStartResult(UnelevatedStartState.StartFailed, code);
+
+        var result = await Method().RunAsync(Game("g1"), null, _ct); // the clock stands still: there is no waiting
+
+        Assert.Equal((NativeOutcome.StartFailed, NativeReason.SystemError, code), (result.Outcome, result.Reason, result.SystemError));
+        Assert.False(result.EntryGone);
+        Assert.Equal(JournalActionKind.UninstallerFinished, _journal.Entries[^1].Kind);
+    }
+
+    /// <summary>F-058: what the dialog says must be what the run does — nothing certain is said about a game no successful scan knows.</summary>
+    [Fact]
+    public async Task Check_SaysTheReasonOfTheRun_AndNothingIsStarted()
+    {
+        var unknown = Game("g1") with { Data = new ProgramData { LauncherId = "test", LauncherGameId = "other", LauncherRole = LauncherRole.Game } };
+        var plain = new InstalledProgram(new ProgramId("reg:x"), "X", "registry", new ProgramData(), [], ProgramTraits.None, InstallPathState.NoPaths);
+
+        Assert.Equal(NativeReason.UnknownRegistration, (await Method().CheckAsync(unknown, _ct)).Reason);
+        Assert.Equal(NativeReason.UnsupportedSource, (await Method().CheckAsync(plain, _ct)).Reason);
+        Assert.Equal(NativeReason.InvalidGameId, (await Method().CheckAsync(Game("5; calc"), _ct)).Reason);
+        Assert.Equal(Exe, (await Method().CheckAsync(Game("g1"), _ct)).Executable);
+        _files.InjectFault(FakeFileSystemOperation.GetEntry, Exe, IoErrorKind.Busy, times: 2);
+        Assert.Equal(NativeReason.CheckError, (await Method().CheckAsync(Game("g1"), _ct)).Reason); // unreadable is not "no launcher"
+        Assert.Empty(_starter.Started);
+    }
+
     [Fact]
     public async Task OtherPrograms_AreNotOurs()
     {
@@ -301,12 +358,5 @@ public sealed class LauncherUninstallMethodTests
 
         Assert.Equal((NativeOutcome.NotFound, NativeReason.LauncherNotFound), (result.Outcome, result.Reason));
         Assert.Empty(_starter.Started);
-    }
-
-    [Fact]
-    public async Task R1_6_DoneBeforeTheWaitBegins_IsIgnored()
-    {
-        Assert.False(Method().ConfirmDone());
-        await Task.CompletedTask;
     }
 }

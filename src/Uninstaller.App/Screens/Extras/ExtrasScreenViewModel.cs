@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
-using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
 using Uninstaller.Core.LostPrograms;
 using Uninstaller.Core.WindowsComponents;

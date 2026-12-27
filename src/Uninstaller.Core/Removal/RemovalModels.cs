@@ -10,9 +10,6 @@ public sealed record RemovalPlan(RemovalTargets Targets, ImmutableArray<Finding>
     QuarantineMode Mode = QuarantineMode.Quarantine)
 {
     public PermanentDeleteConsent? Consent { get; init; }
-
-    /// <summary>F-056: the registry keys exactly as the user confirmed them. A key whose fresh snapshot differs is refused ("ObjectChanged"), not removed.</summary>
-    internal IReadOnlyDictionary<Paths.RegistryPath, RegistrySnapshot>? ExpectedKeys { get; init; }
 }
 
 /// <summary>PendingReboot (F-053): a busy file was asked to move into quarantine at the next boot; its bytes are not "moved" yet.

@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
-using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
 using Uninstaller.Core.Removal;
 using Uninstaller.Core.Quarantine;
@@ -386,56 +385,17 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         }
 
         var results = new List<(QuarantineItem Item, QuarantinePurgeItemResult Result)>();
-        var cancelled = false;
-        var stopped = false;
+        var end = PurgeEnd.Done;
         foreach (var (row, items) in records)
         {
-            var purged = false;
-            foreach (var item in items)
-            {
-                if (ct.IsCancellationRequested)
-                {
-                    cancelled = true;
-                    break;
-                }
-
-                ProgressText = _l.Format("Quarantine.Progress.Purge", results.Count, total);
-                ProgressValue = 100.0 * results.Count / total;
-                try
-                {
-                    var result = await _store.PurgeItemAsync(item, QuarantinePurgeReasons.Manual, ct);
-                    results.Add((item, result));
-                    purged |= result.IsPurged;
-                    if (result.StopsRun)
-                    {
-                        stopped = true;
-                        break;
-                    }
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    cancelled = true;
-                    break;
-                }
-            }
-
-            if (stopped)
-            {
-                break;
-            }
-
-            if (purged)
-            {
-                await _store.RemoveFinishedRecordAsync(row.Record.OperationId, CancellationToken.None);
-            }
-
-            if (cancelled)
+            end = await PurgeRecordAsync(row, items, results, total, ct);
+            if (end != PurgeEnd.Done)
             {
                 break;
             }
         }
 
-        await ReportPurgeAsync(_l["Quarantine.PurgeAll.Title"], results, cancelled, stopped);
+        await ReportPurgeAsync(_l["Quarantine.PurgeAll.Title"], results, end);
     });
 
     [RelayCommand(CanExecute = nameof(CanRemoveRecord))]
@@ -620,56 +580,74 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
 
     // ---- purge (FR-9) ----
 
+    private enum PurgeEnd
+    {
+        Done,
+
+        /// <summary>By the user, between two items.</summary>
+        Cancelled,
+
+        /// <summary>The store cannot record what it erases (S-18).</summary>
+        Stopped,
+    }
+
     private async Task PurgeLoopAsync(QuarantineRecordRow row, IReadOnlyList<QuarantineItem> targets, CancellationToken ct)
     {
         var results = new List<(QuarantineItem Item, QuarantinePurgeItemResult Result)>();
-        var cancelled = false;
-        var stopped = false;
-        foreach (var item in targets)
+        var end = await PurgeRecordAsync(row, targets, results, targets.Count, ct);
+        await ReportPurgeAsync(row.Name, results, end);
+    }
+
+    /// <summary>Erases the items of one record one by one; what was done is added to <paramref name="results"/>, whose count is the progress.</summary>
+    private async Task<PurgeEnd> PurgeRecordAsync(QuarantineRecordRow row, IReadOnlyList<QuarantineItem> items,
+        List<(QuarantineItem Item, QuarantinePurgeItemResult Result)> results, int total, CancellationToken ct)
+    {
+        var before = results.Count;
+        var end = PurgeEnd.Done;
+        foreach (var item in items)
         {
             if (ct.IsCancellationRequested)
             {
-                cancelled = true;
+                end = PurgeEnd.Cancelled;
                 break;
             }
 
-            ProgressText = _l.Format("Quarantine.Progress.Purge", results.Count, targets.Count);
-            ProgressValue = 100.0 * results.Count / targets.Count;
+            ProgressText = _l.Format("Quarantine.Progress.Purge", results.Count, total);
+            ProgressValue = 100.0 * results.Count / total;
             try
             {
                 var result = await _store.PurgeItemAsync(item, QuarantinePurgeReasons.Manual, ct);
                 results.Add((item, result));
                 if (result.StopsRun)
                 {
-                    stopped = true;
-                    break;
+                    return PurgeEnd.Stopped;
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                cancelled = true;
+                end = PurgeEnd.Cancelled;
                 break;
             }
         }
 
         // The shell of a record with nothing alive left goes with it (F-041 FR-6); the store decides from fresh data.
-        if (!stopped && results.Any(r => r.Result.IsPurged))
+        if (results.Skip(before).Any(r => r.Result.IsPurged))
         {
             await _store.RemoveFinishedRecordAsync(row.Record.OperationId, CancellationToken.None);
         }
 
-        await ReportPurgeAsync(row.Name, results, cancelled, stopped);
+        return end;
     }
 
     private async Task ReportPurgeAsync(
-        string name, List<(QuarantineItem Item, QuarantinePurgeItemResult Result)> results, bool cancelled, bool stopped)
+        string name, List<(QuarantineItem Item, QuarantinePurgeItemResult Result)> results, PurgeEnd end)
     {
         var counters = string.Join(" · ", results.GroupBy(r => r.Result.Status).OrderBy(g => g.Key)
             .Select(g => _l.Format("Quarantine.Result.Counter", _l.FormatEnum(g.Key), g.Count())));
         var freed = results.Sum(r => r.Result.FreedBytes);
-        var message = (cancelled ? _l["Quarantine.Result.Cancelled"] + " " : "") + (counters.Length == 0 ? _l["Quarantine.Result.None"] : counters)
+        var message = (end == PurgeEnd.Cancelled ? _l["Quarantine.Result.Cancelled"] + " " : "") + (counters.Length == 0 ? _l["Quarantine.Result.None"] : counters)
             + (freed > 0 ? " · " + _l.Format("Quarantine.Result.Freed", _l.FormatSize(freed)) : "");
-        if (stopped)
+        if (end == PurgeEnd.Stopped)
         {
             message += Environment.NewLine + _l["Quarantine.Result.PurgeStopped"];
         }
@@ -677,13 +655,13 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         var lines = results.Where(r => !r.Result.IsPurged).Select(r => new DialogDetail(
             _l.FormatEnum(r.Result.Status) + ": " + new QuarantineItemRow(r.Item, false, _l).SourceText,
             r.Result.Detail is { Length: > 0 } detail ? ReasonTexts.Of(_l, detail) : null)).ToList();
-        var bad = lines.Count > 0 || cancelled;
+        var bad = lines.Count > 0 || end == PurgeEnd.Cancelled;
         var dialog = new QuarantineResultDialogViewModel(
             _l["Quarantine.Result.PurgeTitle"], message, bad ? DialogSeverity.Warning : DialogSeverity.Info, Capped(lines), _l["Dialog.Close"]);
         if (!_closing)
         {
             await _dialogs.ShowAsync(dialog, CancellationToken.None);
-            if (!bad && !stopped && results.Count > 0)
+            if (!bad && end == PurgeEnd.Done && results.Count > 0)
             {
                 _notices?.Show(name + ": " + message);
             }

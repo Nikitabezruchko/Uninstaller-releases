@@ -157,19 +157,17 @@ public sealed class QaM3ScanSafetyTests
     // ---- P-04 R1-4 ----
 
     [Fact]
-    public async Task R1_4_HundredsOfEvidencesMergedIntoOneFinding_CollapsedAndFast()
+    public void R1_4_ThousandsOfEvidencesInOneFinding_CollapsedAndFast()
     {
         using var world = new ScanWorld();
-        world.Anchors.Add("a", "Alpha", $@"{Pf}\Alpha");
-        var targets = await world.CaptureAsync("a");
-        var finding = Finding.Create(world.File($@"{Pf}\Alpha\x.dll", "a"), targets.Primary, targets);
+        var target = world.File($@"{Pf}\Alpha\x.dll", "a").Target;
         var batch = Enumerable.Range(0, 2000).Select(i => ScanWorld.Evidence("a", Confidence.High, $"file{i}")).ToList();
 
         var watch = Stopwatch.StartNew();
-        finding = finding.WithMergedEvidence(batch).WithMergedEvidence(batch);
+        var candidate = new Candidate(target, FindingGroup.Files, batch.Concat(batch));
         watch.Stop();
 
-        Assert.Equal(2001, finding.Evidence.Count);
+        Assert.Equal(2000, candidate.Evidence.Count);
         Assert.True(watch.ElapsedMilliseconds < 1000, $"{watch.ElapsedMilliseconds} ms");
     }
 

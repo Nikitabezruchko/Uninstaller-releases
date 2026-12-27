@@ -58,7 +58,7 @@ internal sealed partial class WindowsTaskScheduler
         {
             folder = service.GetFolder(folderPath);
             task = folder.GetTask(name);
-            var definition = Define(task);
+            var definition = Define((object)task);
             var unrestorable = new List<string>();
             string xml = task.Xml;
 
@@ -78,7 +78,7 @@ internal sealed partial class WindowsTaskScheduler
             }
 
             int state = task.State;
-            return new ScheduledTaskDetails(definition, xml, sddl, AccountResolved(task), state is StateQueued or StateRunning, unrestorable);
+            return new ScheduledTaskDetails(definition, xml, sddl, AccountResolved((object)task), state is StateQueued or StateRunning, unrestorable);
         }
         catch (Exception e) when (IsComFailure(e) && e.HResult is HResultFileNotFound or HResultPathNotFound)
         {
@@ -90,20 +90,20 @@ internal sealed partial class WindowsTaskScheduler
         }
         finally
         {
-            Release(task);
-            Release(folder);
-            Release(service);
+            Release((object?)task);
+            Release((object?)folder);
+            Release((object)service);
         }
     }
 
     /// <summary>The account of the principal exists on this machine (a name or a SID that translates). Anything unclear is "no".</summary>
-    private static bool AccountResolved(dynamic task)
+    private static bool AccountResolved(object task)
     {
         dynamic? definition = null;
         dynamic? principal = null;
         try
         {
-            definition = task.Definition;
+            definition = ((dynamic)task).Definition;
             principal = definition.Principal;
             string? id = (string?)principal.UserId;
             if (string.IsNullOrWhiteSpace(id))
@@ -133,8 +133,8 @@ internal sealed partial class WindowsTaskScheduler
         }
         finally
         {
-            Release(principal);
-            Release(definition);
+            Release((object?)principal);
+            Release((object?)definition);
         }
     }
 
@@ -160,8 +160,8 @@ internal sealed partial class WindowsTaskScheduler
         }
         finally
         {
-            Release(folder);
-            Release(service);
+            Release((object?)folder);
+            Release((object)service);
         }
     }
 
@@ -183,7 +183,7 @@ internal sealed partial class WindowsTaskScheduler
             }
 
             // TASK_CREATE: an existing task is an error, never replaced. The principal comes from the XML; no password, nothing is run.
-            dynamic registered = folder.RegisterTask(name, xml, TaskCreate, null, null, LogonNone, securityDescriptor);
+            object registered = folder.RegisterTask(name, xml, TaskCreate, null, null, LogonNone, securityDescriptor);
             Release(registered);
             return TaskRegisterResult.Created;
         }
@@ -197,8 +197,8 @@ internal sealed partial class WindowsTaskScheduler
         }
         finally
         {
-            Release(folder);
-            Release(service);
+            Release((object?)folder);
+            Release((object)service);
         }
     }
 }

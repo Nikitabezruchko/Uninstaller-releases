@@ -237,6 +237,38 @@ public sealed class FirewallRemovalTests
         Assert.Empty(SlotFiles());
     }
 
+    /// <summary>F-055, P-77: the file quarantine is off — the copy of a removed rule is erased by the same run.</summary>
+    [Fact]
+    public async Task QuarantineOff_TheRuleGoes_ItsCopyIsErased()
+    {
+        AddRule();
+        var rule = RuleFinding();
+
+        var summary = await Executor().ExecuteAsync(new(_f.Targets, [rule], QuarantineMode.PermanentByUserChoice)
+        {
+            Consent = PermanentDeleteGate.TryConsent([rule], PermanentDeleteGate.Assess([rule], 1, quarantineDisabled: true), true,
+                PermanentDeleteGate.CaptureIdentities([rule], _f.Fs, withFolders: true)),
+        }, Index(), cancellationToken: Ct);
+
+        Assert.Equal(RemovalStatus.DeletedPermanently, summary.Items[0].Status);
+        Assert.True(Removed());
+        Assert.Empty(SlotFiles());
+    }
+
+    /// <summary>S-09: another program installed the same file, so what starts it is needed too.</summary>
+    [Fact]
+    public async Task S09_TheExeIsShared_NothingIsRemoved()
+    {
+        AddRule();
+        _f.Registry.AddValue(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Microsoft\Windows\CurrentVersion\SharedDLLs", Exe, RegistryValue.DWord(2));
+
+        var summary = await Run(null, RuleFinding());
+
+        Assert.Equal((RemovalStatus.Skipped, "S-09"), At(summary, 0));
+        Assert.False(Removed());
+        Assert.Null(await ItemAsync());
+    }
+
     [Fact]
     public async Task AC2_ExeNowClaimedByAnotherProgram_IsSkipped_S06_NotRemoved()
     {
@@ -415,6 +447,62 @@ public sealed class FirewallRemovalTests
     }
 
     [Fact]
+    public async Task AC2_TheRulesCannotBeReadBeforeTheRemove_IsNotRemoved()
+    {
+        AddRule();
+        _fw.OnDetails = (_, number) => _fw.ListFailure = number == 2 ? new SystemIoException(IoErrorKind.Other, "firewall") : null;
+
+        var summary = await Run(null, RuleFinding());
+
+        Assert.Equal((RemovalStatus.Failed, "CheckFailed"), At(summary, 0));
+        Assert.False(Removed());
+        _fw.ListFailure = null;
+        Assert.Equal(QuarantineItemState.Failed, (await ItemAsync())!.State);
+    }
+
+    /// <summary>"Cannot tell" after the remove (no pass, or an entry without a name that could be ours) is decided at the next start (FR-4).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AC3_TheResultCannotBeRead_IsDecidedAtTheNextStart(bool unnamed)
+    {
+        AddRule();
+        _fw.OnRemove = _ =>
+        {
+            if (unnamed)
+            {
+                _fw.AddUnreadable(string.Empty);
+            }
+            else
+            {
+                _fw.ListFailure = new SystemIoException(IoErrorKind.Other, "firewall");
+            }
+        };
+
+        var summary = await Run(null, RuleFinding());
+
+        Assert.Equal((RemovalStatus.Failed, "CheckFailed"), At(summary, 0));
+        Assert.Equal(QuarantineItemState.Incomplete, (await ItemAsync())!.State);
+        _fw.ListFailure = null;
+        _fw.Remove(string.Empty);
+        var later = _f.World.CreateStore();
+        await later.ReconcileAsync();
+        Assert.Equal(QuarantineItemState.InQuarantine, (await ItemAsync(later))!.State);
+    }
+
+    [Fact]
+    public void AC2_CheckRefusesARuleOfAWindowsFile_S03()
+    {
+        const string exe = @"C:\Windows\Tools\tool.exe";
+        var root = new AnchorRoot(_f.Normalizer.Normalize(@"C:\Windows\Tools", PathInputKind.Literal).Value!, AnchorRootSource.InstallLocation);
+        var index = new ForeignInstallIndex(_f.Targets, 1, [], PathTrie.Build([]), new() { [_f.Targets.Primary] = [(root, RootTrust.Full)] });
+        var rule = Definition(application: exe);
+
+        Assert.Equal("S-03", FirewallLocations.Check(RuleFinding(at: rule), [new(rule.Name, rule, null)], new(index, new OwnershipResolver(index, []), _ => false),
+            _f.Fs, _f.World.System.Environment, _f.Normalizer, new ListLogger<FirewallRemovalTests>()));
+    }
+
+    [Fact]
     public async Task AC2_NothingElseIsChanged_OnlyReadsAndOneRemove()
     {
         AddRule();
@@ -549,43 +637,37 @@ public sealed class FirewallRemovalTests
         return await restore.RestoreAsync(new(operation), cancellationToken: Ct);
     }
 
-    /// <summary>A copy with other content but the SAME size (padded with JSON white space): it reads as a valid copy of the intent.</summary>
-    private void ReplaceCopy(string slot, Func<FirewallRuleData, FirewallRuleData> change)
-    {
-        var old = _f.Fs.ReadAllBytes(slot);
-        var bytes = FirewallBackup.Encode(change(FirewallBackup.Decode(old)!));
-        Assert.True(bytes.Length <= old.Length);
-        _f.Fs.WriteAllBytesAtomic(slot, bytes.Concat(Enumerable.Repeat((byte)' ', old.Length - bytes.Length)).ToArray());
-    }
+    private void ReplaceCopy(string slot, Func<FirewallRuleData, FirewallRuleData> change) =>
+        SlotCopies.Substitute(_f.Fs, slot, FirewallBackup.Encode(change(FirewallBackup.Decode(_f.Fs.ReadAllBytes(slot))!)));
 
     [Theory]
-    [InlineData("corrupt", RestoreStatus.Corrupt)]
-    [InlineData("missing", RestoreStatus.Missing)]
-    [InlineData("otherName", RestoreStatus.Corrupt)]
-    [InlineData("nameTaken", RestoreStatus.Conflict)]
-    [InlineData("nameTakenByPolicy", RestoreStatus.Conflict)]
-    [InlineData("nameTakenDisabledOtherCase", RestoreStatus.Conflict)]
-    [InlineData("unreadableName", RestoreStatus.Failed)]
-    [InlineData("foreignPath", RestoreStatus.Rejected)]
-    [InlineData("foreignRoot", RestoreStatus.Rejected)]
-    [InlineData("noIndex", RestoreStatus.Rejected)]
-    [InlineData("package", RestoreStatus.Rejected)]
-    [InlineData("windowsExe", RestoreStatus.Rejected)]
-    public async Task AC4_CorruptBusyOrForeign_NothingIsWrittenToTheSystem_TheCopyStays(string change, RestoreStatus status)
+    [InlineData("otherName", RestoreStatus.Corrupt, "InvalidMetadata")]
+    [InlineData("otherCase", RestoreStatus.Corrupt, "InvalidMetadata")]
+    [InlineData("nameTaken", RestoreStatus.Conflict, "NameTaken")]
+    [InlineData("nameTakenByPolicy", RestoreStatus.Conflict, "NameTaken")]
+    [InlineData("nameTakenDisabledOtherCase", RestoreStatus.Conflict, "NameTaken")]
+    [InlineData("unreadableName", RestoreStatus.Failed, "CheckFailed")]
+    [InlineData("foreignPath", RestoreStatus.Rejected, "ForeignPath")]
+    [InlineData("foreignRoot", RestoreStatus.Rejected, "ForeignPath")]
+    [InlineData("noIndex", RestoreStatus.Rejected, "ProgramListUnavailable")]
+    [InlineData("package", RestoreStatus.Rejected, "CannotRestoreFully")]
+    [InlineData("windowsExe", RestoreStatus.Rejected, "WindowsPath")]
+    [InlineData("relativeExe", RestoreStatus.Rejected, "InvalidCommand")]
+    public async Task AC4_CorruptBusyOrForeign_NothingIsWrittenToTheSystem_TheCopyStays(string change, RestoreStatus status, string reason)
     {
         var operation = await RemovedAsync();
         var slot = SlotFiles().Single();
         ForeignInstallIndex? index = null;
         switch (change)
         {
-            case "corrupt":
-                _f.Fs.WriteAllBytesAtomic(slot, new byte[] { 1, 2, 3, 4 });
-                break;
-            case "missing":
-                _f.Fs.DeleteFile(slot);
-                break;
             case "otherName":
-                _f.Fs.WriteAllBytesAtomic(slot, FirewallBackup.Encode(FakeFirewall.DataOf(Definition("Zorbix another"))));
+                ReplaceCopy(slot, d => d with { Name = "Zorbix another" });
+                break;
+            case "otherCase":
+                ReplaceCopy(slot, d => d with { Name = d.Name.ToUpperInvariant() });
+                break;
+            case "relativeExe":
+                ReplaceCopy(slot, d => d with { ApplicationName = "x.exe" });
                 break;
             case "nameTaken":
                 _fw.Add(RuleName, Other);
@@ -619,10 +701,36 @@ public sealed class FirewallRemovalTests
 
         var restored = await RestoreAsync(operation, index, noIndex: change == "noIndex");
 
-        Assert.Equal(status, Assert.Single(restored.Items).Outcome.Status);
+        var outcome = Assert.Single(restored.Items).Outcome;
+        Assert.Equal((status, reason), (outcome.Status, outcome.Reason));
         Assert.DoesNotContain(_fw.Calls, c => c.StartsWith("Add:", StringComparison.Ordinal));
         Assert.Equal(change.StartsWith("nameTaken", StringComparison.Ordinal) ? 1 : 0, _fw.Count(RuleName)); // only the busy name, nothing created
         Assert.Equal(QuarantineItemState.InQuarantine, (await ItemAsync())!.State);
+    }
+
+    [Theory]
+    [MemberData(nameof(SlotCopies.Spoiled), MemberType = typeof(SlotCopies))]
+    public async Task AC4_SpoiledCopy_NothingIsWrittenToTheSystem(string how, RestoreStatus status, string reason)
+    {
+        var operation = await RemovedAsync();
+        SlotCopies.Spoil(_f.Fs, SlotFiles().Single(), how);
+
+        var outcome = Assert.Single((await RestoreAsync(operation)).Items).Outcome;
+
+        Assert.Equal((status, reason), (outcome.Status, outcome.Reason));
+        Assert.DoesNotContain(_fw.Calls, c => c.StartsWith("Add:", StringComparison.Ordinal));
+        Assert.Equal(QuarantineItemState.InQuarantine, (await ItemAsync())!.State);
+        Assert.Equal(0, _fw.Count(RuleName));
+    }
+
+    [Fact]
+    public async Task AC4_RecordTheRemovalNeverWrites_IsNeitherRestoredNorReconciled()
+    {
+        await RemovedAsync();
+
+        await SlotCopies.AssertOnlyOursAreUsedAsync((await ItemAsync())!, _store, Handler(), new FirewallReconcileRule(_fw, _f.World.System.Environment), _f);
+
+        Assert.DoesNotContain(_fw.Calls, c => c.StartsWith("Add:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -635,7 +743,7 @@ public sealed class FirewallRemovalTests
         var restored = await RestoreAsync(operation);
 
         var outcome = Assert.Single(restored.Items).Outcome;
-        Assert.Equal(RestoreStatus.Partial, outcome.Status);
+        Assert.Equal((RestoreStatus.Partial, "SettingsDiffer"), (outcome.Status, outcome.Reason));
         Assert.Equal([nameof(FirewallRuleData.Enabled)], outcome.Details);
         Assert.Equal(1, _fw.Count(RuleName));
         Assert.Equal(removesBefore, _fw.Calls.Count(c => c.StartsWith("Remove:", StringComparison.Ordinal)));

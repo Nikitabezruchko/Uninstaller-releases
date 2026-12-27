@@ -1,4 +1,3 @@
-using Uninstaller.Core.Settings;
 using Uninstaller.Core.Tests.Storage;
 
 namespace Uninstaller.Core.Tests.Settings;

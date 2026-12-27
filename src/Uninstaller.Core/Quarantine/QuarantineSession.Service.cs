@@ -8,11 +8,12 @@ public sealed partial class QuarantineSession
     /// Once started, the item runs to its outcome (indivisible, S-14); cancellation applies between items.
     /// </summary>
     internal Task<ServiceQuarantineResult> QuarantineServiceChecked(
-        Abstractions.IServiceManager services, string name, Func<Abstractions.ServiceDetails, string?> validate, TimeSpan stopTimeout)
+        Abstractions.IServiceManager services, string name, Func<Abstractions.ServiceDetails, string?> validate, TimeSpan stopTimeout,
+        TimeSpan goneTimeout)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(validate);
-        return ServiceQuarantine.RunAsync(this, services, Files, name, validate, stopTimeout);
+        return ServiceQuarantine.RunAsync(this, services, Files, name, validate, stopTimeout, goneTimeout);
     }
 }

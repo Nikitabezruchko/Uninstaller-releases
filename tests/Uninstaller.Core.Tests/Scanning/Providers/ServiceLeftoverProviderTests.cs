@@ -161,7 +161,7 @@ public sealed class ServiceLeftoverProviderTests
         var finding = Assert.Single(ScanWorld.All(await world.ScanAsync(targets, Provider(world, services))));
         var log = new ListLogger<ServiceLeftoverProvider>();
 
-        Task<bool> Check() => ServiceLocations.ReconfirmAsync(services, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, log, CancellationToken.None);
+        Task<bool> Check() => Reconfirm.RunAsync(services, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, index, finding, log, CancellationToken.None);
 
         Assert.True(await Check());
         services.Add("zorbixsvc", ServiceKind.OwnProcess, @"C:\Other\other.exe");

@@ -10,7 +10,7 @@ internal sealed record SharedDllEntry(RegistryView View, string ValueName, Regis
 
 /// <summary>
 /// S-09 data of one run (F-029 FR-7, ADR-010 p.5 ed. 2), built once per <see cref="SafetyContext"/>: SharedDLLs (both views) and the
-/// clients of Windows Installer components by key path. Read-only: only GetSubKeyNames/GetValueNames/GetValue. Immutable after build.
+/// clients of Windows Installer components by key path. Read-only: only GetSubKeyNames/GetValueNames/GetValue(s). Immutable after build.
 /// </summary>
 internal sealed class SharedFileData
 {
@@ -114,21 +114,19 @@ internal sealed class SharedFileData
             foreach (var component in components)
             {
                 var key = $@"{componentsKey}\{component}";
-                IReadOnlyList<string> products;
+                IReadOnlyList<(string Name, RegistryValue Value)> products;
                 try
                 {
-                    products = registry.GetValueNames(RegistryHive.LocalMachine, RegistryView.Registry64, key);
+                    products = registry.GetValues(RegistryHive.LocalMachine, RegistryView.Registry64, key, PackedGuid.IsPacked);
                 }
                 catch (SystemIoException e) when (e.Kind == IoErrorKind.NotFound)
                 {
                     continue; // vanished meanwhile
                 }
 
-                foreach (var packed in products)
+                foreach (var (packed, value) in products)
                 {
-                    if (PackedGuid.Unpack(packed) is not { } product
-                        || registry.GetValue(RegistryHive.LocalMachine, RegistryView.Registry64, key, packed) is not RegistryStringValue { Value: var data }
-                        || !IsFilePath(data))
+                    if (PackedGuid.Unpack(packed) is not { } product || value is not RegistryStringValue { Value: var data } || !IsFilePath(data))
                     {
                         continue; // registry key paths ("01:\…"), absent components ("C?\…"), foreign data
                     }

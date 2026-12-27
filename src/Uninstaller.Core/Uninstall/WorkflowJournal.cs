@@ -8,14 +8,14 @@ namespace Uninstaller.Core.Uninstall;
 internal sealed class WorkflowJournal(IJournal journal, ILogger log)
 {
     public Task<bool> StartedAsync(Guid workflowId, InstalledProgram program, bool forced = false) =>
-        WriteAsync(new JournalEntry(JournalActionKind.WorkflowStarted, JournalResult.Ok)
+        journal.TryWriteAsync(new JournalEntry(JournalActionKind.WorkflowStarted, JournalResult.Ok)
         {
             OperationId = workflowId,
-            Program = Describe(program),
+            Program = program.ForJournal(),
             Data = forced
                 ? new Dictionary<string, string> { ["mode"] = "forced", ["uninstaller"] = "skipped" }
                 : new Dictionary<string, string> { ["mode"] = "full" },
-        });
+        }, log);
 
     public Task<bool> FinishedAsync(Guid workflowId, InstalledProgram program, WorkflowEnd end, WorkflowStep? step, string? code, bool forced = false)
     {
@@ -43,33 +43,11 @@ internal sealed class WorkflowJournal(IJournal journal, ILogger log)
             WorkflowEnd.FinishedByUser or WorkflowEnd.Cancelled or WorkflowEnd.StoppedByStep => JournalResult.Cancelled,
             _ => JournalResult.Error,
         };
-        return WriteAsync(new JournalEntry(JournalActionKind.WorkflowFinished, result)
+        return journal.TryWriteAsync(new JournalEntry(JournalActionKind.WorkflowFinished, result)
         {
             OperationId = workflowId,
-            Program = Describe(program),
+            Program = program.ForJournal(),
             Data = data,
-        });
-    }
-
-    internal static JournalProgram Describe(InstalledProgram p) => new(p.DisplayName, p.Data.Version, p.Data.Publisher);
-
-    internal async Task<bool> WriteAsync(JournalEntry entry)
-    {
-        try
-        {
-            var write = await journal.WriteAsync(entry, CancellationToken.None).ConfigureAwait(false);
-            if (write.Succeeded)
-            {
-                return true;
-            }
-
-            log.LogError("Cannot journal {Action}: {Error}", entry.Kind, write.Error);
-        }
-        catch (Exception ex)
-        {
-            log.LogError(ex, "Cannot journal {Action}", entry.Kind);
-        }
-
-        return false;
+        }, log);
     }
 }

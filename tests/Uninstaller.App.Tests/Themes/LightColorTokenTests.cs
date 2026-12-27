@@ -10,7 +10,7 @@ public sealed class LightColorTokenTests
     private const string Table =
         "Text=#FF22252B Sub=#FF5B606B Accent=#FF5566C0 OnAccent=#FFFFFFFF Icon=#FF4C5CB5 " +
         "Chip=#FFE9EBF2 ChipHover=#FFDFE2EC Hover=#FFE5E8F3 Sel=#FFDDE0F1 Edge=#171C232F " +
-        "Track=#FFD5D9DF PillText=#FF555A66 PillBackground=#FFE9EBF2 Success=#FF2C7044 SuccessText=#FF2C7044 " +
+        "Track=#FFD5D9DF PillText=#FF555A66 PillBackground=#FFE9EBF2 Success=#FF2C7044 " +
         "SuccessBackground=#262C7044 Warning=#FF7A5A0C WarningBackground=#2680600F Error=#FFA83C33 Backdrop=#6630363F " +
         "WindowBackground=#FFEEF0F5 Panel=#FFFAFBFD Modal=#FFFAFBFD GoBorder=#1FFFFFFF GoHoverOverlay=#1FFFFFFF " +
         "SwitchKnob=#FFFFFFFF Tile1=#FF4C5CB5 Tile2=#FF6F4BA8 Tile3=#FFA8446A Tile4=#FFA8503F " +
@@ -47,7 +47,7 @@ public sealed class LightColorTokenTests
     [InlineData("Sub")]
     [InlineData("PillText")]
     [InlineData("Error")]
-    [InlineData("SuccessText")]
+    [InlineData("Success")]
     [InlineData("Warning")]
     public void TextTokens_HaveContrastOfAtLeast4_5OnTheWindow_AC2(string token) => WpfHost.Run(() =>
     {

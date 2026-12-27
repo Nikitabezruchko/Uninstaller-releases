@@ -95,15 +95,6 @@ public sealed class Finding
         return new Finding(candidate.Target, candidate.Group, candidate.Items, owner, targets, sizeBytes, skipReason, childList, null);
     }
 
-    /// <summary>F-028 merge: append, collapse exact duplicates; the confidence is recomputed.</summary>
-    /// <exception cref="ArgumentException">A null element or an evidence.Program not in the targets.</exception>
-    public Finding WithMergedEvidence(IEnumerable<Evidence> evidence)
-    {
-        var merged = EvidenceList.Append(_evidence, evidence, nameof(evidence));
-        RequireProgramsInTargets(merged, _targets, nameof(evidence));
-        return new Finding(Target, _providerGroup, merged, Owner, _targets, SizeBytes, SkipReason, _children, Contents);
-    }
-
     /// <summary>F-082/F-083: the finding moves to <see cref="FindingGroup.Skipped"/> and becomes non-selectable.</summary>
     public Finding WithSkipReason(SkipReason reason)
     {

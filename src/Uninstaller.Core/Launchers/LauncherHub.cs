@@ -24,8 +24,6 @@ public sealed class LauncherHub
         }
     }
 
-    public IReadOnlyCollection<ILauncherProvider> Providers => _providers.Values;
-
     public ILauncherProvider? Provider(string launcherId) => _providers.GetValueOrDefault(launcherId);
 
     internal void Update(string launcherId, LauncherScan scan) => _scans[launcherId] = scan;

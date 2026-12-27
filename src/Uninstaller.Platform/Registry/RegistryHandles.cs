@@ -25,11 +25,10 @@ internal static unsafe class RegistryHandles
     /// <summary>Value bytes, or null if the value does not exist.</summary>
     public static byte[]? QueryValue(SafeRegistryHandle key, string name, out uint type, string display)
     {
-        var size = 256u;
+        Span<byte> buffer = stackalloc byte[256];
         while (true)
         {
-            var buffer = new byte[size];
-            var length = size;
+            var length = (uint)buffer.Length;
             int error;
             fixed (byte* p = buffer)
             {
@@ -39,11 +38,11 @@ internal static unsafe class RegistryHandles
             switch (error)
             {
                 case Win32Error.Success:
-                    return length == buffer.Length ? buffer : buffer[..(int)length];
+                    return buffer[..(int)length].ToArray();
                 case Win32Error.FileNotFound:
                     return null;
                 case Win32Error.MoreData:
-                    size = Math.Max(length, size * 2);
+                    buffer = new byte[Math.Max(length, (uint)buffer.Length * 2)];
                     continue;
                 default:
                     throw NativeErrorMapper.Win32Exception(error, display);
@@ -88,7 +87,7 @@ internal static unsafe class RegistryHandles
     public static List<string> ValueNames(SafeRegistryHandle key, string display)
     {
         var names = new List<string>();
-        var buffer = new char[16_384];
+        var buffer = new char[256]; // a name may have 16 383 characters, but nearly all are short and this runs for tens of thousands of keys
         for (var index = 0u; ; index++)
         {
             var length = (uint)buffer.Length;
@@ -103,6 +102,13 @@ internal static unsafe class RegistryHandles
                 return names;
             }
 
+            if (error == Win32Error.MoreData && buffer.Length < 65_536)
+            {
+                buffer = new char[buffer.Length * 4];
+                index--;
+                continue;
+            }
+
             if (error != Win32Error.Success)
             {
                 throw NativeErrorMapper.Win32Exception(error, display);
@@ -115,13 +121,12 @@ internal static unsafe class RegistryHandles
     /// <summary>Full kernel name of the key ("\REGISTRY\MACHINE\SOFTWARE\..."), or null.</summary>
     public static string? KernelName(SafeRegistryHandle key)
     {
-        var size = 1024u;
-        while (size <= 128 * 1024)
+        Span<byte> buffer = stackalloc byte[1024];
+        while (buffer.Length <= 128 * 1024)
         {
-            var buffer = new byte[size];
             fixed (byte* p = buffer)
             {
-                var status = Ntdll.NtQueryKey(key, Native.KeyNameInformation, p, size, out var needed);
+                var status = Ntdll.NtQueryKey(key, Native.KeyNameInformation, p, (uint)buffer.Length, out var needed);
                 if (status >= 0)
                 {
                     var length = *(uint*)p;
@@ -133,7 +138,7 @@ internal static unsafe class RegistryHandles
                     return null;
                 }
 
-                size = Math.Max(needed, size * 2);
+                buffer = new byte[Math.Max(needed, (uint)buffer.Length * 2)];
             }
         }
 

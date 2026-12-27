@@ -249,6 +249,7 @@ public sealed class QuarantineStore : IQuarantineStore
 
     public Task<QuarantineReconcileReport> ReconcileAsync() => _reconcile.Value;
 
+    /// <summary>Restored/Purged (F-040–F-043) for an item from EnumerateAsync; IncompatibleVersion → NotAppendable. Null = written.</summary>
     public Task<QuarantineFailure?> AppendAsync(
         QuarantineItem item, QuarantineOutcome outcome, string? reasonCode, CancellationToken cancellationToken = default)
     {

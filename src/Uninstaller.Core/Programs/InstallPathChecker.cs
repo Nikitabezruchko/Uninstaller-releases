@@ -23,9 +23,6 @@ public sealed class InstallPathChecker(PathNormalizer normalizer, ISystemEnviron
 
     /// <summary>One session per catalog refresh: caches path existence and the protected-path snapshot.</summary>
     public InstallPathSession CreateSession() => new(this);
-
-    /// <summary>One-off check (a fresh session).</summary>
-    public InstallPathState Check(ProgramData data) => CreateSession().Check(data);
 }
 
 /// <summary>Thread-safe. Lives for one refresh.</summary>

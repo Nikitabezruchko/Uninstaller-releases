@@ -55,7 +55,9 @@ public sealed class ShortcutLeftoverProvider(
                 foreach (var entry in List(folder))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (entry.IsReparsePoint || Normalize(entry.Path) is not { } path)
+                    if (entry.IsReparsePoint
+                        || (!entry.IsDirectory && !entry.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+                        || Normalize(entry.Path) is not { } path)
                     {
                         continue; // a link is never entered nor read (S-13)
                     }
@@ -64,7 +66,7 @@ public sealed class ShortcutLeftoverProvider(
                     {
                         pending.Push(path);
                     }
-                    else if (entry.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && seen.Add(path))
+                    else if (seen.Add(path))
                     {
                         Inspect(entry, path, context, index, result);
                     }

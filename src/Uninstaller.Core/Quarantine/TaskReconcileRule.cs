@@ -13,7 +13,7 @@ public sealed class TaskReconcileRule(ITaskScheduler tasks, ISystemEnvironment e
     public bool AppliesTo(QuarantineItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return TaskRestore.IsOurItem(item, environment);
+        return SlotCopy.IsOurItem(item, QuarantineItemKind.ScheduledTask, environment);
     }
 
     public (QuarantineOutcome Outcome, string? ReasonCode)? Reconcile(QuarantineItem item, IFileSystem files)
@@ -25,8 +25,7 @@ public sealed class TaskReconcileRule(ITaskScheduler tasks, ISystemEnvironment e
             return null;
         }
 
-        var copy = TaskRestore.ReadCopy(item, QuarantineLayout.Join(QuarantineLayout.RecordFolderOf(item.ManifestPath), item.Slot!), files);
-        var validCopy = copy is not null && copy.Path.Equals(item.Source, StringComparison.OrdinalIgnoreCase);
+        var validCopy = SlotCopy.Read(item, files, TaskBackup.Decode) is { } copy && TaskRestore.IsOfItem(copy, item);
 
         // The reconciliation is synchronous and runs on a background thread (QuarantineStore): the read cannot deadlock.
         // A SystemIoException ("cannot tell") goes up: TryReconcile leaves the item as it is.

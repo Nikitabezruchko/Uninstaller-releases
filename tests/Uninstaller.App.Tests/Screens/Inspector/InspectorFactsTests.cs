@@ -2,6 +2,7 @@ using Uninstaller.App.Localization;
 using Uninstaller.App.Screens.Inspector;
 using Uninstaller.App.Tests.Localization;
 using Uninstaller.Core.Programs;
+using Uninstaller.Core.Programs.Inspect;
 using Uninstaller.Core.Settings;
 using Uninstaller.Core.Uninstall;
 using static Uninstaller.App.Tests.Screens.Programs.ProgramTestData;
@@ -79,7 +80,10 @@ public sealed class InspectorFactsTests : IDisposable
     [InlineData(ProgramTraits.None, InstallPathState.Present, "Inspector.Badge.Program")]
     public void Badge_IsTheFirstApplicable_AC6(ProgramTraits traits, InstallPathState path, string expected)
     {
-        Assert.Equal(expected, InspectorFacts.From(Make(d => d, traits, path), _ru).BadgeKey);
+        var program = Make(d => d, traits, path);
+
+        Assert.Equal(expected, InspectorFacts.BadgeKeyOf(program));
+        Assert.Equal(_ru[expected], InspectorFacts.From(program, _ru).Badge);
     }
 
     [Fact]
@@ -102,4 +106,42 @@ public sealed class InspectorFactsTests : IDisposable
         Assert.Null(facts.Publisher);
         Assert.Equal("p", facts.Name);
     }
+
+    /// <summary>Whole calendar days, not 24-hour spans: a program started late yesterday was started "yesterday".</summary>
+    [Theory]
+    [InlineData("2026-12-25T08:00", "сегодня")]
+    [InlineData("2026-12-26T09:00", "сегодня")]
+    [InlineData("2026-12-24T23:59", "вчера")]
+    [InlineData("2026-12-20T12:00", "5 дн. назад")]
+    [InlineData("2026-11-25T12:00", "30 дн. назад")]
+    [InlineData("2026-11-24T12:00", "1 мес. назад")]
+    [InlineData("2025-12-26T12:00", "12 мес. назад")]
+    [InlineData("2025-12-25T12:00", "1 г. назад")]
+    [InlineData(null, "—")]
+    public void LastUsed_IsSaidInWords(string? used, string expected)
+    {
+        DateTimeOffset? last = used is null ? null : new DateTimeOffset(DateTime.Parse(used, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal));
+        var now = new DateTimeOffset(new DateTime(2026, 12, 25, 9, 0, 0, DateTimeKind.Local));
+
+        var facts = InspectorFacts.From(Make(d => d), _ru, insight: new ProgramInsight(false, null, last), now: now);
+
+        Assert.Equal(expected, Value(facts, _ru["Inspector.Metric.LastUsed"]));
+    }
+
+    [Fact]
+    public void Signature_IsShownOnlyAfterACheck()
+    {
+        string? Signature(ProgramInsight? insight) => InspectorFacts.From(Make(d => d), _ru, insight: insight).Signature;
+
+        Assert.Null(Signature(null));
+        Assert.Null(Signature(new ProgramInsight(false, null, null)));
+        Assert.Equal(_ru["Inspector.Signature.None"], Signature(new ProgramInsight(true, null, null)));
+        Assert.Contains("Contoso Ltd.", Signature(new ProgramInsight(true, "Contoso Ltd.", null)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(InstallerType.Scoop, "Scoop")]
+    [InlineData(InstallerType.Chocolatey, "Chocolatey")]
+    public void PackageManagers_AreNamedAsTheInstaller(InstallerType type, string expected) =>
+        Assert.Contains(expected, Value(InspectorFacts.From(Make(d => d with { InstallerType = type }), _ru), "Установщик"), StringComparison.Ordinal);
 }

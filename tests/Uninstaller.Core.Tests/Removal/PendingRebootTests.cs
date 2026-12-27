@@ -664,8 +664,8 @@ public sealed class PendingRebootTests
         _renames.Queue(@"C:\a\del", null);
         var pairs = _queue.Read();
         Assert.Equal([new PendingRenamePair(@"C:\a\x", @"C:\q\1"), new PendingRenamePair(@"C:\a\del", null)], pairs);
-        Assert.True(_queue.Contains(@"c:\A\X", @"C:\Q\1"));
-        Assert.False(_queue.Contains(@"C:\a", @"C:\q\1")); // whole paths, not a prefix
+        Assert.True(PendingRenameQueue.Contains(pairs, @"c:\A\X", @"C:\Q\1"));
+        Assert.False(PendingRenameQueue.Contains(pairs, @"C:\a", @"C:\q\1")); // whole paths, not a prefix
         Assert.True(_queue.Mentions(@"C:\q\1"));
 
         var key = (RegistryHive.LocalMachine, RegistryView.Registry64, PendingRenameQueue.Key, PendingRenameQueue.ValueName);

@@ -98,6 +98,9 @@ public sealed record ServiceDetails(
     IReadOnlyList<string> Unrestorable,
     bool MarkedForDeletion = false)
 {
+    /// <summary>In <see cref="Unrestorable"/>: the registry key of the service cannot be read, so it is not known either whether it is marked for deletion.</summary>
+    public const string UnreadableKey = "Unreadable:Registry";
+
     [JsonIgnore]
     public ServiceKind Kind => ServiceTypes.KindOf(ServiceType);
 }
@@ -187,8 +190,8 @@ public interface IServiceManager
     /// <summary>F-050: the full configuration and the state of ONE service; null when it does not exist.</summary>
     Task<ServiceDetails?> GetDetailsAsync(string name, CancellationToken ct);
 
-    /// <summary>F-050: names of the services that depend on this one and are not stopped.</summary>
-    Task<IReadOnlyList<string>> GetActiveDependentsAsync(string name, CancellationToken ct);
+    /// <summary>F-050 FR-3: names of ALL services that depend on this one: a stopped one could not be started any more either.</summary>
+    Task<IReadOnlyList<string>> GetDependentsAsync(string name, CancellationToken ct);
 
     /// <summary>F-050: a graceful stop (the control request, never a kill of the process); waits for the confirmation up to <paramref name="timeout"/>.</summary>
     Task<ServiceStopResult> StopAsync(string name, TimeSpan timeout, CancellationToken ct);

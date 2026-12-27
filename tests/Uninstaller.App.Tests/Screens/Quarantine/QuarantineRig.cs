@@ -3,7 +3,6 @@ using NSubstitute;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
 using Uninstaller.App.Screens.Quarantine;
-using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
 using Uninstaller.App.Tests.Screens.Programs;
 using Uninstaller.Core.Quarantine;

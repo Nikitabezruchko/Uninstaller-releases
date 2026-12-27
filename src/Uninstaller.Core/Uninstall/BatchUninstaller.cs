@@ -580,25 +580,7 @@ public sealed class BatchRun
 
     private BatchSummary Summary(BatchEnd end, string? code) => new(Id, [.. _results], end, code);
 
-    private async Task<bool> WriteAsync(JournalEntry entry)
-    {
-        try
-        {
-            var write = await _owner.Journal.WriteAsync(entry, CancellationToken.None).ConfigureAwait(false);
-            if (write.Succeeded)
-            {
-                return true;
-            }
-
-            _owner.Log.LogError("Cannot journal {Action}: {Error}", entry.Kind, write.Error);
-        }
-        catch (Exception ex)
-        {
-            _owner.Log.LogError(ex, "Cannot journal {Action}", entry.Kind);
-        }
-
-        return false;
-    }
+    private Task<bool> WriteAsync(JournalEntry entry) => _owner.Journal.TryWriteAsync(entry, _owner.Log);
 }
 
 /// <summary>F-076 FR-8, FR-11: how the summary of one scenario becomes the status of its queue item. Pure.</summary>

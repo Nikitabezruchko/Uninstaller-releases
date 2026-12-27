@@ -21,7 +21,6 @@
     <Color x:Key="Color.PillText">#FF555A66</Color>
     <Color x:Key="Color.PillBackground">#FFE9EBF2</Color>
     <Color x:Key="Color.Success">#FF2C7044</Color>
-    <Color x:Key="Color.SuccessText">#FF2C7044</Color>
     <Color x:Key="Color.SuccessBackground">#262C7044</Color>
     <Color x:Key="Color.Warning">#FF7A5A0C</Color>
     <Color x:Key="Color.WarningBackground">#2680600F</Color>
@@ -56,7 +55,6 @@
     <SolidColorBrush x:Key="Brush.PillText" Color="{StaticResource Color.PillText}" po:Freeze="True" />
     <SolidColorBrush x:Key="Brush.PillBackground" Color="{StaticResource Color.PillBackground}" po:Freeze="True" />
     <SolidColorBrush x:Key="Brush.Success" Color="{StaticResource Color.Success}" po:Freeze="True" />
-    <SolidColorBrush x:Key="Brush.SuccessText" Color="{StaticResource Color.SuccessText}" po:Freeze="True" />
     <SolidColorBrush x:Key="Brush.SuccessBackground" Color="{StaticResource Color.SuccessBackground}" po:Freeze="True" />
     <SolidColorBrush x:Key="Brush.Warning" Color="{StaticResource Color.Warning}" po:Freeze="True" />
     <SolidColorBrush x:Key="Brush.WarningBackground" Color="{StaticResource Color.WarningBackground}" po:Freeze="True" />

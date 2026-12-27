@@ -5,7 +5,6 @@ internal static class NtStatus
 {
     public const int Success = 0;
     public const int BufferOverflow = unchecked((int)0x8000_0005);
-    public const int NoMoreFiles = unchecked((int)0x8000_0006);
     public const int InvalidParameter = unchecked((int)0xC000_000D);
     public const int InvalidInfoClass = unchecked((int)0xC000_0003);
     public const int NotSupported = unchecked((int)0xC000_00BB);

@@ -3,8 +3,8 @@ using Uninstaller.Core.Paths;
 namespace Uninstaller.Core.Findings;
 
 /// <summary>
-/// Kind of a removal target (ARCHITECTURE §2.4, F-009 FR-1). Immutable. Paths are normalized (S-19): raw strings go to SafetyGuard
-/// as TargetRequest. String identifiers are validated both in the constructor and in the init accessor, so
+/// Kind of a removal target (ARCHITECTURE §2.4, F-009 FR-1). Immutable. Paths are normalized (S-19): a raw path goes to
+/// SafetyGuard.EvaluatePath. String identifiers are validated both in the constructor and in the init accessor, so
 /// <c>target with { ServiceName = "" }</c> throws too (FR-2). Equality (FR-3): same kind and equal identifying data — see each type.
 /// </summary>
 public abstract record FindingTarget

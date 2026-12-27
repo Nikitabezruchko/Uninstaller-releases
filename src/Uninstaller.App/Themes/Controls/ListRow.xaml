@@ -4,7 +4,7 @@
 
     <Style x:Key="ListItem.Row" TargetType="ListBoxItem">
         <Setter Property="Padding" Value="{DynamicResource Space.Row}" />
-        <!-- Bottom margin is the gap between rows (Space.RowGap). -->
+        <!-- Bottom margin is the gap between rows. -->
         <Setter Property="Margin" Value="0,0,0,4" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />

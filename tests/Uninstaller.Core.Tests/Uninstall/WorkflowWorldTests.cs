@@ -949,8 +949,7 @@ public sealed class WorkflowWorldTests
         public WorkflowWorld()
         {
             Registry.AddKey(RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList");
-            Registry.AddKey(RegistryHive.LocalMachine, RegistryView.Registry64, @"SYSTEM\Select");
-            Registry.AddValue(RegistryHive.LocalMachine, RegistryView.Registry64, @"SYSTEM\Select", "Current", new RegistryDWordValue(1));
+            Registry.AddControlSet();
             Normalizer = new PathNormalizer(Env, Fs);
             var reader = new RegistryUninstallReader(Registry, TestClock.Create(), new ListLogger<RegistryUninstallReader>());
             var checker = new InstallPathChecker(Normalizer, Env, Fs, new ListLogger<InstallPathChecker>());

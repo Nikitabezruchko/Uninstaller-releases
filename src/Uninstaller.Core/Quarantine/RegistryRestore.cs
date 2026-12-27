@@ -32,8 +32,7 @@ internal static class RegistryRestore
         RegistrySnapshot? copy;
         try
         {
-            var slot = QuarantineLayout.Join(QuarantineLayout.RecordFolderOf(item.ManifestPath), item.Slot!);
-            if (store.Files.GetQuarantineSource(slot) is null)
+            if (store.Files.GetQuarantineSource(SlotCopy.PathOf(item)) is null)
             {
                 return new(RestoreStatus.Missing, "MissingSlot");
             }

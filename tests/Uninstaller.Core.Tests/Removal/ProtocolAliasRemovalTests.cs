@@ -3,7 +3,6 @@ using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Paths;
 using Uninstaller.Core.Removal;
-using Uninstaller.Testing.Fakes;
 using static Uninstaller.Core.Tests.Removal.RemovalFixture;
 
 namespace Uninstaller.Core.Tests.Removal;
