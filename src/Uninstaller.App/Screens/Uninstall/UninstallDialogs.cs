@@ -14,7 +14,7 @@ namespace Uninstaller.App.Screens.Uninstall;
 public sealed class ProcessQuestionViewModel : DialogViewModel<Choice<ProcessAnswer>>
 {
     public ProcessQuestionViewModel(IEnumerable<ProcessInstance> processes, bool offerClose, ILocalizer l, ILogger log)
-        : base(l["Flow.Process.Title"], l[offerClose ? "Flow.Process.Warning" : "Flow.Process.Remaining"] + "\n\n" +
+        : base(l["Flow.Process.Title"], (offerClose ? l["Flow.Process.Warning"] : l["Flow.Process.Remaining"] + " " + l["Flow.Process.TerminateWarning"]) + "\n\n" +
             string.Join(Environment.NewLine, processes.Select(p => $"{p.Path} (PID {p.Pid})")),
             DialogSeverity.Warning, null, log)
     {
@@ -26,7 +26,11 @@ public sealed class ProcessQuestionViewModel : DialogViewModel<Choice<ProcessAns
         }
         else
         {
-            SetButtons(skip, cancel);
+            // F-047 FR-5: never the default, so neither Enter nor Esc presses it.
+            SetButtons(
+                CreateButton(l["Flow.Process.Recheck"], () => Complete(new Choice<ProcessAnswer>(ProcessAnswer.Recheck))),
+                CreateButton(l["Flow.Process.Terminate"], () => Complete(new Choice<ProcessAnswer>(ProcessAnswer.Terminate)), isDanger: true),
+                skip, cancel);
         }
 
         SetDefaultButton(cancel);

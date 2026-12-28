@@ -1,0 +1,21 @@
+# F-094: the receiver of problem reports. The GitHub key is a secret: `wrangler secret put GITHUB_TOKEN` - never put it here.
+name = "uninstaller-feedback"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# The private repository of the reports.
+GITHUB_REPOSITORY = "Nikitabezruchko/uninstaller-feedback"
+
+# One object counts the reports (rate limits); SQLite storage works on the free plan.
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]
+
+# F-094 FR-7: once a day, attachments older than 90 days are removed.
+[triggers]
+crons = ["17 3 * * *"]

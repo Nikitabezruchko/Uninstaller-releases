@@ -41,6 +41,7 @@
                 <ResourceDictionary Source="../Screens/Uninstall/UninstallTemplates.xaml" />
                 <ResourceDictionary Source="../Screens/Batch/BatchTemplates.xaml" />
                 <ResourceDictionary Source="../SettingsWindow/SettingsTemplates.xaml" />
+                <ResourceDictionary Source="../Screens/Report/ReportView.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
@@ -79,7 +80,9 @@
                 </Grid>
 
                 <!-- Below the title bar: the grid (the shell content) and, over the same area, the dialog overlay. -->
-                <Grid>
+                <Grid x:Name="Body">
+                    <!-- F-094: everything under the report window; disabled while it is open, the report button excluded. -->
+                    <Grid x:Name="Lower">
                     <Grid x:Name="ContentLayer">
                         <Grid.Style>
                             <Style TargetType="Grid">
@@ -116,7 +119,7 @@
                                     <ContentControl x:Name="SidebarFooter" Focusable="False" Content="{Binding SidebarFooter}"
                                                     IsEnabled="{Binding IsSidebarEnabled}" />
                                     <!-- F-062: the gear is outside the part that is disabled during a removal (the folder is locked by FR-8 instead). -->
-                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <DockPanel Margin="0,8,0,0">
                                         <Button x:Name="SettingsButton" Style="{DynamicResource Button.Chip.Icon}" controls:Frost.Icon="Settings24"
                                                 Width="36" Command="{Binding OpenSettingsCommand}" ToolTip="{l:Loc Settings.Open}"
                                                 AutomationProperties.AutomationId="SettingsButton" />
@@ -136,7 +139,9 @@
                                                 </Style>
                                             </Button.Style>
                                         </Button>
-                                    </StackPanel>
+                                        <!-- F-094: the place of the report button, under "Quarantine"; no room for a row of its own. -->
+                                        <Border x:Name="ReportSlot" Margin="6,0,0,0" Visibility="Collapsed" />
+                                    </DockPanel>
                                 </StackPanel>
                                 <ContentControl x:Name="Sidebar" DockPanel.Dock="Top" Focusable="False" Content="{Binding SidebarContent}"
                                                 IsEnabled="{Binding IsSidebarEnabled}"
@@ -166,7 +171,15 @@
                         </DockPanel>
                     </Border>
                     <!-- Over the padding of the layer too: the backdrop reaches the edges of the window. -->
-                    <dialogs:DialogHostView DataContext="{Binding Dialogs}" Margin="-10,0,-10,-10" />
+                    <dialogs:DialogHostView x:Name="DialogLayer" DataContext="{Binding Dialogs}" Margin="-10,0,-10,-10" />
+                    </Grid>
+                    <!-- F-094 FR-1: above the dialogs, so it works with any of them open; lies over its place in the side panel. -->
+                    <Button x:Name="ReportButton" Style="{DynamicResource Button.Chip}" Visibility="Collapsed" Padding="4,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip="{l:Loc Report.Title}"
+                            AutomationProperties.AutomationId="ReportButton" AutomationProperties.Name="{l:Loc Report.Button}">
+                        <TextBlock x:Name="ReportButtonText" Text="{l:Loc Report.Button}" TextWrapping="Wrap" TextAlignment="Center" FontSize="11" />
+                    </Button>
+                    <dialogs:DialogHostView x:Name="ReportLayer" DataContext="{x:Null}" Margin="-10,0,-10,-10" />
                 </Grid>
             </DockPanel>
         </ContentControl>

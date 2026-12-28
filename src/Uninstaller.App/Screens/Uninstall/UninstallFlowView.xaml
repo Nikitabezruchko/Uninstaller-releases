@@ -75,6 +75,7 @@
                 <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding RemovalHint}" HorizontalAlignment="Center" TextWrapping="Wrap" />
                 <ProgressBar Style="{StaticResource Flow.Bar}" Maximum="{Binding RemovalTotal}" controls:Motion.SmoothValue="{Binding RemovalDone}" />
                 <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding RemovalText}" HorizontalAlignment="Center" />
+                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding RemovalFilesText}" HorizontalAlignment="Center" />
                 <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding RemovalItem}" ToolTip="{Binding RemovalItemFull}"
                            HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,16" />
                 <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Flow.Stop}" Command="{Binding StopRemovalCommand}"

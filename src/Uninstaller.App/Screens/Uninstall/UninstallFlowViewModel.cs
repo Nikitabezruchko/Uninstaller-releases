@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -7,6 +9,7 @@ using Uninstaller.App.Localization;
 using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
 using Uninstaller.Core.Programs;
+using Uninstaller.Core.Reports;
 using Uninstaller.Core.Uninstall;
 
 namespace Uninstaller.App.Screens.Uninstall;
@@ -64,6 +67,10 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
     private bool _removalStarted; // the removal step of the session runs: only from then on "Stop" reaches it
     private IReadOnlyList<InstalledProgram>? _batchPrograms; // F-076: the common leftovers of these programs, not one program
     private Action? _batchCancelStep; // F-076: in a batch the run drives the session, so "stop waiting" etc. go through it
+    private readonly long _createdAt = Stopwatch.GetTimestamp();
+    private long _stageSince = Stopwatch.GetTimestamp();
+    private WorkflowScan? _scan; // F-094: kept for a problem report, also when there was nothing to choose
+    private UninstallSummary? _finished;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWorking), nameof(IsUninstaller), nameof(IsScan), nameof(IsSelection), nameof(IsRemoval), nameof(IsSummary))]
@@ -105,6 +112,10 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
     [ObservableProperty]
     private string _removalItem = string.Empty;
 
+    /// <summary>BUG-049-01: the elements done inside the folder being removed element by element; empty otherwise.</summary>
+    [ObservableProperty]
+    private string _removalFilesText = string.Empty;
+
     [ObservableProperty]
     private string? _removalItemFull;
 
@@ -145,6 +156,9 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
 
     /// <summary>"Done" on the summary.</summary>
     public event Action? Finished;
+
+    /// <summary>BUG-077-01: set when the summary was left to go to the quarantine.</summary>
+    public Screens.Quarantine.QuarantineRequest? QuarantineRequest { get; private set; }
 
     public ProgramCard Card { get; }
 
@@ -219,6 +233,7 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
                 return;
             }
 
+            _scan = scan;
             _found = scan.ShownFor(_showOtherPrograms).Length;
             if (NothingToChoose(scan))
             {
@@ -401,6 +416,33 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
         finished();
     }
 
+    partial void OnStageChanged(FlowStage value) => _stageSince = Stopwatch.GetTimestamp();
+
+    /// <summary>F-094 FR-3: the state of this run as text (UI thread; reads only).</summary>
+    internal void Describe(StringBuilder text)
+    {
+        ReportText.Program(text, _program);
+        text.AppendLine(CultureInfo.InvariantCulture, $"Stage: {Stage} ({StageTitle}); on this stage for {Elapsed(Stopwatch.GetElapsedTime(_stageSince))}; in the flow for {Elapsed(Stopwatch.GetElapsedTime(_createdAt))}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Uninstaller: waited {ElapsedText}; background={IsUninstallerInBackground}; by hand={IsRemovedByHand}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Search progress: {ScanDone} of {ScanTotal}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Removal progress: {RemovalDone} of {RemovalTotal}; stopping={IsStopping}; {RemovalItemFull} {RemovalFilesText}");
+        foreach (var step in Steps)
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"Step {step.Id}: {step.State}");
+        }
+
+        if (_scan is { } scan)
+        {
+            var marked = Results?.Rows.Where(r => r.IsChecked).Select(r => r.Id).ToHashSet() ?? [];
+            ReportText.Findings(text, scan, marked);
+        }
+
+        if (_finished is { } summary)
+        {
+            ReportText.Summary(text, summary);
+        }
+    }
+
     partial void OnIsStoppingChanged(bool value) => OnPropertyChanged(nameof(RemovalHint));
 
     private FlowStepItem NewStep(string id)
@@ -453,6 +495,8 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
                     removal.Progress.Current, removal.Progress.Total);
                 RemovalItemFull = removal.Progress.Erasing ? string.Empty : FindingText.Name(removal.Progress.Target, _l);
                 RemovalItem = RemovalItemFull;
+                RemovalFilesText = removal.Progress.ItemsTotal > 0
+                    ? _l.Format("Flow.RemovalFiles", removal.Progress.ItemsDone, removal.Progress.ItemsTotal) : string.Empty;
                 break;
         }
     }
@@ -538,6 +582,7 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
             return;
         }
 
+        _scan = scan;
         _found = scan.ShownFor(_showOtherPrograms).Length;
         if (NothingToChoose(scan))
         {
@@ -603,6 +648,7 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
 
     private void ShowSummary(UninstallSummary summary)
     {
+        _finished = summary;
         foreach (var record in summary.Steps)
         {
             SetStep(record.Step.Id, record.State);
@@ -614,7 +660,11 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
             results.IsClosed = true;
         }
 
-        Summary = new UninstallSummaryViewModel(summary, _found, _l);
+        Summary = new UninstallSummaryViewModel(summary, _found, _l, request =>
+        {
+            QuarantineRequest = request;
+            Done(); // the flow is left first; the coordinator then opens the quarantine
+        });
         StageTitle = Summary.Title;
         Stage = FlowStage.Summary;
     }

@@ -633,6 +633,22 @@ public sealed class QuarantineScreenViewModelTests : IDisposable
         Assert.Equal(_rig.L["Quarantine.RemoveRecord.Failed"], _rig.Dialogs.Shown[^1].Message);
     }
 
+    [Fact]
+    public async Task Purge_SendsTheWholeRecordInOneCall_BUG04301()
+    {
+        var (_, items) = Items(
+            (QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.InQuarantine),
+            (QuarantineItemKind.File, @"C:\A\2.txt", QuarantineItemState.InQuarantine),
+            (QuarantineItemKind.File, @"C:\A\3.txt", QuarantineItemState.InQuarantine));
+        await Select(AddRecord("Alpha", T0, items: items));
+        _rig.Dialogs.Answer = Confirmed;
+
+        await Vm.PurgeAllCommand.ExecuteAsync(null);
+
+        await _rig.Store.Received(1).PurgeItemsAsync(Arg.Is<IReadOnlyList<QuarantineItem>>(l => l.Count == 3), QuarantinePurgeReasons.Manual,
+            Arg.Any<Func<QuarantineItem, bool>>(), Arg.Any<Action<QuarantineItem, QuarantinePurgeItemResult>>(), Arg.Any<CancellationToken>());
+    }
+
     // ---- erasing is stopped between items: what was erased stays erased, nothing more is touched ----
 
     /// <param name="throws">The store gives up in the middle of the second item; otherwise it finishes the item and the loop stops before the next one.</param>
@@ -726,4 +742,22 @@ public sealed class QuarantineScreenViewModelTests : IDisposable
     }
 
     private static string ReasonTextsProbe(Uninstaller.App.Localization.ILocalizer l, string code) => l["Quarantine.Reason." + code];
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BUG07701_FromASummary_OnlyTheRecordsOfThatRunAreErased_AfterTheQuestion(bool confirmed)
+    {
+        var (op, own) = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.InQuarantine));
+        var (_, other) = Items((QuarantineItemKind.File, @"C:\B\1.txt", QuarantineItemState.InQuarantine));
+        AddRecord("Beta", T0.AddMinutes(1), items: other);
+        AddRecord("Alpha", T0, items: own);
+        _rig.Dialogs.Answer = d => confirmed ? d.Buttons.FirstOrDefault(b => b.IsDanger) ?? d.Buttons.First(b => b.IsCancel)
+            : d.Buttons.First(b => b.IsCancel);
+
+        await Vm.ShowRecordsAsync(new QuarantineRequest([op], Erase: true));
+
+        Assert.Equal(op, Vm.SelectedRow!.Record.OperationId);
+        await _rig.Store.Received(confirmed ? 1 : 0).PurgeItemAsync(own[0], QuarantinePurgeReasons.Manual, Arg.Any<CancellationToken>());
+        await _rig.Store.DidNotReceive().PurgeItemAsync(other[0], Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
 }

@@ -8,6 +8,7 @@ using Uninstaller.Platform.Monitoring;
 using Uninstaller.Platform.Msi;
 using Uninstaller.Platform.Packages;
 using Uninstaller.Platform.Registry;
+using Uninstaller.Platform.Reports;
 using Uninstaller.Platform.Services;
 using Uninstaller.Platform.Shell;
 using Uninstaller.Platform.Tasks;
@@ -41,6 +42,8 @@ public static class PlatformServiceCollectionExtensions
         services.AddSingleton<IPendingFileRenames, WindowsPendingFileRenames>(); // F-053 / ADR-014: the one delayed-rename request (only from PendingRebootQuarantine)
         services.AddSingleton<IUpdateTransport, HttpUpdateTransport>(); // F-081: one GET, redirects are checked by Core
         services.AddSingleton<IUpdateFiles, WindowsUpdateFiles>(); // F-081: create-new / pinned read of the own package
+        services.AddSingleton<IReportTransport, HttpReportTransport>(); // F-094: one POST, only on "Send"
+        services.AddSingleton<IReportFiles, WindowsReportFiles>(); // F-094: the user's screenshot, the saved ZIP
         return services;
     }
 }

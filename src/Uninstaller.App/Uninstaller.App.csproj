@@ -14,6 +14,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="UpdateManifestUrl" Value="$(UpdateManifestUrl)" Condition="'$(UpdateManifestUrl)' != ''" />
     <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" Condition="'$(UpdatePublicKey)' != ''" />
+    <AssemblyMetadata Include="FeedbackUrl" Value="$(FeedbackUrl)" Condition="'$(FeedbackUrl)' != ''" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="WPF-UI" />

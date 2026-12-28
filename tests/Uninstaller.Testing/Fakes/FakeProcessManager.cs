@@ -41,6 +41,28 @@ public sealed class FakeProcessManager : IProcessManager
         return Task.FromResult(Exited.Contains(expected));
     }
 
+    public List<ProcessInstance> Terminations { get; } = [];
+    public Func<ProcessInstance, CloseResult> OnTerminate { get; set; } = _ => CloseResult.Closed;
+
+    public Task<CloseResult> TerminateAsync(ProcessInstance expected, TimeSpan timeout, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!Snapshot.Processes.Contains(expected) || expected.Pid == Snapshot.CurrentPid
+            || expected.Session != Snapshot.Session || expected.Sid != Snapshot.Sid)
+        {
+            return Task.FromResult(CloseResult.Changed);
+        }
+
+        Terminations.Add(expected);
+        var result = OnTerminate(expected);
+        if (result == CloseResult.Closed)
+        {
+            Exited.Add(expected);
+        }
+
+        return Task.FromResult(result);
+    }
+
     public Task<CloseResult> CloseAsync(ProcessInstance expected, TimeSpan timeout, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

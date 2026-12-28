@@ -2134,4 +2134,61 @@ Suppression définitive (restauration impossible) : libéré maintenant {3} ; un
   <data name="Batch.Failure.LeftoversFailed" xml:space="preserve"><value>Les programmes ont été supprimés, mais leurs restes n’ont pas pu être vérifiés. Aucun reste n’a été supprimé.</value></data>
   <data name="Batch.Row.NotSearched" xml:space="preserve"><value>suppression non confirmée, restes non recherchés</value></data>
   <data name="Batch.Row.StillInstalled" xml:space="preserve"><value>restes non recherchés : le programme ou une partie est encore installé</value></data>
+  <data name="Removal.Reason.StoppedPartly" xml:space="preserve">
+    <value>Arrêté : seule une partie a été supprimée, le reste est toujours là</value>
+  </data>
+  <data name="Flow.RemovalFiles" xml:space="preserve">
+    <value>Dans ce dossier : {0} sur {1}</value>
+  </data>
+  <data name="Flow.Process.Recheck" xml:space="preserve">
+    <value>Vérifier à nouveau</value>
+  </data>
+  <data name="Flow.Process.Terminate" xml:space="preserve">
+    <value>Forcer l’arrêt</value>
+  </data>
+  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
+    <value>Vous pouvez les fermer vous-même puis vérifier à nouveau. L’arrêt forcé les interrompt immédiatement : les données non enregistrées seront perdues.</value>
+  </data>
+  <data name="Summary.Kept.Text" xml:space="preserve">
+    <value>Encore en quarantaine : {0}, {1}. La quarantaine est désactivée, mais ces éléments n’ont pas été effacés.</value>
+  </data>
+  <data name="Summary.Kept.Erase" xml:space="preserve">
+    <value>Effacer…</value>
+  </data>
+  <data name="Summary.Kept.Show" xml:space="preserve">
+    <value>Ouvrir dans la quarantaine</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Message" xml:space="preserve">
+    <value>Ce qui reste de cette désinstallation — {0}, {1} — sera effacé définitivement. Aucune restauration ne sera possible ensuite.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Nothing" xml:space="preserve">
+    <value>Rien à effacer pour l’instant : ce qui reste de cette désinstallation attend un redémarrage ou n’a pas été terminé.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Busy" xml:space="preserve">
+    <value>La quarantaine est occupée par une autre action. Réessayez lorsqu’elle sera terminée.</value>
+  </data>
+  <data name="Report.Button" xml:space="preserve"><value>Un problème ?</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>Signaler un problème</value></data>
+  <data name="Report.Description" xml:space="preserve"><value>Que s’est-il passé ? Décrivez-le avec vos mots.</value></data>
+  <data name="Report.Screenshot" xml:space="preserve"><value>Capture</value></data>
+  <data name="Report.AddFile" xml:space="preserve"><value>Choisir un fichier…</value></data>
+  <data name="Report.Paste" xml:space="preserve"><value>Coller une capture</value></data>
+  <data name="Report.Remove" xml:space="preserve"><value>Retirer</value></data>
+  <data name="Report.Explain" xml:space="preserve"><value>Sont joints : les versions de l’application et de Windows, les réglages, les noms et chemins des programmes, les résultats de la recherche, les journaux de l’application et le journal des opérations. Les noms d’utilisateur et d’ordinateur sont masqués dans le texte. Le développeur reçoit le rapport et le conserve sur GitHub. Les captures sont envoyées telles quelles.</value></data>
+  <data name="Report.AttachLogs" xml:space="preserve"><value>Joindre les journaux</value></data>
+  <data name="Report.Files" xml:space="preserve"><value>Fichiers joints</value></data>
+  <data name="Report.Save" xml:space="preserve"><value>Enregistrer sur le Bureau</value></data>
+  <data name="Report.Send" xml:space="preserve"><value>Envoyer</value></data>
+  <data name="Report.Sending" xml:space="preserve"><value>Envoi…</value></data>
+  <data name="Report.Sent" xml:space="preserve"><value>Envoyé, numéro {0}.</value></data>
+  <data name="Report.Saved" xml:space="preserve"><value>Enregistré : {0}</value></data>
+  <data name="Report.SaveFailed" xml:space="preserve"><value>Impossible d’enregistrer le fichier.</value></data>
+  <data name="Report.Cancelled" xml:space="preserve"><value>Envoi annulé.</value></data>
+  <data name="Report.Unavailable" xml:space="preserve"><value>L’envoi n’est pas configuré dans cette version. Vous pouvez enregistrer le rapport dans un fichier.</value></data>
+  <data name="Report.ImageFailed" xml:space="preserve"><value>Impossible de joindre l’image (PNG ou JPEG uniquement).</value></data>
+  <data name="Report.ImageLimit" xml:space="preserve"><value>Pas plus de {0} captures.</value></data>
+  <data name="Report.Error.NoConnection" xml:space="preserve"><value>Pas de connexion. Réessayez plus tard ou enregistrez le rapport sur le Bureau.</value></data>
+  <data name="Report.Error.TooMany" xml:space="preserve"><value>Trop de rapports. Réessayez plus tard ou enregistrez le rapport sur le Bureau.</value></data>
+  <data name="Report.Error.Refused" xml:space="preserve"><value>Le rapport n’a pas été accepté. Réessayez plus tard ou enregistrez-le sur le Bureau.</value></data>
+  <data name="Report.Error.Unavailable" xml:space="preserve"><value>L’envoi n’est pas configuré dans cette version. Vous pouvez enregistrer le rapport dans un fichier.</value></data>
 </root>

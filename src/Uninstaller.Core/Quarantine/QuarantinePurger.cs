@@ -74,36 +74,67 @@ internal sealed class QuarantinePurger(QuarantineStore store)
                 return;
             }
 
-            await _itemGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            var stopped = false;
             try
             {
-                using var reservation = store.TryBeginPurge(group.Key.OperationId,
-                    byUser: reasonCode is QuarantinePurgeReasons.Manual or QuarantinePurgeReasons.UserChoice);
-                if (reservation is null)
+                await PurgeManifestAsync(group, reasonCode, roots, allow, (item, result) =>
                 {
-                    continue;
-                }
-
-                var batch = new Batch();
-                foreach (var item in group)
-                {
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        return;
-                    }
-
-                    var result = await PurgeReservedAsync(item, reasonCode, roots, batch, allow).ConfigureAwait(false);
+                    stopped = result.StopsRun;
                     report(item, result);
-                    if (result.StopsRun)
-                    {
-                        return;
-                    }
+                }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return; // waiting for another purge when "Stop" came: nothing of this manifest was touched
+            }
+
+            if (stopped)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>The items of ONE manifest under one reservation and one read of it. False: the operation is in use, nothing was
+    /// attempted. Ends after a result with StopsRun and, between two items, on cancellation. A restore that starts waiting gets the
+    /// record after the current item (P-44 R2-1); the rest is reported as skipped.</summary>
+    private async Task<bool> PurgeManifestAsync(IEnumerable<QuarantineItem> items, string reasonCode, IReadOnlyList<string> roots,
+        Func<QuarantineItem, bool>? allow, Action<QuarantineItem, QuarantinePurgeItemResult> report, CancellationToken cancellationToken)
+    {
+        await _itemGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var group = items.ToList();
+            using var reservation = store.TryBeginPurge(group[0].OperationId,
+                byUser: reasonCode is QuarantinePurgeReasons.Manual or QuarantinePurgeReasons.UserChoice);
+            if (reservation is null)
+            {
+                return false;
+            }
+
+            var batch = new Batch();
+            foreach (var item in group)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                var result = store.IsRestoreWaiting(item.OperationId)
+                    ? new QuarantinePurgeItemResult(QuarantinePurgeStatus.Skipped, Detail: "OperationInUse")
+                    : await PurgeReservedAsync(item, reasonCode, roots, batch, allow).ConfigureAwait(false);
+                report(item, result);
+                if (result.StopsRun)
+                {
+                    break;
                 }
             }
-            finally
-            {
-                _itemGate.Release();
-            }
+
+            return true;
+        }
+        finally
+        {
+            _itemGate.Release();
         }
     }
 
@@ -196,11 +227,19 @@ internal sealed class QuarantinePurger(QuarantineStore store)
             ManifestReadResult read;
             try
             {
-                // P-77: a batch reads the manifest once; the reservation keeps every other writer of the operation out.
+                // P-77: a batch reads the manifest once; the reservation keeps the other writers of the operation out - all but the
+                // marking of records untrusted (a weakened root being secured), after which it is read again.
+                var marks = store.Roots.UntrustedMarks;
+                if (batch is not null && batch.Marks != marks)
+                {
+                    batch.Read = null;
+                }
+
                 read = batch?.Read ?? ManifestReader.Read(store.Files.ReadAllBytes(manifest), given.OperationId, given.RootPath, manifest);
                 if (batch is { Read: null })
                 {
                     batch.Read = read;
+                    batch.Marks = marks;
                     batch.Items = read.Part.Items.GroupBy(i => i.Number).ToDictionary(g => g.Key, g => g.First());
                 }
             }
@@ -355,21 +394,23 @@ internal sealed class QuarantinePurger(QuarantineStore store)
             foreach (var record in records.Where(r => r.Header is not null && r.Flags == QuarantineRecordFlags.None))
             {
                 var any = false;
-                foreach (var item in record.Parts.SelectMany(p => p.Items).Where(i => i.Kind == QuarantineItemKind.File
-                    && i.State == QuarantineItemState.InQuarantine && PendingMarker.IsEraseMarked(i)))
+                var marked = record.Parts.SelectMany(p => p.Items).Where(i => i.Kind == QuarantineItemKind.File
+                    && i.State == QuarantineItemState.InQuarantine && PendingMarker.IsEraseMarked(i));
+                foreach (var manifest in marked.GroupBy(i => i.ManifestPath))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var result = await PurgeItemAsync(item, QuarantinePurgeReasons.AfterReboot, roots, cancellationToken).ConfigureAwait(false);
-                    if (result.StopsRun)
+                    await PurgeManifestAsync(manifest, QuarantinePurgeReasons.AfterReboot, roots, null, (_, result) =>
                     {
-                        stopped = true; // S-18: what cannot be recorded is not deleted any further
-                        return Report();
-                    }
-
-                    if (result.IsPurged)
+                        stopped |= result.StopsRun;
+                        if (result.IsPurged)
+                        {
+                            any = true;
+                            purged++;
+                        }
+                    }, cancellationToken).ConfigureAwait(false);
+                    if (stopped)
                     {
-                        any = true;
-                        purged++;
+                        return Report(); // S-18: what cannot be recorded is not deleted any further
                     }
                 }
 
@@ -587,15 +628,33 @@ internal sealed class QuarantinePurger(QuarantineStore store)
     /// <summary>One record of a run: only its "in quarantine" items, one by one (F-041 FR-3), then what the shell left. False = the run must stop.</summary>
     private async Task<bool> PurgeRecordAsync(QuarantineRecord record, string reason, IReadOnlyList<string> roots, RunTally tally, CancellationToken cancellationToken)
     {
-        foreach (var item in record.Parts.SelectMany(p => p.Items))
+        cancellationToken.ThrowIfCancellationRequested();
+        var items = record.Parts.SelectMany(p => p.Items).Where(i => i.State == QuarantineItemState.InQuarantine);
+        foreach (var manifest in items.GroupBy(i => i.ManifestPath))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (item.State != QuarantineItemState.InQuarantine)
+            if (!await PurgeManifestAsync(manifest, reason, roots, null, Count, cancellationToken).ConfigureAwait(false))
             {
-                continue;
+                tally.Skipped += manifest.Count();
+                store.Logger.LogInformation("Quarantine: record {Operation} is skipped: {Reason}.", record.OperationId, "OperationInUse");
             }
 
-            var result = await PurgeItemAsync(item, reason, roots, cancellationToken).ConfigureAwait(false);
+            if (tally.Stopped)
+            {
+                return false;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        if (await RemoveShellReservedAsync(record, roots).ConfigureAwait(false))
+        {
+            tally.Removed++;
+        }
+
+        return true;
+
+        void Count(QuarantineItem item, QuarantinePurgeItemResult result)
+        {
             switch (result.Status)
             {
                 case QuarantinePurgeStatus.Purged:
@@ -614,19 +673,8 @@ internal sealed class QuarantinePurger(QuarantineStore store)
                     break;
             }
 
-            if (result.StopsRun)
-            {
-                tally.Stopped = true;
-                return false;
-            }
+            tally.Stopped |= result.StopsRun;
         }
-
-        if (await RemoveShellReservedAsync(record, roots).ConfigureAwait(false))
-        {
-            tally.Removed++;
-        }
-
-        return true;
     }
 
     /// <summary>P-77: what one batch over one manifest keeps between its items.</summary>
@@ -637,6 +685,8 @@ internal sealed class QuarantinePurger(QuarantineStore store)
         public Dictionary<int, QuarantineItem> Items = [];
 
         public bool Terminated;
+
+        public int Marks;
     }
 
     /// <summary>The counters of one run.</summary>

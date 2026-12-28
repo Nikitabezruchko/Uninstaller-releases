@@ -2134,4 +2134,61 @@ Eliminar definitivamente (no se pueden restaurar): se libera ahora {3}; al vacia
   <data name="Batch.Failure.LeftoversFailed" xml:space="preserve"><value>Los programas se eliminaron, pero no se pudieron comprobar sus restos. No se eliminó ningún resto.</value></data>
   <data name="Batch.Row.NotSearched" xml:space="preserve"><value>eliminación sin confirmar, no se buscaron restos</value></data>
   <data name="Batch.Row.StillInstalled" xml:space="preserve"><value>no se buscaron restos: el programa o una parte sigue instalado</value></data>
+  <data name="Removal.Reason.StoppedPartly" xml:space="preserve">
+    <value>Detenido: solo se eliminó una parte, el resto sigue en su sitio</value>
+  </data>
+  <data name="Flow.RemovalFiles" xml:space="preserve">
+    <value>En esta carpeta: {0} de {1}</value>
+  </data>
+  <data name="Flow.Process.Recheck" xml:space="preserve">
+    <value>Comprobar de nuevo</value>
+  </data>
+  <data name="Flow.Process.Terminate" xml:space="preserve">
+    <value>Forzar cierre</value>
+  </data>
+  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
+    <value>Puedes cerrarlas tú y comprobar de nuevo. Forzar el cierre las detiene al instante: se perderán los datos sin guardar.</value>
+  </data>
+  <data name="Summary.Kept.Text" xml:space="preserve">
+    <value>Siguen en cuarentena: {0}, {1}. La cuarentena está desactivada, pero estos elementos no se borraron.</value>
+  </data>
+  <data name="Summary.Kept.Erase" xml:space="preserve">
+    <value>Borrar…</value>
+  </data>
+  <data name="Summary.Kept.Show" xml:space="preserve">
+    <value>Abrir en cuarentena</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Message" xml:space="preserve">
+    <value>Lo que queda de esta desinstalación — {0}, {1} — se borrará definitivamente. Después no se podrá restaurar.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Nothing" xml:space="preserve">
+    <value>Ahora no hay nada que borrar: lo que queda de esta desinstalación espera un reinicio o no llegó a terminarse.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Busy" xml:space="preserve">
+    <value>La cuarentena está ocupada con otra acción. Inténtalo cuando termine.</value>
+  </data>
+  <data name="Report.Button" xml:space="preserve"><value>¿Algo va mal?</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>Informar de un problema</value></data>
+  <data name="Report.Description" xml:space="preserve"><value>¿Qué ha pasado? Descríbalo con sus palabras.</value></data>
+  <data name="Report.Screenshot" xml:space="preserve"><value>Captura</value></data>
+  <data name="Report.AddFile" xml:space="preserve"><value>Elegir archivo…</value></data>
+  <data name="Report.Paste" xml:space="preserve"><value>Pegar captura</value></data>
+  <data name="Report.Remove" xml:space="preserve"><value>Quitar</value></data>
+  <data name="Report.Explain" xml:space="preserve"><value>Se adjuntan: versiones de la aplicación y de Windows, ajustes, nombres y rutas de programas, resultados de la búsqueda, registros de la aplicación y el diario de operaciones. Los nombres de usuario y del equipo se ocultan en el texto. El desarrollador recibe el informe y lo guarda en GitHub. Las capturas se envían tal cual.</value></data>
+  <data name="Report.AttachLogs" xml:space="preserve"><value>Adjuntar registros</value></data>
+  <data name="Report.Files" xml:space="preserve"><value>Archivos adjuntos</value></data>
+  <data name="Report.Save" xml:space="preserve"><value>Guardar en el escritorio</value></data>
+  <data name="Report.Send" xml:space="preserve"><value>Enviar</value></data>
+  <data name="Report.Sending" xml:space="preserve"><value>Enviando…</value></data>
+  <data name="Report.Sent" xml:space="preserve"><value>Enviado, número {0}.</value></data>
+  <data name="Report.Saved" xml:space="preserve"><value>Guardado: {0}</value></data>
+  <data name="Report.SaveFailed" xml:space="preserve"><value>No se pudo guardar el archivo.</value></data>
+  <data name="Report.Cancelled" xml:space="preserve"><value>Envío cancelado.</value></data>
+  <data name="Report.Unavailable" xml:space="preserve"><value>El envío no está configurado en esta versión. Puede guardar el informe en un archivo.</value></data>
+  <data name="Report.ImageFailed" xml:space="preserve"><value>No se pudo adjuntar la imagen (solo PNG o JPEG).</value></data>
+  <data name="Report.ImageLimit" xml:space="preserve"><value>No más de {0} capturas.</value></data>
+  <data name="Report.Error.NoConnection" xml:space="preserve"><value>Sin conexión. Inténtelo más tarde o guarde el informe en el escritorio.</value></data>
+  <data name="Report.Error.TooMany" xml:space="preserve"><value>Demasiados informes. Inténtelo más tarde o guarde el informe en el escritorio.</value></data>
+  <data name="Report.Error.Refused" xml:space="preserve"><value>El informe no se ha aceptado. Inténtelo más tarde o guárdelo en el escritorio.</value></data>
+  <data name="Report.Error.Unavailable" xml:space="preserve"><value>El envío no está configurado en esta versión. Puede guardar el informe en un archivo.</value></data>
 </root>

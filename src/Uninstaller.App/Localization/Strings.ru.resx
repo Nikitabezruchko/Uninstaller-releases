@@ -1832,4 +1832,61 @@
   <data name="Batch.Failure.LeftoversFailed" xml:space="preserve"><value>Программы удалены, но проверить их остатки не удалось. Остатки не удалялись.</value></data>
   <data name="Batch.Row.NotSearched" xml:space="preserve"><value>удаление не подтверждено, остатки не искались</value></data>
   <data name="Batch.Row.StillInstalled" xml:space="preserve"><value>остатки не искались: программа или её часть ещё установлена</value></data>
+  <data name="Removal.Reason.StoppedPartly" xml:space="preserve">
+    <value>Остановлено: убрана только часть, остальное на месте</value>
+  </data>
+  <data name="Flow.RemovalFiles" xml:space="preserve">
+    <value>В этой папке: {0} из {1}</value>
+  </data>
+  <data name="Flow.Process.Recheck" xml:space="preserve">
+    <value>Проверить снова</value>
+  </data>
+  <data name="Flow.Process.Terminate" xml:space="preserve">
+    <value>Завершить принудительно</value>
+  </data>
+  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
+    <value>Можно закрыть их самому и проверить снова. Принудительное завершение остановит их сразу: несохранённые данные пропадут.</value>
+  </data>
+  <data name="Summary.Kept.Text" xml:space="preserve">
+    <value>В карантине остались: {0}, {1}. Карантин выключен, но эти элементы не были стёрты.</value>
+  </data>
+  <data name="Summary.Kept.Erase" xml:space="preserve">
+    <value>Стереть…</value>
+  </data>
+  <data name="Summary.Kept.Show" xml:space="preserve">
+    <value>Открыть в карантине</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Message" xml:space="preserve">
+    <value>То, что осталось от этого удаления, — {0}, {1} — будет стёрто насовсем. Восстановить потом будет нельзя.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Nothing" xml:space="preserve">
+    <value>Сейчас стирать нечего: то, что осталось от этого удаления, ждёт перезагрузки или не было доведено до конца.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Busy" xml:space="preserve">
+    <value>Карантин занят другим действием. Повторите, когда оно закончится.</value>
+  </data>
+  <data name="Report.Button" xml:space="preserve"><value>Что-то не так?</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>Сообщить о проблеме</value></data>
+  <data name="Report.Description" xml:space="preserve"><value>Что случилось? Опишите своими словами.</value></data>
+  <data name="Report.Screenshot" xml:space="preserve"><value>Скриншот</value></data>
+  <data name="Report.AddFile" xml:space="preserve"><value>Выбрать файл…</value></data>
+  <data name="Report.Paste" xml:space="preserve"><value>Вставить скриншот</value></data>
+  <data name="Report.Remove" xml:space="preserve"><value>Убрать</value></data>
+  <data name="Report.Explain" xml:space="preserve"><value>Прикладываются: версии программы и Windows, настройки, названия программ и пути, результаты поиска, логи приложения и журнал операций. Имя пользователя и компьютера в тексте скрываются. Отчёт получает разработчик и хранит его на GitHub. Скриншоты отправляются как есть.</value></data>
+  <data name="Report.AttachLogs" xml:space="preserve"><value>Приложить логи</value></data>
+  <data name="Report.Files" xml:space="preserve"><value>Приложенные файлы</value></data>
+  <data name="Report.Save" xml:space="preserve"><value>Сохранить на рабочий стол</value></data>
+  <data name="Report.Send" xml:space="preserve"><value>Отправить</value></data>
+  <data name="Report.Sending" xml:space="preserve"><value>Отправка…</value></data>
+  <data name="Report.Sent" xml:space="preserve"><value>Отправлено, номер {0}.</value></data>
+  <data name="Report.Saved" xml:space="preserve"><value>Сохранено: {0}</value></data>
+  <data name="Report.SaveFailed" xml:space="preserve"><value>Не удалось сохранить файл.</value></data>
+  <data name="Report.Cancelled" xml:space="preserve"><value>Отправка отменена.</value></data>
+  <data name="Report.Unavailable" xml:space="preserve"><value>В этой сборке отправка не настроена. Отчёт можно сохранить в файл.</value></data>
+  <data name="Report.ImageFailed" xml:space="preserve"><value>Не удалось приложить картинку (только PNG или JPEG).</value></data>
+  <data name="Report.ImageLimit" xml:space="preserve"><value>Не больше {0} скриншотов.</value></data>
+  <data name="Report.Error.NoConnection" xml:space="preserve"><value>Нет связи. Повторите позже или сохраните отчёт на рабочий стол.</value></data>
+  <data name="Report.Error.TooMany" xml:space="preserve"><value>Слишком много отчётов. Повторите позже или сохраните отчёт на рабочий стол.</value></data>
+  <data name="Report.Error.Refused" xml:space="preserve"><value>Отчёт не принят. Повторите позже или сохраните его на рабочий стол.</value></data>
+  <data name="Report.Error.Unavailable" xml:space="preserve"><value>В этой сборке отправка не настроена. Отчёт можно сохранить в файл.</value></data>
 </root>

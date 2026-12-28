@@ -76,9 +76,11 @@ public sealed record BatchItemResult(InstalledProgram Program, BatchItemStatus S
 
     /// <summary>Some leftovers of a removed program could not be removed.</summary>
     public bool HasLeftoverErrors => Status == BatchItemStatus.Removed && Summary?.Removal is { } removal
-        && (removal.Total.Counts.GetValueOrDefault(RemovalStatus.Failed) > 0 || removal.FailureCode is not null);
+        && (removal.Total.Counts.GetValueOrDefault(RemovalStatus.Failed) > removal.Items.Count(i => i.ReasonCode == RemovalItemResult.StoppedPartly)
+            || removal.FailureCode is not null);
 
-    public bool RebootRequired => Summary?.RebootRequired == true || Summary?.Removal?.Total.Counts.GetValueOrDefault(RemovalStatus.PendingReboot) > 0;
+    public bool RebootRequired => Summary?.RebootRequired == true || Summary?.Removal?.Total.Counts.GetValueOrDefault(RemovalStatus.PendingReboot) > 0
+        || Summary?.Removal?.Items.Any(i => i.AwaitsReboot) == true;
 
     /// <summary>Bytes moved to the quarantine; 0 when nothing was removed (nothing that does not exist is summed).</summary>
     public long QuarantinedBytes =>

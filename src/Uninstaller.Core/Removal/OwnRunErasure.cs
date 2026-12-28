@@ -25,6 +25,7 @@ internal static class OwnRunErasure
         var kept = new List<string>();
         var afterReboot = new Dictionary<Guid, int>();
         var keptItems = new Dictionary<Guid, int>(); // without those that wait for the boot
+        var keptBytes = new Dictionary<Guid, long>(); // their sizes
         var waiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var otherKeptOperations = new HashSet<Guid>();
         var otherErased = new Dictionary<Guid, int>();
@@ -46,7 +47,7 @@ internal static class OwnRunErasure
             {
                 var processed = 0;
                 await store.PurgeItemsAsync(eligible, QuarantinePurgeReasons.UserChoice,
-                    item => !QuarantineLayout.IsFileSystemKind(item.Kind) || Consented(files, item, consented, log),
+                    item => !QuarantineLayout.IsFileSystemKind(item.Kind) || Consented(files, item, consented, log, token),
                     (item, outcome) =>
                     {
                         stopped |= outcome.StopsRun;
@@ -72,6 +73,12 @@ internal static class OwnRunErasure
         foreach (var item in items)
         {
             var file = QuarantineLayout.IsFileSystemKind(item.Kind);
+            // Only what is in the quarantine already: an item waiting for the boot or unfinished takes no space there yet.
+            if (!done.Contains(item) && item.State is QuarantineItemState.InQuarantine or QuarantineItemState.PartiallyDeleted)
+            {
+                keptBytes[item.OperationId] = keptBytes.GetValueOrDefault(item.OperationId) + Math.Max(0, item.SizeBytes);
+            }
+
             if (item.State == QuarantineItemState.PendingReboot && PendingMarker.IsEraseMarked(item))
             {
                 afterReboot[item.OperationId] = afterReboot.GetValueOrDefault(item.OperationId) + 1;
@@ -138,7 +145,9 @@ internal static class OwnRunErasure
             var (stays, later) = operations.TryGetValue(owner, out var operation)
                 ? (keptItems.GetValueOrDefault(operation), afterReboot.GetValueOrDefault(operation))
                 : (0, 0);
-            return new ErasureTotals(stays + own.Count(Unknown), later, own.Where(Gone).Sum(r => r.MovedBytes));
+            var held = operations.TryGetValue(owner, out var id) ? id : (Guid?)null;
+            return new ErasureTotals(stays + own.Count(Unknown), later, own.Where(Gone).Sum(r => r.MovedBytes),
+                held is { } key ? keptBytes.GetValueOrDefault(key) : 0, held);
         });
         return (erasure, updated);
     }
@@ -154,7 +163,7 @@ internal static class OwnRunErasure
 
     /// <summary>Every object of the slot (identity survives the rename) is the one recorded at the same original path.</summary>
     private static bool Consented(IFileSystem files, QuarantineItem item,
-        IReadOnlyDictionary<string, FileObjectIdentity> consented, ILogger log)
+        IReadOnlyDictionary<string, FileObjectIdentity> consented, ILogger log, CancellationToken token)
     {
         if (item.Slot is not { } slot || !QuarantineLayout.IsValidSlot(slot))
         {
@@ -173,6 +182,10 @@ internal static class OwnRunErasure
             pending.Push(start);
             while (pending.TryPop(out var entry))
             {
+                if (token.IsCancellationRequested)
+                {
+                    return false; // "Stop": an item that is not checked to the end is kept
+                }
                 var original = item.Source + entry.Path[root.Length..];
                 if (!consented.TryGetValue(original, out var seen) || files.GetQuarantineSourceIdentity(entry.Path) is not { } now
                     || now.VolumeSerialNumber != seen.VolumeSerialNumber || now.FileId != seen.FileId)

@@ -71,7 +71,7 @@ internal sealed class RemovalJournal(IJournal journal, IQuarantineStore store, P
             var total = RemovalExecutor.Totals(items.Where(i => i.Finding.Owner == owner));
             var data = total.Counts.ToDictionary(p => p.Key.ToString(), p => Number(p.Value));
             data["movedBytes"] = Number(total.MovedBytes);
-            var result = failure is not null || total.Counts[RemovalStatus.Failed] > 0 ? JournalResult.Error
+            var result = failure is not null || items.Any(i => i.Finding.Owner == owner && i.IsError) ? JournalResult.Error
                 : cancelled ? JournalResult.Cancelled : JournalResult.Ok;
             await WriteAsync(owner, JournalActionKind.RemovalFinished, result, null, data);
         }

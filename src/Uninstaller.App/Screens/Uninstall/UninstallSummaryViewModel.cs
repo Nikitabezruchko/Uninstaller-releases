@@ -1,4 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Uninstaller.App.Screens.Quarantine;
 using Uninstaller.App.Localization;
 using Uninstaller.App.Screens.Inspector;
 using Uninstaller.Core.Programs;
@@ -13,7 +15,7 @@ public sealed record SummaryLine(string Item, string Reason);
 /// <summary>F-061 FR-9: the honest outcome of the workflow. Built once, no I/O.</summary>
 public sealed class UninstallSummaryViewModel : ObservableObject
 {
-    public UninstallSummaryViewModel(UninstallSummary summary, int foundCount, ILocalizer l)
+    public UninstallSummaryViewModel(UninstallSummary summary, int foundCount, ILocalizer l, Action<QuarantineRequest>? openQuarantine = null)
     {
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentNullException.ThrowIfNull(l);
@@ -23,7 +25,8 @@ public sealed class UninstallSummaryViewModel : ObservableObject
         Errors = errors;
         Skipped = skipped;
 
-        var titleKey = TitleKey(summary, errors.Count > 0);
+        // BUG-049-01: a finding cut short by "Stop" is listed with the errors, but it does not make the run one "with errors".
+        var titleKey = TitleKey(summary, removal?.Items.Any(i => i.IsError) == true);
         Title = l.Format(titleKey, summary.Program.DisplayName);
         ProgramRemoved = titleKey is "Summary.Title.Removed" or "Summary.Title.Forced";
         if (summary.Native is { } native)
@@ -70,6 +73,14 @@ public sealed class UninstallSummaryViewModel : ObservableObject
         }
 
         Add(metrics, l["Summary.Metric.Kept"], removal?.KeptInQuarantine ?? 0);
+
+        // BUG-077-01: the quarantine is off, yet something stayed in it (a stop, a failure): said outright, with the way out.
+        if (removal is { KeptInQuarantine: > 0, KeptOperations: { Count: > 0 } operations })
+        {
+            KeptText = l.Format("Summary.Kept.Text", l.Plural("Quarantine.Items", removal.KeptInQuarantine), l.FormatSize(removal.KeptBytes));
+            EraseKeptCommand = new RelayCommand(() => openQuarantine?.Invoke(new(operations, Erase: true)));
+            ShowKeptCommand = new RelayCommand(() => openQuarantine?.Invoke(new(operations, Erase: false)));
+        }
         Add(metrics, l["Summary.Metric.AfterReboot"], removal?.ErasedAfterReboot ?? 0);
         Add(metrics, l["Summary.Metric.Skipped"], skipped.Count);
         Add(metrics, l["Summary.Metric.Errors"], errors.Count);
@@ -124,6 +135,15 @@ public sealed class UninstallSummaryViewModel : ObservableObject
     public bool HasSkipped => Skipped.Count > 0;
 
     public bool RebootRequired { get; }
+
+    /// <summary>BUG-077-01: what stayed in quarantine while the quarantine is switched off; null — nothing.</summary>
+    public string? KeptText { get; }
+
+    public bool HasKept => KeptText is not null;
+
+    public IRelayCommand? EraseKeptCommand { get; }
+
+    public IRelayCommand? ShowKeptCommand { get; }
 
     public string? NoRemovalText { get; }
 

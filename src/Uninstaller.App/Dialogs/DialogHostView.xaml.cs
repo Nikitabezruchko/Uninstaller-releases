@@ -42,6 +42,15 @@ public partial class DialogHostView : UserControl
         }
     }
 
+    /// <summary>F-094: the focus returns to the open dialog after a layer above it has gone.</summary>
+    public void Refocus()
+    {
+        if (_host?.Current is not null)
+        {
+            Card.FocusDefault();
+        }
+    }
+
     private void OnHostChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(DialogHostViewModel.Current))

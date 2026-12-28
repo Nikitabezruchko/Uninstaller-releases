@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using System.Text;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Anchors;
@@ -108,6 +110,46 @@ public sealed class PendingRebootTests
 
         Assert.False(_f.Fs.Exists(Slot(item)));
         Assert.DoesNotContain(await Items(), i => i.State == QuarantineItemState.InQuarantine);
+    }
+
+    [Fact]
+    public async Task WaitingRestore_StopsTheAfterRebootPurgeBeforeNextItem()
+    {
+        const string Other = App + @"\other.dll";
+        AddBusy();
+        AddBusy(Other);
+        await RunOff(_f.File(Busy), _f.File(Other));
+        var first = await PendingItem();
+        var second = await PendingItem(Other);
+        _f.Fs.ReleaseBusy(Busy);
+        _f.Fs.ReleaseBusy(Other);
+        _renames.SimulateReboot(_f.Fs);
+        var entered = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var journal = Substitute.For<IJournal>();
+        journal.WriteAsync(Arg.Any<JournalEntry>(), Arg.Any<CancellationToken>()).Returns(async call =>
+        {
+            if (((JournalEntry)call[0]).Kind == JournalActionKind.PurgedFromQuarantine)
+            {
+                entered.TrySetResult();
+                await release.Task;
+            }
+
+            return JournalWriteResult.Success;
+        });
+        var world = _f.World;
+        var store = new QuarantineStore(world.Fs, world.System.Registry, world.System.Environment, world.Settings, world.Guard, journal, world.Clock, world.Rules, NullLogger<QuarantineStore>.Instance);
+
+        var purge = Task.Run(() => store.PurgeAfterRebootAsync(Ct), Ct);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        var restore = store.BeginRestoreAsync(first.OperationId, Ct);
+        await Task.Delay(100, Ct);
+        release.SetResult();
+        var report = await purge;
+        using var scope = await restore.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+        Assert.Equal(1, report.ItemsPurged);
+        Assert.Single(new[] { first, second }, i => _f.Fs.Exists(Slot(i)));
     }
 
     [Fact]

@@ -25,6 +25,9 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
     private readonly OwnershipResolver _resolver = new(index, []);
     private readonly RegistryValuePathReader _paths = new(normalizer);
 
+    /// <summary>"Stop" of the run: only the walk of a whole folder or key looks at it - it changes nothing.</summary>
+    public CancellationToken Stop { get; init; }
+
     internal static bool Inside(FindingTarget target, FindingTarget parent) => (target, parent) switch
     {
         (FileSystemTarget f, FileSystemTarget { IsDirectory: true } p) => f.Path.IsDescendantOf(p.Path),
@@ -32,6 +35,38 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         (RegistryValueTarget v, RegistryKeyTarget p) => v.Key == p.Key || v.Key.IsDescendantOf(p.Key),
         _ => false,
     };
+
+    /// <summary><see cref="Inside"/> for any of many parents: the ancestors of the target are looked up, not every parent compared.</summary>
+    internal static bool InsideAny(FindingTarget target, HashSet<FindingTarget> parents)
+    {
+        if (parents.Count == 0)
+        {
+            return false;
+        }
+
+        if (target is FileSystemTarget file)
+        {
+            for (var path = file.Path.Parent; path is not null; path = path.Parent)
+            {
+                if (parents.Contains(new FileSystemTarget(path, IsDirectory: true)))
+                {
+                    return true;
+                }
+            }
+        }
+        else
+        {
+            for (var key = target is RegistryKeyTarget k ? k.Key.Parent : (target as RegistryValueTarget)?.Key; key is not null; key = key.Parent)
+            {
+                if (parents.Contains(new RegistryKeyTarget(key)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// S-06 (safety E-1): the folders between the finding and an element of it are judged too, as the search judged them — a program
@@ -828,7 +863,8 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         ContentWalker walker = action.Target is FileSystemTarget
             ? new FileContentWalker(files, normalizer, input, lookup, results, log)
             : new RegistryContentWalker(registry, normalizer, _paths, input, lookup, results, log);
-        walker.Walk(action.Finding, CancellationToken.None);
+        walker.Walk(action.Finding, Stop);
+        Stop.ThrowIfCancellationRequested(); // BUG-049-01: a walk cut short gives no plan
         var result = results[action.Finding];
         if (result.Plan is not { Mode: ContentMode.Whole } plan)
         {

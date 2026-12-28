@@ -13,6 +13,7 @@ using Uninstaller.App.Screens.Categories;
 using Uninstaller.App.Screens.Inspector;
 using Uninstaller.App.Screens.Programs;
 using Uninstaller.App.Screens.Quarantine;
+using Uninstaller.App.Screens.Report;
 using Uninstaller.App.Screens.Uninstall;
 using Uninstaller.App.Services;
 using Uninstaller.App.SettingsWindow;
@@ -44,6 +45,7 @@ using Uninstaller.Core.Programs.Registry;
 using Uninstaller.Core.Programs.Size;
 using Uninstaller.Core.Programs.Store;
 using Uninstaller.Core.Quarantine;
+using Uninstaller.Core.Reports;
 using Uninstaller.Core.Removal;
 using Uninstaller.Core.Safety;
 using Uninstaller.Core.Safety.Rules;
@@ -130,6 +132,7 @@ public static class CompositionRoot
         AddShell(services);
         AddExplorerMenu(services);
         AddUpdates(services);
+        AddReport(services);
         return services;
     }
 
@@ -155,6 +158,28 @@ public static class CompositionRoot
             sp.GetRequiredService<ILogger<UpdateBannerViewModel>>()));
         services.AddSingleton<UpdateStartup>();
     }
+
+    // F-094. Constructors do no I/O; files are read by the button, the network is used only by "Send".
+    private static void AddReport(IServiceCollection services)
+    {
+        services.AddSingleton(_ => CreateReportConfig(typeof(CompositionRoot).Assembly));
+        services.AddSingleton<ReportSender>();
+        services.AddSingleton<ReportCollector>();
+        services.AddSingleton<IReportPicker, WpfReportPicker>();
+        services.AddSingleton(sp => new ReportContext(
+            sp.GetRequiredService<ShellViewModel>(), sp.GetRequiredService<ILocalizer>(), sp.GetRequiredService<ISettingsStore>(),
+            sp.GetRequiredService<StartupInfo>(), sp.GetRequiredService<UninstallCoordinator>, sp.GetRequiredService<BatchCoordinator>));
+        services.AddSingleton(sp => new ReportFormViewModel(
+            sp.GetRequiredService<ReportSender>(), sp.GetRequiredService<IReportFiles>(), sp.GetRequiredService<IReportPicker>(),
+            sp.GetRequiredService<ISystemEnvironment>(),
+            () => new PersonalDataMasker(ReportIdentity.From(sp.GetRequiredService<ISystemEnvironment>(), sp.GetRequiredService<IFileSystem>())),
+            sp.GetRequiredService<ILocalizer>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<ReportFormViewModel>>()));
+        services.AddSingleton<ReportService>();
+    }
+
+    internal static ReportConfig CreateReportConfig(Assembly assembly) => ReportConfig.Create(
+        assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "FeedbackUrl")?.Value,
+        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
 
     internal static UpdateConfig CreateUpdateConfig(Assembly assembly)
     {

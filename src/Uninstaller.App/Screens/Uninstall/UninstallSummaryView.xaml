@@ -86,6 +86,17 @@
                 </DockPanel>
             </Border>
 
+            <Border Background="{DynamicResource Brush.WarningBackground}" CornerRadius="{DynamicResource Radius.ModalGroup}" Padding="12,8"
+                    Margin="0,0,0,8" Visibility="{Binding HasKept, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding KeptText}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Summary.Kept.Erase}" Command="{Binding EraseKeptCommand}" Margin="0,0,8,0" />
+                        <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Summary.Kept.Show}" Command="{Binding ShowKeptCommand}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
             <Expander Header="{l:Loc Summary.Errors}" Margin="0,0,0,6"
                       Visibility="{Binding HasErrors, Converter={StaticResource BoolToVisibility}}">
                 <ListBox Style="{StaticResource Summary.List}" ItemsSource="{Binding Errors}" />

@@ -157,6 +157,52 @@ public sealed class PermanentDeleteTests
     private async Task<bool> InSlot(string source) => (await Items()).Any(i => i.Source == source && i.State == QuarantineItemState.InQuarantine);
 
     [Fact]
+    public async Task BUG07701_StoppedWithQuarantineOff_SaysHowMuchStayedAndOfWhichOperation()
+    {
+        _f.Fs.AddFile(App + @"\a", "123").AddFile(App + @"\b", "45");
+        var selected = Sel(Sized(App + @"\a", 3), Sized(App + @"\b", 2));
+        var consent = OffConsent(selected)!;
+        using var cancel = new CancellationTokenSource();
+        _f.Fs.OnOperation = (operation, _) =>
+        {
+            if (operation == Uninstaller.Testing.Fakes.FakeFileSystemOperation.Move)
+            {
+                cancel.Cancel();
+            }
+        };
+
+        var result = await ExecOff(selected, consent, cancel.Token);
+
+        Assert.True(result.Cancelled);
+        Assert.Equal((1, 3L), (result.KeptInQuarantine, result.KeptBytes));
+        Assert.Equal((await Items()).Select(i => i.OperationId).Distinct(), result.KeptOperations);
+    }
+
+    [Fact]
+    public async Task BUG07701_StoppedInsideAFolder_NothingThatWasMovedIsErased()
+    {
+        _f.Fs.AddFile(Data + @"\b", "1").AddFile(Data + @"\c", "1");
+        var folder = Sized(Data, 2, folder: true).WithContents(ContentPlan.Create(ContentMode.ElementWise, [], [], true)
+            .WithIncluded([_f.File(Data + @"\b").Target, _f.File(Data + @"\c").Target]));
+        var selected = Sel(folder);
+        var consent = OffConsent(selected)!;
+        using var cancel = new CancellationTokenSource();
+        _f.Fs.OnOperation = (operation, _) =>
+        {
+            if (operation == Uninstaller.Testing.Fakes.FakeFileSystemOperation.Move)
+            {
+                cancel.Cancel();
+            }
+        };
+
+        var result = await ExecOff(selected, consent, cancel.Token);
+
+        Assert.Equal(RemovalItemResult.StoppedPartly, Assert.Single(result.Items).ReasonCode);
+        Assert.Equal((0L, 1), (result.ErasedBytes, result.KeptInQuarantine));
+        Assert.Equal(QuarantineItemState.InQuarantine, Assert.Single(await Items()).State);
+    }
+
+    [Fact]
     public async Task P77_OnlyAFolder_IsMovedThenErased()
     {
         var selected = Sel(Folder());

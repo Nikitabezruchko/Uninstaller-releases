@@ -52,6 +52,34 @@ internal sealed class QuarantineRig
         Store.EnumerateAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<QuarantineRecord>>(Records));
         Store.PurgeItemAsync(Arg.Any<QuarantineItem>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(c => new QuarantinePurgeItemResult(QuarantinePurgeStatus.Purged, c.Arg<QuarantineItem>().SizeBytes));
+        // The batch call of the screen: the contract of the store (between two items "Stop" and StopsRun end it) over the per-item stub.
+        Store.PurgeItemsAsync(default!, default!, default!, default!, default).ReturnsForAnyArgs(async c =>
+        {
+            var token = c.Arg<CancellationToken>();
+            foreach (var item in c.Arg<IReadOnlyList<QuarantineItem>>())
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                QuarantinePurgeItemResult result;
+                try
+                {
+                    result = await Store.PurgeItemAsync(item, c.Arg<string>(), token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                c.Arg<Action<QuarantineItem, QuarantinePurgeItemResult>>()(item, result);
+                if (result.StopsRun)
+                {
+                    return;
+                }
+            }
+        });
         Reconcile.SetResult(QuarantineReconcileReport.Empty);
         Vm = new QuarantineScreenViewModel(
             Store, Restore, Catalog, Dialogs, L, NullLogger<QuarantineScreenViewModel>.Instance,

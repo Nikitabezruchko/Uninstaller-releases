@@ -17,10 +17,25 @@ public sealed record RemovalPlan(RemovalTargets Targets, ImmutableArray<Finding>
 public enum RemovalStatus { Quarantined, Skipped, AlreadyAbsent, Failed, NotExecuted, PendingReboot, DeletedPermanently }
 /// <param name="Erasing">P-77: the items moved by this run are being erased; <paramref name="Current"/> and
 /// <paramref name="Total"/> count quarantine items, <paramref name="Target"/> is only the last one processed.</param>
-public sealed record RemovalProgress(int Current, int Total, FindingTarget Target, bool Erasing = false);
+/// <param name="ItemsDone">Elements done inside the finding <paramref name="Target"/> that is removed element by element;
+/// <paramref name="ItemsTotal"/> 0 — no such finding.</param>
+public sealed record RemovalProgress(int Current, int Total, FindingTarget Target, bool Erasing = false, int ItemsDone = 0, int ItemsTotal = 0);
 
 public sealed record RemovalItemResult(Finding Finding, RemovalStatus Status,
-    string? ReasonCode = null, long MovedBytes = 0, int Moved = 0, int Remaining = 0, string? Detail = null);
+    string? ReasonCode = null, long MovedBytes = 0, int Moved = 0, int Remaining = 0, string? Detail = null)
+{
+    /// <summary>BUG-049-01: "Stop" came inside this finding - a part of it was moved, the rest is untouched.</summary>
+    public const string StoppedPartly = "StoppedPartly";
+
+    /// <summary>"Stop" came inside this finding, before it was finished.</summary>
+    public bool Interrupted { get; init; }
+
+    /// <summary>An interrupted finding of which some files wait for the reboot.</summary>
+    public bool AwaitsReboot { get; init; }
+
+    /// <summary>A failure that is one: a finding cut short by "Stop" with a part moved is not.</summary>
+    public bool IsError => Status == RemovalStatus.Failed && ReasonCode != StoppedPartly;
+}
 
 public sealed record RemovalTotals(IReadOnlyDictionary<RemovalStatus, int> Counts, long MovedBytes);
 
@@ -30,6 +45,12 @@ public sealed record RemovalSummary(IReadOnlyList<RemovalItemResult> Items, Remo
 {
     /// <summary>P-77, F-076: the erasure counters of every target; empty when nothing was erased.</summary>
     public IReadOnlyDictionary<RemovalTarget, ErasureTotals> Erasure { get; init; } = System.Collections.Immutable.ImmutableDictionary<RemovalTarget, ErasureTotals>.Empty;
+
+    /// <summary>BUG-077-01: the size of what stayed in quarantine although the quarantine is switched off.</summary>
+    public long KeptBytes => Erasure.Values.Sum(e => e.KeptBytes);
+
+    /// <summary>BUG-077-01: the quarantine operations of this run that still hold something.</summary>
+    public IReadOnlyList<Guid> KeptOperations => [.. Erasure.Values.Where(e => e.Kept > 0 && e.Operation is not null).Select(e => e.Operation!.Value)];
 
     /// <summary>F-076 FR-11: the part of the common removal that belongs to one program of the batch; null — nothing of it was chosen.
     /// The failure code and the cancellation go only to a part that has unfinished items.</summary>
@@ -42,7 +63,7 @@ public sealed record RemovalSummary(IReadOnlyList<RemovalItemResult> Items, Remo
         }
 
         var erasure = Erasure.Where(p => owner(p.Key)).ToDictionary();
-        var unfinished = items.Any(i => i.Status == RemovalStatus.NotExecuted);
+        var unfinished = items.Any(i => i.Status == RemovalStatus.NotExecuted || i.Interrupted);
         var broken = unfinished || items.Any(i => i.Status == RemovalStatus.Failed);
         return new(items, RemovalExecutor.Totals(items), ByTarget.Where(p => owner(p.Key)).ToDictionary(), Cancelled && unfinished,
             broken ? FailureCode : null, erasure.Values.Sum(e => e.Kept), erasure.Values.Sum(e => e.AfterReboot), erasure.Values.Sum(e => e.ErasedBytes))
@@ -53,7 +74,7 @@ public sealed record RemovalSummary(IReadOnlyList<RemovalItemResult> Items, Remo
 }
 
 /// <summary>P-77: what the erasure left of one target (see <see cref="RemovalSummary"/>).</summary>
-public readonly record struct ErasureTotals(int Kept, int AfterReboot, long ErasedBytes);
+public readonly record struct ErasureTotals(int Kept, int AfterReboot, long ErasedBytes, long KeptBytes = 0, Guid? Operation = null);
 
 public sealed record RemovalAction(Finding Finding, FindingTarget Target, FileObjectIdentity? Identity,
     QuarantineItemKind Kind, long SizeBytes)
@@ -69,4 +90,9 @@ public sealed record RemovalAction(Finding Finding, FindingTarget Target, FileOb
 }
 
 public sealed record RemovalOutcome(RemovalStatus Status, string? ReasonCode = null,
-    long MovedBytes = 0, int Moved = 0, int Remaining = 0, bool StopOperation = false, string? Detail = null);
+    long MovedBytes = 0, int Moved = 0, int Remaining = 0, bool StopOperation = false, string? Detail = null)
+{
+    public bool Interrupted { get; init; }
+
+    public bool AwaitsReboot { get; init; }
+}

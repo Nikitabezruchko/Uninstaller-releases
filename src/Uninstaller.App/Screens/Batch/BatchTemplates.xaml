@@ -127,6 +127,14 @@
                                    Foreground="{DynamicResource Brush.Warning}" />
                     </DockPanel>
                 </Border>
+                <Border Background="{DynamicResource Brush.WarningBackground}" CornerRadius="{DynamicResource Radius.ModalGroup}" Padding="12,8"
+                        Margin="0,0,0,8" Visibility="{Binding HasKept, Converter={StaticResource Batch.BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding KeptText}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Summary.Kept.Show}" Command="{Binding ShowKeptCommand}"
+                                HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
                 <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>

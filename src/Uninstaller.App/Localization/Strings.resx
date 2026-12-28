@@ -1832,4 +1832,61 @@ Delete permanently (cannot be restored): freed now {3}; after the quarantine is 
   <data name="Batch.Failure.LeftoversFailed" xml:space="preserve"><value>The programs were removed, but their leftovers could not be checked. No leftovers were removed.</value></data>
   <data name="Batch.Row.NotSearched" xml:space="preserve"><value>the removal is not confirmed, leftovers were not searched</value></data>
   <data name="Batch.Row.StillInstalled" xml:space="preserve"><value>leftovers were not searched: the program or a part of it is still installed</value></data>
+  <data name="Removal.Reason.StoppedPartly" xml:space="preserve">
+    <value>Stopped: only a part was removed, the rest is still in place</value>
+  </data>
+  <data name="Flow.RemovalFiles" xml:space="preserve">
+    <value>In this folder: {0} of {1}</value>
+  </data>
+  <data name="Flow.Process.Recheck" xml:space="preserve">
+    <value>Check again</value>
+  </data>
+  <data name="Flow.Process.Terminate" xml:space="preserve">
+    <value>Force quit</value>
+  </data>
+  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
+    <value>You can close them yourself and check again. Force quit ends them at once: unsaved data will be lost.</value>
+  </data>
+  <data name="Summary.Kept.Text" xml:space="preserve">
+    <value>Still in quarantine: {0}, {1}. The quarantine is switched off, but these were not erased.</value>
+  </data>
+  <data name="Summary.Kept.Erase" xml:space="preserve">
+    <value>Erase…</value>
+  </data>
+  <data name="Summary.Kept.Show" xml:space="preserve">
+    <value>Open in quarantine</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Message" xml:space="preserve">
+    <value>What is left of this removal — {0}, {1} — will be deleted for good. It cannot be restored afterwards.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Nothing" xml:space="preserve">
+    <value>There is nothing to erase right now: what is left of this removal is waiting for a restart or was not finished.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Busy" xml:space="preserve">
+    <value>The quarantine is busy with another action. Try again when it has finished.</value>
+  </data>
+  <data name="Report.Button" xml:space="preserve"><value>Something wrong?</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>Report a problem</value></data>
+  <data name="Report.Description" xml:space="preserve"><value>What happened? Describe it in your own words.</value></data>
+  <data name="Report.Screenshot" xml:space="preserve"><value>Screenshot</value></data>
+  <data name="Report.AddFile" xml:space="preserve"><value>Add a file…</value></data>
+  <data name="Report.Paste" xml:space="preserve"><value>Paste a screenshot</value></data>
+  <data name="Report.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Report.Explain" xml:space="preserve"><value>Attached: versions of the app and Windows, settings, program names and paths, search results, app logs and the operation journal. Your user and computer names are hidden in the text. The developer receives the report and stores it on GitHub. Screenshots are sent as they are.</value></data>
+  <data name="Report.AttachLogs" xml:space="preserve"><value>Attach logs</value></data>
+  <data name="Report.Files" xml:space="preserve"><value>Attached files</value></data>
+  <data name="Report.Save" xml:space="preserve"><value>Save to desktop</value></data>
+  <data name="Report.Send" xml:space="preserve"><value>Send</value></data>
+  <data name="Report.Sending" xml:space="preserve"><value>Sending…</value></data>
+  <data name="Report.Sent" xml:space="preserve"><value>Sent, number {0}.</value></data>
+  <data name="Report.Saved" xml:space="preserve"><value>Saved: {0}</value></data>
+  <data name="Report.SaveFailed" xml:space="preserve"><value>The file could not be saved.</value></data>
+  <data name="Report.Cancelled" xml:space="preserve"><value>Sending cancelled.</value></data>
+  <data name="Report.Unavailable" xml:space="preserve"><value>Sending is not set up in this build. You can save the report to a file.</value></data>
+  <data name="Report.ImageFailed" xml:space="preserve"><value>The picture could not be attached (PNG or JPEG only).</value></data>
+  <data name="Report.ImageLimit" xml:space="preserve"><value>No more than {0} screenshots.</value></data>
+  <data name="Report.Error.NoConnection" xml:space="preserve"><value>No connection. Try again later or save the report to the desktop.</value></data>
+  <data name="Report.Error.TooMany" xml:space="preserve"><value>Too many reports. Try again later or save the report to the desktop.</value></data>
+  <data name="Report.Error.Refused" xml:space="preserve"><value>The report was not accepted. Try again later or save it to the desktop.</value></data>
+  <data name="Report.Error.Unavailable" xml:space="preserve"><value>Sending is not set up in this build. You can save the report to a file.</value></data>
 </root>

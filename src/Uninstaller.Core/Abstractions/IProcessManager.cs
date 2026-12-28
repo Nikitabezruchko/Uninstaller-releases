@@ -32,4 +32,8 @@ public interface IProcessManager
 
     /// <summary>Revalidate every field on the live instance and request ordinary window closure only.</summary>
     Task<CloseResult> CloseAsync(ProcessInstance expected, TimeSpan timeout, CancellationToken ct);
+
+    /// <summary>F-047 FR-5, only on an explicit choice of the user: revalidate every field on the opened process and end THAT handle -
+    /// never its children. <see cref="CloseResult.Closed"/> — it has ended.</summary>
+    Task<CloseResult> TerminateAsync(ProcessInstance expected, TimeSpan timeout, CancellationToken ct);
 }

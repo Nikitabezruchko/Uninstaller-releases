@@ -2134,4 +2134,61 @@ Endgültig löschen (nicht wiederherstellbar): jetzt frei {3}; nach dem Leeren d
   <data name="Batch.Failure.LeftoversFailed" xml:space="preserve"><value>Die Programme wurden entfernt, aber ihre Reste konnten nicht geprüft werden. Es wurden keine Reste entfernt.</value></data>
   <data name="Batch.Row.NotSearched" xml:space="preserve"><value>Entfernung nicht bestätigt, Reste wurden nicht gesucht</value></data>
   <data name="Batch.Row.StillInstalled" xml:space="preserve"><value>Reste wurden nicht gesucht: Das Programm oder ein Teil davon ist noch installiert</value></data>
+  <data name="Removal.Reason.StoppedPartly" xml:space="preserve">
+    <value>Angehalten: nur ein Teil wurde entfernt, der Rest ist noch da</value>
+  </data>
+  <data name="Flow.RemovalFiles" xml:space="preserve">
+    <value>In diesem Ordner: {0} von {1}</value>
+  </data>
+  <data name="Flow.Process.Recheck" xml:space="preserve">
+    <value>Erneut prüfen</value>
+  </data>
+  <data name="Flow.Process.Terminate" xml:space="preserve">
+    <value>Zwangsweise beenden</value>
+  </data>
+  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
+    <value>Du kannst sie selbst schließen und erneut prüfen. Das zwangsweise Beenden stoppt sie sofort: nicht gespeicherte Daten gehen verloren.</value>
+  </data>
+  <data name="Summary.Kept.Text" xml:space="preserve">
+    <value>Noch in Quarantäne: {0}, {1}. Die Quarantäne ist ausgeschaltet, aber diese Elemente wurden nicht gelöscht.</value>
+  </data>
+  <data name="Summary.Kept.Erase" xml:space="preserve">
+    <value>Löschen …</value>
+  </data>
+  <data name="Summary.Kept.Show" xml:space="preserve">
+    <value>In Quarantäne öffnen</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Message" xml:space="preserve">
+    <value>Was von dieser Deinstallation übrig ist — {0}, {1} — wird endgültig gelöscht. Danach ist keine Wiederherstellung möglich.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Nothing" xml:space="preserve">
+    <value>Derzeit gibt es nichts zu löschen: Was von dieser Deinstallation übrig ist, wartet auf einen Neustart oder wurde nicht abgeschlossen.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Busy" xml:space="preserve">
+    <value>Die Quarantäne ist mit einer anderen Aktion beschäftigt. Versuche es danach erneut.</value>
+  </data>
+  <data name="Report.Button" xml:space="preserve"><value>Stimmt etwas nicht?</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>Problem melden</value></data>
+  <data name="Report.Description" xml:space="preserve"><value>Was ist passiert? Beschreiben Sie es mit eigenen Worten.</value></data>
+  <data name="Report.Screenshot" xml:space="preserve"><value>Screenshot</value></data>
+  <data name="Report.AddFile" xml:space="preserve"><value>Datei wählen…</value></data>
+  <data name="Report.Paste" xml:space="preserve"><value>Screenshot einfügen</value></data>
+  <data name="Report.Remove" xml:space="preserve"><value>Entfernen</value></data>
+  <data name="Report.Explain" xml:space="preserve"><value>Angehängt werden: Versionen der App und von Windows, Einstellungen, Programmnamen und Pfade, Suchergebnisse, App-Protokolle und das Vorgangsjournal. Benutzer- und Computername werden im Text verborgen. Der Entwickler erhält den Bericht und speichert ihn auf GitHub. Screenshots werden unverändert gesendet.</value></data>
+  <data name="Report.AttachLogs" xml:space="preserve"><value>Protokolle anhängen</value></data>
+  <data name="Report.Files" xml:space="preserve"><value>Angehängte Dateien</value></data>
+  <data name="Report.Save" xml:space="preserve"><value>Auf dem Desktop speichern</value></data>
+  <data name="Report.Send" xml:space="preserve"><value>Senden</value></data>
+  <data name="Report.Sending" xml:space="preserve"><value>Wird gesendet…</value></data>
+  <data name="Report.Sent" xml:space="preserve"><value>Gesendet, Nummer {0}.</value></data>
+  <data name="Report.Saved" xml:space="preserve"><value>Gespeichert: {0}</value></data>
+  <data name="Report.SaveFailed" xml:space="preserve"><value>Die Datei konnte nicht gespeichert werden.</value></data>
+  <data name="Report.Cancelled" xml:space="preserve"><value>Senden abgebrochen.</value></data>
+  <data name="Report.Unavailable" xml:space="preserve"><value>In dieser Version ist das Senden nicht eingerichtet. Sie können den Bericht als Datei speichern.</value></data>
+  <data name="Report.ImageFailed" xml:space="preserve"><value>Das Bild konnte nicht angehängt werden (nur PNG oder JPEG).</value></data>
+  <data name="Report.ImageLimit" xml:space="preserve"><value>Höchstens {0} Screenshots.</value></data>
+  <data name="Report.Error.NoConnection" xml:space="preserve"><value>Keine Verbindung. Versuchen Sie es später erneut oder speichern Sie den Bericht auf dem Desktop.</value></data>
+  <data name="Report.Error.TooMany" xml:space="preserve"><value>Zu viele Berichte. Versuchen Sie es später erneut oder speichern Sie den Bericht auf dem Desktop.</value></data>
+  <data name="Report.Error.Refused" xml:space="preserve"><value>Der Bericht wurde nicht angenommen. Versuchen Sie es später erneut oder speichern Sie ihn auf dem Desktop.</value></data>
+  <data name="Report.Error.Unavailable" xml:space="preserve"><value>In dieser Version ist das Senden nicht eingerichtet. Sie können den Bericht als Datei speichern.</value></data>
 </root>

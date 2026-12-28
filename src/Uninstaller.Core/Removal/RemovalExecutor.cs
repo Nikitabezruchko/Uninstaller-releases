@@ -37,14 +37,35 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
 
         var audit = new RemovalJournal(journal, quarantine, permanent);
         var content = index?.Targets == plan.Targets
-            ? new RemovalContent(files, registry, environment, normalizer, guard, index, plan.Selected, log) : null;
-        var run = new Run(files, _handlers, audit, content, plan, pending, permanent, log);
+            ? new RemovalContent(files, registry, environment, normalizer, guard, index, plan.Selected, log) { Stop = token } : null;
         var items = new RemovalItemResult[plan.Selected.Length];
         var clock = Stopwatch.StartNew();
         var last = TimeSpan.Zero;
         var current = 0;
         var cancelled = false;
         string? failure = null;
+
+        // BUG-049-01: throttled; inside one element-wise finding also the number of its elements done.
+        void Report(FindingTarget target, int itemsDone = 0, int itemsTotal = 0)
+        {
+            if (progress is null || (current != items.Length && clock.Elapsed - last < TimeSpan.FromMilliseconds(50)))
+            {
+                return;
+            }
+
+            try
+            {
+                progress.Report(new(current, items.Length, target, ItemsDone: itemsDone, ItemsTotal: itemsTotal));
+            }
+            catch (Exception e)
+            {
+                log.LogWarning(e, "Removal progress observer failed.");
+            }
+
+            last = clock.Elapsed;
+        }
+
+        var run = new Run(files, _handlers, audit, content, plan, pending, permanent, log, Report, token);
         try
         {
             var queue = Enumerable.Range(0, items.Length).OrderBy(n => Order(plan.Selected[n].Target)).ToList();
@@ -62,6 +83,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                 var outcome = failure is not null || cancelled
                     ? new RemovalOutcome(RemovalStatus.NotExecuted, failure ?? "Cancelled")
                     : await run.ItemAsync(finding);
+                cancelled |= run.Stopped; // also when the interrupted finding is the last one
 
                 // F-050 FR-3: a service goes after the ones that depend on it. It is refused before any change, so it is simply tried again
                 // after the other services of the plan; every service at most as many times as there are services.
@@ -86,21 +108,13 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                     failure = audit.Unavailable ? "JournalUnavailable" : "ManifestWriteFailed";
                 }
 
-                items[i] = new(finding, outcome.Status, outcome.ReasonCode, outcome.MovedBytes, outcome.Moved, outcome.Remaining, outcome.Detail);
-                current++;
-                if (progress is not null && (current == items.Length || clock.Elapsed - last >= TimeSpan.FromMilliseconds(50)))
+                items[i] = new(finding, outcome.Status, outcome.ReasonCode, outcome.MovedBytes, outcome.Moved, outcome.Remaining, outcome.Detail)
                 {
-                    try
-                    {
-                        progress.Report(new(current, items.Length, finding.Target));
-                    }
-                    catch (Exception e)
-                    {
-                        log.LogWarning(e, "Removal progress observer failed.");
-                    }
-
-                    last = clock.Elapsed;
-                }
+                    Interrupted = outcome.Interrupted,
+                    AwaitsReboot = outcome.AwaitsReboot,
+                };
+                current++;
+                Report(finding.Target);
             }
         }
         finally
@@ -162,14 +176,18 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
     private static RemovalOutcome Skip(string reason) => new(RemovalStatus.Skipped, reason);
 
     private sealed class Run(IFileSystem fs, IRemovalHandler[] handlers, RemovalJournal audit, RemovalContent? content, RemovalPlan plan,
-        PendingRebootQuarantine? pending, PermanentDeleteConsent? consent, ILogger log)
+        PendingRebootQuarantine? pending, PermanentDeleteConsent? consent, ILogger log,
+        Action<FindingTarget, int, int> progress, CancellationToken token)
     {
         private static bool Gone(RemovalStatus status) => status is RemovalStatus.Quarantined or RemovalStatus.DeletedPermanently;
 
         private readonly Dictionary<FindingTarget, RemovalOutcome> _attempts = [];
-        private readonly List<FindingTarget> _movedTrees = [];
-        private readonly FindingTarget[] _blocked = plan.Selected.Where(f => !f.IsSelectable).Select(f => f.Target).ToArray();
+        private readonly HashSet<FindingTarget> _movedTrees = [];
+        private readonly HashSet<FindingTarget> _blocked = plan.Selected.Where(f => !f.IsSelectable).Select(f => f.Target).ToHashSet();
         public long? Size { get; private set; }
+
+        /// <summary>"Stop" interrupted a finding: it was not finished (BUG-049-01).</summary>
+        public bool Stopped { get; private set; }
 
         /// <summary>The item was refused before any change and will be tried again.</summary>
         public void Forget(FindingTarget target) => _attempts.Remove(target);
@@ -223,7 +241,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
         private async Task<RemovalOutcome> AttemptAsync(Finding finding, FindingTarget target, bool child,
             FileObjectIdentity? expected = null)
         {
-            if (_blocked.Any(t => target == t || RemovalContent.Inside(target, t)))
+            if (_blocked.Contains(target) || RemovalContent.InsideAny(target, _blocked))
             {
                 return Skip("NotSelectable");
             }
@@ -234,7 +252,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                     ? new(RemovalStatus.AlreadyAbsent) : previous with { Moved = 0, MovedBytes = 0 };
             }
 
-            if (_movedTrees.Any(t => RemovalContent.Inside(target, t)))
+            if (RemovalContent.InsideAny(target, _movedTrees))
             {
                 return new(RemovalStatus.AlreadyAbsent);
             }
@@ -281,6 +299,11 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                     }
                 }
             }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                Stopped = true; // only the walk of a whole folder, before any change
+                result = new(RemovalStatus.NotExecuted, "Cancelled");
+            }
             catch (SystemIoException e) when (e.Kind == IoErrorKind.AccessDenied)
             {
                 result = new(RemovalStatus.Failed, "AccessDenied");
@@ -307,17 +330,29 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
             long bytes = 0;
             var waiting = 0;
             RemovalOutcome? problem = null;
-            bool Eligible(FindingTarget c) => RemovalContent.Inside(c, finding.Target) && !finding.Contents!.Excluded.Any(e =>
-                c == e.Target || RemovalContent.Inside(c, e.Target));
-            for (var n = 0; n < inspection.Children.Length; n++)
-            {
-                var child = inspection.Children[n];
+            var excluded = finding.Contents!.Excluded.Select(e => e.Target).ToHashSet();
+            var eligible = inspection.Children.Where(c => RemovalContent.Inside(c, finding.Target)
+                && !excluded.Contains(c) && !RemovalContent.InsideAny(c, excluded)).ToList();
 
-                if (!Eligible(child))
+            // BUG-049-01: "Stop" is honoured only here, between two elements - never in the middle of a move and its records.
+            RemovalOutcome Interrupted(int untouched)
+            {
+                Stopped = true;
+                var left = Math.Max(1, remaining + waiting + untouched);
+                var outcome = moved > 0 || waiting > 0 ? new RemovalOutcome(RemovalStatus.Failed, RemovalItemResult.StoppedPartly, bytes, moved, left)
+                    : problem is not null ? problem with { Remaining = left } // attempts were made: their reason is not lost
+                    : new(RemovalStatus.NotExecuted, "Cancelled");
+                return outcome with { Interrupted = true, AwaitsReboot = waiting > 0 };
+            }
+
+            for (var n = 0; n < eligible.Count; n++)
+            {
+                if (token.IsCancellationRequested)
                 {
-                    continue;
+                    return Interrupted(eligible.Count - n);
                 }
 
+                var child = eligible[n];
                 var id = child is FileSystemTarget file ? inspection.Identities?.GetValueOrDefault(file.Path.Value) : null;
                 var outcome = await AttemptAsync(finding, child, true, id);
                 moved += outcome.Moved;
@@ -345,6 +380,13 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                 {
                     return new(RemovalStatus.Failed, moved > 0 ? "Partial" : outcome.ReasonCode, bytes, moved, remaining, true);
                 }
+
+                progress(finding.Target, n + 1, eligible.Count);
+            }
+
+            if (token.IsCancellationRequested && problem is null && inspection.Action is not null)
+            {
+                return Interrupted(0); // the folder itself has not gone yet
             }
 
             var parent = inspection.Refusal ?? Skip("NotEmpty");

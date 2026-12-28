@@ -124,10 +124,10 @@ public sealed class MainWindowTests
 
         Assert.Same(services, services.AddPlatform());
 
-        // F-003 (AC-17): the three system abstractions; F-086 adds the shell launcher (opens the logs folder); P-08 adds the read-only MSI and package queries; P-09 the read-only icon extractor; P-10 the change monitor (subscribe only); P-27 the Store package removal; P-69 the two of the self-update; P-82 the read-only list of Windows features.
+        // F-003 (AC-17): the three system abstractions; F-086 adds the shell launcher (opens the logs folder); P-08 adds the read-only MSI and package queries; P-09 the read-only icon extractor; P-10 the change monitor (subscribe only); P-27 the Store package removal; P-69 the two of the self-update; P-82 the read-only list of Windows features; P-90 the two of the problem report.
         Assert.Equal(
             [
-                typeof(Core.Abstractions.IDiskSpace), typeof(Core.Abstractions.IFileSignatureReader), typeof(Core.Abstractions.IFileSystem), typeof(Core.Abstractions.IFirewall), typeof(Core.Abstractions.IIconExtractor), typeof(Core.Abstractions.IMsiInstaller), typeof(Core.Abstractions.IPackageManager), typeof(Core.Abstractions.IPackageRemover), typeof(Core.Abstractions.IPendingFileRenames), typeof(Core.Abstractions.IRegistry), typeof(Core.Abstractions.IServiceManager),
+                typeof(Core.Abstractions.IDiskSpace), typeof(Core.Abstractions.IFileSignatureReader), typeof(Core.Abstractions.IFileSystem), typeof(Core.Abstractions.IFirewall), typeof(Core.Abstractions.IIconExtractor), typeof(Core.Abstractions.IMsiInstaller), typeof(Core.Abstractions.IPackageManager), typeof(Core.Abstractions.IPackageRemover), typeof(Core.Abstractions.IPendingFileRenames), typeof(Core.Abstractions.IRegistry), typeof(Core.Abstractions.IReportFiles), typeof(Core.Abstractions.IReportTransport), typeof(Core.Abstractions.IServiceManager),
                 typeof(Core.Abstractions.IShellLauncher), typeof(Core.Abstractions.ISystemChangeMonitor), typeof(Core.Abstractions.ISystemEnvironment),
                 typeof(Core.Abstractions.ITaskScheduler), typeof(Core.Abstractions.IUpdateFiles), typeof(Core.Abstractions.IUpdateTransport), typeof(Core.Abstractions.IUserRegistries), typeof(Core.Abstractions.IWindowsFeatures),
             ],

@@ -55,7 +55,7 @@ internal sealed class UninstallRig : IDisposable
         L = ProgramTestData.Localizer(language);
         var normalizer = new PathNormalizer(System.Environment, System.FileSystem);
         var settings = Substitute.For<ISettingsStore>();
-        settings.Current.Returns(new AppSettings { QuarantineFolder = @"C:\$UninstallerQuarantine" });
+        settings.Current.Returns(_ => Settings);
         var reader = new RegistryUninstallReader(Registry, TestClock.Create(), new ListLogger<RegistryUninstallReader>());
         var checker = new InstallPathChecker(normalizer, System.Environment, Files, new ListLogger<InstallPathChecker>());
         Catalog = new ProgramCatalog([new RegistryProgramSource(reader)], [new MsiEnricher(new FakeMsiInstaller(), new ListLogger<MsiEnricher>())], [new BuiltInProgramClassifier()], checker, TestClock.Create(),
@@ -78,7 +78,7 @@ internal sealed class UninstallRig : IDisposable
         Method = new RegistryUninstallMethod(Files, System.Environment, Registry, Runner, Journal, new AutoClock(),
             new ListLogger<RegistryUninstallMethod>(), settings, new FakeMsiInstaller(), new FakePackageManager(), new FakePackageRemover());
         var workflow = new UninstallWorkflow([Method], [], anchors, new ProgramCatalogRefresh(Catalog, new ListLogger<ProgramCatalogRefresh>()),
-            Scanner, executor, Journal, TimeProvider.System, new ListLogger<UninstallWorkflow>(), forced: new ForcedUninstallGuard(Method));
+            Scanner, executor, Journal, TimeProvider.System, new ListLogger<UninstallWorkflow>(), forced: new ForcedUninstallGuard(Method), settings: settings, files: Files);
 
         Navigation = new NavigationService();
         Host = new DialogHostViewModel();
@@ -103,6 +103,8 @@ internal sealed class UninstallRig : IDisposable
         Shell.InspectorContent = Inspector;
         Navigation.NavigateTo(Programs, addToHistory: false);
     }
+
+    public AppSettings Settings { get; set; } = new() { QuarantineFolder = @"C:\$UninstallerQuarantine" };
 
     public FakeSystem System { get; }
 

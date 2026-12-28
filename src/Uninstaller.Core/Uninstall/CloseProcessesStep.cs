@@ -14,7 +14,8 @@ using Uninstaller.Core.Settings;
 
 namespace Uninstaller.Core.Uninstall;
 
-public enum ProcessAnswer { Cancel, ContinueWithoutClosing, CloseListed }
+/// <summary>Recheck and Terminate answer only <see cref="ProcessesRemainingQuestion"/> (F-047 FR-5).</summary>
+public enum ProcessAnswer { Cancel, ContinueWithoutClosing, CloseListed, Recheck, Terminate }
 
 public sealed record CloseProcessesQuestion(ImmutableArray<ProcessInstance> Processes)
     : UninstallQuestion<ProcessAnswer>(ProcessAnswer.Cancel);
@@ -29,6 +30,7 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
 
     /// <summary>BUG-047-01: the instance ended without (or before) our request — the goal is reached.</summary>
     private const string AlreadyExited = "AlreadyExited";
+    private const string Terminated = "Terminated";
 
     /// <summary>Children of a program (Chromium) end shortly after its main process.</summary>
     private static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(2);
@@ -86,41 +88,88 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
         var remaining = new List<ProcessInstance>();
         foreach (var process in candidates)
         {
-            ct.ThrowIfCancellationRequested();
-            string reason;
-            try
-            {
-                // An ended process needs no fresh catalog and no request; one that fails may have ended meanwhile.
-                reason = await manager.HasExitedAsync(process, TimeSpan.Zero, ct).ConfigureAwait(false)
-                    ? AlreadyExited
-                    : await TryCloseAsync(context, process, ct).ConfigureAwait(false);
-                if (reason is not (AlreadyExited or nameof(CloseResult.Closed))
-                    && await manager.HasExitedAsync(process, TimeSpan.Zero, ct).ConfigureAwait(false))
-                {
-                    reason = AlreadyExited;
-                }
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
-            {
-                log.LogWarning(ex, "Unable to verify or close process {Pid}.", process.Pid);
-                reason = "VerificationFailed";
-            }
-            catch (Exception) when (ct.IsCancellationRequested)
-            {
-                await RecordAsync(context, JournalResult.Cancelled, "Cancelled", 1, process).ConfigureAwait(false);
-                throw new OperationCanceledException(ct);
-            }
-
-            var closed = reason is nameof(CloseResult.Closed) or AlreadyExited;
-            await RecordAsync(context, closed ? JournalResult.Ok : JournalResult.Skipped, reason, 1, process).ConfigureAwait(false);
-            if (!closed)
+            if (!await EndAsync(context, process, terminate: false, ct).ConfigureAwait(false))
             {
                 remaining.Add(process);
             }
         }
 
         // Before asking: one listed earlier (no window) may have ended after the main process was closed.
-        var grace = remaining.Count < candidates.Count ? ExitGrace : TimeSpan.Zero; // one deadline for all of them
+        await DropEndedAsync(context, remaining, remaining.Count < candidates.Count ? ExitGrace : TimeSpan.Zero, ct).ConfigureAwait(false);
+
+        // F-047 FR-5: asked until nothing is left or the user decides to go on or to stop; every round needs his answer.
+        while (remaining.Count > 0)
+        {
+            var decision = await context.AskAsync(new ProcessesRemainingQuestion([.. remaining]), ct).ConfigureAwait(false);
+            if (ct.IsCancellationRequested)
+            {
+                decision = ProcessAnswer.Cancel; // recorded as a cancellation, then thrown
+            }
+
+            if (decision == ProcessAnswer.Recheck)
+            {
+                await DropEndedAsync(context, remaining, TimeSpan.Zero, ct).ConfigureAwait(false);
+            }
+            else if (decision == ProcessAnswer.Terminate)
+            {
+                var asked = remaining.Count;
+                foreach (var process in remaining.ToList())
+                {
+                    if (await EndAsync(context, process, terminate: true, ct).ConfigureAwait(false))
+                    {
+                        remaining.Remove(process);
+                    }
+                }
+
+                await DropEndedAsync(context, remaining, remaining.Count < asked ? ExitGrace : TimeSpan.Zero, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                return await DecisionAsync(context, decision, remaining.Count, ct).ConfigureAwait(false);
+            }
+        }
+
+        ct.ThrowIfCancellationRequested();
+        return StepOutcome.Continue;
+    }
+
+    /// <summary>One request to one instance - to close or, on the explicit choice, to terminate - and its journal record.
+    /// True when the instance has ended.</summary>
+    private async Task<bool> EndAsync(UninstallStepContext context, ProcessInstance process, bool terminate, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        string reason;
+        try
+        {
+            // An ended process needs no fresh catalog and no request; one that fails may have ended meanwhile.
+            reason = await manager.HasExitedAsync(process, TimeSpan.Zero, ct).ConfigureAwait(false)
+                ? AlreadyExited
+                : await RequestAsync(context, process, terminate, ct).ConfigureAwait(false);
+            if (reason is not (AlreadyExited or Terminated or nameof(CloseResult.Closed))
+                && await manager.HasExitedAsync(process, TimeSpan.Zero, CancellationToken.None).ConfigureAwait(false)) // the request is out: its true outcome is recorded
+            {
+                reason = AlreadyExited;
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogWarning(ex, "Unable to verify or end process {Pid}.", process.Pid);
+            reason = "VerificationFailed";
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            await RecordAsync(context, JournalResult.Cancelled, "Cancelled", 1, process).ConfigureAwait(false);
+            throw new OperationCanceledException(ct);
+        }
+
+        var ended = reason is nameof(CloseResult.Closed) or Terminated or AlreadyExited;
+        await RecordAsync(context, ended ? JournalResult.Ok : JournalResult.Skipped, reason, 1, process).ConfigureAwait(false);
+        return ended;
+    }
+
+    /// <summary>Removes the instances that provably ended; one deadline of <paramref name="grace"/> for all of them.</summary>
+    private async Task DropEndedAsync(UninstallStepContext context, List<ProcessInstance> remaining, TimeSpan grace, CancellationToken ct)
+    {
         var waited = Stopwatch.StartNew();
         foreach (var process in remaining.ToList())
         {
@@ -131,18 +180,9 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
                 await RecordAsync(context, JournalResult.Ok, AlreadyExited, 1, process).ConfigureAwait(false);
             }
         }
-
-        ct.ThrowIfCancellationRequested();
-        if (remaining.Count == 0)
-        {
-            return StepOutcome.Continue;
-        }
-
-        var decision = await context.AskAsync(new ProcessesRemainingQuestion([.. remaining]), ct).ConfigureAwait(false);
-        return await DecisionAsync(context, decision, remaining.Count, ct).ConfigureAwait(false);
     }
 
-    private async Task<string> TryCloseAsync(UninstallStepContext context, ProcessInstance process, CancellationToken ct)
+    private async Task<string> RequestAsync(UninstallStepContext context, ProcessInstance process, bool terminate, CancellationToken ct)
     {
         var fresh = await catalog.RefreshAsync(ct).ConfigureAwait(false);
         if (fresh.Find(context.Program.Id) is null)
@@ -164,7 +204,13 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
         }
 
         ct.ThrowIfCancellationRequested();
-        return (await manager.CloseAsync(process, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false)).ToString();
+        if (!terminate)
+        {
+            return (await manager.CloseAsync(process, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false)).ToString();
+        }
+
+        var result = await manager.TerminateAsync(process, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+        return result == CloseResult.Closed ? Terminated : result.ToString();
     }
 
     private string? Reject(ProcessInstance process, ForeignInstallIndex index, OwnershipResolver conflicts)

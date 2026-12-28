@@ -153,6 +153,15 @@ public sealed class QuarantineStore : IQuarantineStore
         }
     }
 
+    /// <summary>P-44 R2-1: a restore of the operation is waiting for the running purge to let go.</summary>
+    internal bool IsRestoreWaiting(Guid operationId)
+    {
+        lock (_restoringGate)
+        {
+            return _restoreWaiting.ContainsKey(operationId);
+        }
+    }
+
     /// <summary>S1-1: atomically reserves the operation for a purge, or null if its removal is still running, it is being restored or
     /// purged, or — unless the user asked for this purge — it belongs to this run (F-041 FR-3). The reservation is held from the checks
     /// to the journal entry. A finished operation never becomes live again.</summary>

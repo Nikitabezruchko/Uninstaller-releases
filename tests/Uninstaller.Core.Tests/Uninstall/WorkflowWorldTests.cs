@@ -157,6 +157,185 @@ public sealed class WorkflowWorldTests
         Assert.Contains(_w.Journal.Entries, e => e.Kind == JournalActionKind.ProcessClose && e.Result == JournalResult.Cancelled);
     }
 
+    /// <summary>BUG-047-02: a process that did not close, and the answers to the question about it, one per asking.</summary>
+    private List<ProcessInstance[]> PrepareRemaining(params Func<ProcessAnswer>[] answers)
+    {
+        PrepareProcesses(ProcessAnswer.CloseListed);
+        _w.Processes.OnRequest = (_, _, _) => CloseResult.TimedOut;
+        var asked = new List<ProcessInstance[]>();
+        _w.Interaction.AskAsync(Arg.Any<UninstallQuestion<ProcessAnswer>>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            if (call[0] is not ProcessesRemainingQuestion question)
+            {
+                return ProcessAnswer.CloseListed;
+            }
+
+            asked.Add([.. question.Processes]);
+            return asked.Count <= answers.Length ? answers[asked.Count - 1]() : ProcessAnswer.Cancel;
+        });
+        return asked;
+    }
+
+    private bool Journaled(string reason) => _w.Journal.Entries.Any(e => e.Kind == JournalActionKind.ProcessClose && e.Data["reason"] == reason);
+
+    [Fact]
+    public async Task Recheck_AfterTheUserClosedIt_GoesOnWithoutAnotherQuestion_AC7()
+    {
+        var asked = PrepareRemaining(() =>
+        {
+            _w.Processes.Exited.Add(Target);
+            return ProcessAnswer.Recheck;
+        });
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Single(asked);
+        Assert.NotEmpty(_w.Runner.Calls);
+        Assert.Empty(_w.Processes.Terminations);
+    }
+
+    [Fact]
+    public async Task Recheck_StillAlive_AsksAgain_AC7()
+    {
+        var asked = PrepareRemaining(() => ProcessAnswer.Recheck);
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Equal(2, asked.Count);
+        Assert.Empty(_w.Runner.Calls);
+        Assert.Empty(_w.Processes.Terminations);
+    }
+
+    [Fact]
+    public async Task Terminate_EndsOnlyTheShownInstance_AC8()
+    {
+        var asked = PrepareRemaining(() => ProcessAnswer.Terminate);
+        _w.Processes.Snapshot = _w.Processes.Snapshot with
+        {
+            Processes = [Target, Target with { Pid = 2, Session = 2 }, Target with { Pid = 3, Sid = "foreign" }],
+        };
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Equal([Target], _w.Processes.Terminations);
+        Assert.Single(asked);
+        Assert.NotEmpty(_w.Runner.Calls);
+        Assert.True(Journaled("Terminated"));
+    }
+
+    [Theory]
+    [InlineData("path")]
+    [InlineData("sid")]
+    [InlineData("session")]
+    public async Task Terminate_ASubstitutedInstance_IsLeft_AndAskedAboutAgain_AC8(string changed)
+    {
+        var asked = PrepareRemaining(() =>
+        {
+            var other = changed switch
+            {
+                "path" => Target with { Path = Install + @"\other.exe" },
+                "sid" => Target with { Sid = "foreign" },
+                _ => Target with { Session = 2 },
+            };
+            _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [other] };
+            return ProcessAnswer.Terminate;
+        });
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Empty(_w.Processes.Terminations);
+        Assert.Equal(2, asked.Count);
+        Assert.Empty(_w.Runner.Calls);
+        Assert.True(Journaled("Changed"));
+    }
+
+    [Fact]
+    public async Task Terminate_ChecksOwnershipAgain_AnotherProgramInTheFolderKeepsIt_AC8()
+    {
+        var asked = PrepareRemaining(() =>
+        {
+            AddUnreadableMsiOwner();
+            return ProcessAnswer.Terminate;
+        });
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Empty(_w.Processes.Terminations);
+        Assert.Equal(2, asked.Count);
+        Assert.True(Journaled("VerificationFailed"));
+    }
+
+    [Fact]
+    public async Task Terminate_CancelledDuringTheFirst_EndsNoMore_AC8()
+    {
+        var second = Target with { Pid = 51 };
+        var asked = PrepareRemaining(() => ProcessAnswer.Terminate);
+        _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [Target, second] };
+        var session = await _w.StartAsync("Zephyr");
+        _w.Processes.OnTerminate = _ =>
+        {
+            session.CancelCurrentStep();
+            return CloseResult.Closed;
+        };
+
+        var result = await session.RunUntilScanAsync(Ct);
+
+        Assert.Equal(WorkflowEnd.Cancelled, result.Finished?.End);
+        Assert.Equal([Target], _w.Processes.Terminations);
+        Assert.Empty(_w.Runner.Calls);
+    }
+
+    [Fact]
+    public async Task StopWhileTheRemainingQuestionIsOpen_IsJournaled_NothingIsTerminated()
+    {
+        Uninstaller.Core.Uninstall.UninstallSession? session = null;
+        PrepareRemaining(() =>
+        {
+            session!.CancelCurrentStep();
+            return ProcessAnswer.Terminate;
+        });
+        session = await _w.StartAsync("Zephyr");
+
+        var result = await session.RunUntilScanAsync(Ct);
+
+        Assert.Equal(WorkflowEnd.Cancelled, result.Finished?.End);
+        Assert.Empty(_w.Processes.Terminations);
+        Assert.Contains(_w.Journal.Entries, e => e.Kind == JournalActionKind.ProcessClose && e.Result == JournalResult.Cancelled);
+    }
+
+    [Fact]
+    public async Task Terminate_TheIdWasReused_TheNewProcessIsNotTouched_AC8()
+    {
+        var asked = PrepareRemaining(() =>
+        {
+            _w.Processes.Exited.Add(Target);
+            _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [Target with { StartTimeUtcTicks = 200 }] };
+            return ProcessAnswer.Terminate;
+        });
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Empty(_w.Processes.Terminations);
+        Assert.Single(asked);
+        Assert.True(Journaled("AlreadyExited"));
+    }
+
+    [Fact]
+    public async Task Terminate_NotGoneInTime_AndStopped_IsJournaledAsTimedOut()
+    {
+        PrepareRemaining(() => ProcessAnswer.Terminate);
+        var session = await _w.StartAsync("Zephyr");
+        _w.Processes.OnTerminate = _ =>
+        {
+            session.CancelCurrentStep();
+            return CloseResult.TimedOut;
+        };
+
+        await session.RunUntilScanAsync(Ct);
+
+        Assert.True(Journaled("TimedOut"));
+    }
+
     [Fact]
     public async Task DisabledStepDoesNotListProcesses()
     {

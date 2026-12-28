@@ -1,4 +1,12 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Uninstaller.App.Dialogs;
+using Uninstaller.App.Screens.Categories;
+using Uninstaller.App.Screens.Quarantine;
+using Uninstaller.App.Tests.Screens.Quarantine;
+using Uninstaller.App.Tests.Ui;
+using Uninstaller.Core.Settings;
+using Uninstaller.Testing;
 using Uninstaller.App.Screens.Uninstall;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Journal;
@@ -28,11 +36,43 @@ public sealed class UninstallFlowTests : IDisposable
 
     private async Task SummaryAsync(UninstallFlowViewModel flow) => await _rig.UntilAsync(() => flow.IsSummary);
 
+    [Fact]
+    public async Task BUG07701_StoppedWithQuarantineOff_TheSummaryLeadsToTheQuarantineScreen()
+    {
+        _rig.Settings = _rig.Settings with { UseFileQuarantine = false };
+        QuarantineRequest? asked = null;
+        _rig.Coordinator.QuarantineRequested += request => asked = request;
+        var quarantine = new QuarantineRig();
+        var screen = new QuarantineScreenViewModel(quarantine.Store, quarantine.Restore, quarantine.Catalog, quarantine.Dialogs,
+            quarantine.L, NullLogger<QuarantineScreenViewModel>.Instance);
+        using var categories = new ProgramCategoriesViewModel(Substitute.For<ISettingsStore>(), TimeProvider.System, quarantine.L,
+            new ImmediateDispatcher(), new ListLogger<ProgramCategoriesViewModel>());
+        using var nav = new QuarantineNavViewModel(_rig.Navigation, _rig.Shell, screen, new QuarantineInspectorViewModel(screen),
+            categories, quarantine.L, removal: _rig.Coordinator);
+        var flow = await ResultsAsync();
+        _rig.ItemGate = new TaskCompletionSource();
+        flow.Results!.RemoveCommand.Execute(null);
+        await _rig.UntilAsync(() => flow.StopRemovalCommand.CanExecute(null) && _rig.ItemsStarted == 1);
+        flow.StopRemovalCommand.Execute(null);
+        _rig.ItemGate.SetResult();
+        await SummaryAsync(flow);
+
+        Assert.True(flow.Summary!.HasKept);
+        flow.Summary.ShowKeptCommand!.Execute(null);
+
+        Assert.False(asked!.Erase);
+        Assert.NotEmpty(asked.Operations);
+        Assert.Null(_rig.Coordinator.Flow);
+        Assert.Same(screen, _rig.Navigation.CurrentScreen);
+    }
+
     [Theory]
     [InlineData(true, 0, ProcessAnswer.CloseListed)]
     [InlineData(true, 2, ProcessAnswer.Cancel)]
-    [InlineData(false, 0, ProcessAnswer.ContinueWithoutClosing)]
-    [InlineData(false, 1, ProcessAnswer.Cancel)]
+    [InlineData(false, 0, ProcessAnswer.Recheck)] // BUG-047-02
+    [InlineData(false, 1, ProcessAnswer.Terminate)]
+    [InlineData(false, 2, ProcessAnswer.ContinueWithoutClosing)]
+    [InlineData(false, 3, ProcessAnswer.Cancel)]
     public async Task ProcessPromptsDefaultToCancel(bool first, int button, ProcessAnswer expected)
     {
         IUninstallInteraction interaction = await ResultsAsync();

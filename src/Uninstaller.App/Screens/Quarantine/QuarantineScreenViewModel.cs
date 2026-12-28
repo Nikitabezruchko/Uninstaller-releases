@@ -28,6 +28,7 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _actionCts;
     private Task _actionTask = Task.CompletedTask;
+    private Task _loadTask = Task.CompletedTask;
     private int _loadVersion;
     private volatile bool _closing; // the window is closing: no result or error dialog may appear
 
@@ -132,7 +133,9 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
 
     public void Refresh() => _ = LoadAsync();
 
-    public async Task LoadAsync()
+    public Task LoadAsync() => _loadTask = LoadCoreAsync();
+
+    private async Task LoadCoreAsync()
     {
         _loadCts?.Cancel();
         var cts = _loadCts = new CancellationTokenSource();
@@ -179,6 +182,50 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
             }
         }
     }
+
+    /// <summary>BUG-077-01: the list is read anew, the first record of the run is selected; with <c>Erase</c> the records of that run -
+    /// and no other - are offered for erasing, behind the usual confirmation.</summary>
+    public async Task ShowRecordsAsync(QuarantineRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        await LoadAsync();
+        while (_loadTask is { IsCompleted: false } newer)
+        {
+            await newer; // another load took over: the list is read when that one is done
+        }
+
+        SelectedRow = Rows.FirstOrDefault(r => request.Operations.Contains(r.Record.OperationId)) ?? SelectedRow;
+        if (!request.Erase)
+        {
+            return;
+        }
+
+        if (IsBusy)
+        {
+            await SayAsync("Quarantine.PurgeRun.Busy");
+            return;
+        }
+
+        await RunAsync(async ct =>
+        {
+            var records = PurgeAllTargets().Where(t => request.Operations.Contains(t.Row.Record.OperationId)).ToList();
+            if (records.Count > 0)
+            {
+                await ConfirmAndPurgeAsync(records, _l["Quarantine.Purge.Title"],
+                    _l.Format("Quarantine.PurgeRun.Message", _l.Plural("Quarantine.Items", records.Sum(r => r.Items.Count)),
+                        _l.FormatSize(records.Sum(r => r.Items.Sum(t => Math.Max(0, t.SizeBytes))))),
+                    _l["Quarantine.Purge.Confirm"], records[0].Row.Name, ct);
+            }
+            else
+            {
+                // Only what waits for the reboot or is unfinished is left: said, not passed over in silence.
+                await SayAsync("Quarantine.PurgeRun.Nothing");
+            }
+        });
+    }
+
+    private Task SayAsync(string key) => _dialogs.ShowAsync(
+        new MessageDialogViewModel(_l, DialogSeverity.Info, _l["Quarantine.Title"], _l[key], _log));
 
     private async Task ApplyAsync(int version, CancellationToken token)
     {
@@ -374,11 +421,19 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         // The confirmation names exactly the set that is sent to F-041.
         var total = records.Sum(r => r.Items.Count);
         var size = records.Sum(r => r.Items.Sum(t => Math.Max(0, t.SizeBytes)));
-        var confirm = new ConfirmDialogViewModel(
-            _l, _l["Quarantine.PurgeAll.Title"],
+        await ConfirmAndPurgeAsync(records, _l["Quarantine.PurgeAll.Title"],
             _l.Format("Quarantine.PurgeAll.Message", records.Count, _l.Plural("Quarantine.Items", total), _l.FormatSize(size))
                 + (Rows.Count > records.Count ? Environment.NewLine + _l.Format("Quarantine.PurgeAll.Kept", Rows.Count - records.Count) : ""),
-            _l["Quarantine.PurgeAll.Confirm"], isDanger: true, severity: DialogSeverity.Warning, logger: _log);
+            _l["Quarantine.PurgeAll.Confirm"], _l["Quarantine.PurgeAll.Title"], ct);
+    });
+
+    /// <summary>One confirmation, then the records one after another; used by "empty the quarantine" and by a summary (BUG-077-01).</summary>
+    private async Task ConfirmAndPurgeAsync(List<(QuarantineRecordRow Row, List<QuarantineItem> Items)> records,
+        string title, string message, string button, string name, CancellationToken ct)
+    {
+        var total = records.Sum(r => r.Items.Count);
+        var confirm = new ConfirmDialogViewModel(
+            _l, title, message, button, isDanger: true, severity: DialogSeverity.Warning, logger: _log);
         if (await _dialogs.ShowAsync(confirm, ct) is null)
         {
             return;
@@ -395,8 +450,8 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
             }
         }
 
-        await ReportPurgeAsync(_l["Quarantine.PurgeAll.Title"], results, end);
-    });
+        await ReportPurgeAsync(name, results, end);
+    }
 
     [RelayCommand(CanExecute = nameof(CanRemoveRecord))]
     private Task RemoveRecordAsync() => RunAsync(async ct =>
@@ -602,9 +657,39 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
     private async Task<PurgeEnd> PurgeRecordAsync(QuarantineRecordRow row, IReadOnlyList<QuarantineItem> items,
         List<(QuarantineItem Item, QuarantinePurgeItemResult Result)> results, int total, CancellationToken ct)
     {
+        if (ct.IsCancellationRequested)
+        {
+            return PurgeEnd.Cancelled;
+        }
+
         var before = results.Count;
+        var reported = new HashSet<QuarantineItem>(ReferenceEqualityComparer.Instance);
+        var stopped = false;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var last = TimeSpan.Zero;
+        var progress = new Progress<int>(done => Show(done, total));
+        Show(results.Count, total);
+
+        // BUG-043-01: the whole set at once - each manifest is read once. The callback runs off the UI thread.
+        await _store.PurgeItemsAsync(items, QuarantinePurgeReasons.Manual, static _ => true, (item, result) =>
+        {
+            results.Add((item, result));
+            reported.Add(item);
+            stopped |= result.StopsRun;
+            if (clock.Elapsed - last >= TimeSpan.FromMilliseconds(50))
+            {
+                last = clock.Elapsed;
+                ((IProgress<int>)progress).Report(results.Count);
+            }
+        }, ct);
+
+        if (stopped)
+        {
+            return PurgeEnd.Stopped;
+        }
+
         var end = PurgeEnd.Done;
-        foreach (var item in items)
+        foreach (var item in items.Where(i => !reported.Contains(i)))
         {
             if (ct.IsCancellationRequested)
             {
@@ -612,22 +697,8 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
                 break;
             }
 
-            ProgressText = _l.Format("Quarantine.Progress.Purge", results.Count, total);
-            ProgressValue = 100.0 * results.Count / total;
-            try
-            {
-                var result = await _store.PurgeItemAsync(item, QuarantinePurgeReasons.Manual, ct);
-                results.Add((item, result));
-                if (result.StopsRun)
-                {
-                    return PurgeEnd.Stopped;
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                end = PurgeEnd.Cancelled;
-                break;
-            }
+            // Not attempted without a "Stop": the operation of the record is in use.
+            results.Add((item, new QuarantinePurgeItemResult(QuarantinePurgeStatus.Skipped, Detail: "OperationInUse")));
         }
 
         // The shell of a record with nothing alive left goes with it (F-041 FR-6); the store decides from fresh data.
@@ -637,6 +708,12 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         }
 
         return end;
+    }
+
+    private void Show(int done, int total)
+    {
+        ProgressText = _l.Format("Quarantine.Progress.Purge", done, total);
+        ProgressValue = total == 0 ? 0 : 100.0 * done / total;
     }
 
     private async Task ReportPurgeAsync(

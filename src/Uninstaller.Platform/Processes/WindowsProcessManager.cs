@@ -132,6 +132,47 @@ public sealed partial class WindowsProcessManager : IProcessManager
         }
     }, ct);
 
+    public Task<CloseResult> TerminateAsync(ProcessInstance expected, TimeSpan timeout, CancellationToken ct) => Task.Run(async () =>
+    {
+        try
+        {
+            using var self = Process.GetCurrentProcess();
+            if (expected.Pid == self.Id || expected.Session <= 0 || expected.Session != self.SessionId || expected.Sid != ReadSid(self))
+            {
+                return CloseResult.Changed;
+            }
+
+            using var process = Process.GetProcessById(expected.Pid);
+            // Read() opens process.SafeHandle; that very handle is terminated, so a reused id cannot be hit.
+            if (Read(process) != expected || process.HasExited)
+            {
+                return CloseResult.Changed;
+            }
+
+            ct.ThrowIfCancellationRequested();
+            if (TerminateProcess(process.SafeHandle, 1) == 0)
+            {
+                return CloseResult.Refused;
+            }
+
+            // The process is already being ended: "Stop" no longer applies to it, so the true outcome gets into the journal.
+            using var wait = new CancellationTokenSource(timeout);
+            try
+            {
+                await process.WaitForExitAsync(wait.Token).ConfigureAwait(false);
+                return CloseResult.Closed;
+            }
+            catch (OperationCanceledException)
+            {
+                return CloseResult.TimedOut;
+            }
+        }
+        catch (Exception ex) when (Unavailable(ex))
+        {
+            return CloseResult.Unavailable;
+        }
+    }, ct);
+
     public Task<bool> HasExitedAsync(ProcessInstance expected, TimeSpan wait, CancellationToken ct) => Task.Run(async () =>
     {
         var waited = Stopwatch.StartNew();
@@ -212,6 +253,9 @@ public sealed partial class WindowsProcessManager : IProcessManager
 
     [LibraryImport("kernel32.dll")]
     private static partial SafeProcessHandle OpenProcess(uint access, int inherit, uint id);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial int TerminateProcess(SafeProcessHandle process, uint exitCode);
 
     [LibraryImport("advapi32.dll")]
     private static partial int OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);

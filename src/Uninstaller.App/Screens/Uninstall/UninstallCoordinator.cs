@@ -61,8 +61,14 @@ public sealed class UninstallCoordinator(
 
     public string UnavailableTipKey => "Inspector.Tip.Busy";
 
+    /// <summary>BUG-077-01: the summary of a finished flow asks for the quarantine screen.</summary>
+    public event Action<Screens.Quarantine.QuarantineRequest>? QuarantineRequested;
+
     /// <summary>The flow on screen; null outside of it.</summary>
     public UninstallFlowViewModel? Flow { get; private set; }
+
+    /// <summary>F-094: also after it was left, for a problem report.</summary>
+    internal UninstallFlowViewModel? LastFlow { get; private set; }
 
     public bool NeedsConfirmation => Flow is { IsSummary: false };
 
@@ -198,8 +204,13 @@ public sealed class UninstallCoordinator(
             {
                 shell.Notices.Show(summary.Title);
             }
+
+            if (flow.QuarantineRequest is { } quarantine)
+            {
+                QuarantineRequested?.Invoke(quarantine);
+            }
         };
-        Flow = flow;
+        Flow = LastFlow = flow;
         shell.IsSidebarEnabled = false;
         shell.InspectorContent = new UninstallFlowPanel(flow);
         navigation.NavigateTo(flow, addToHistory: false);

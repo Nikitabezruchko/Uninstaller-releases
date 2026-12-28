@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Uninstaller.App.Dialogs;
+using Uninstaller.App.Screens.Report;
 
 namespace Uninstaller.App.Shell;
 
@@ -19,11 +20,12 @@ public partial class MainWindow : Window
 
     private readonly IDialogService _dialogs;
     private readonly IWindowCloseGuard? _closeGuard;
+    private readonly ReportService? _report;
     private bool _closePending;
     private bool _closeApproved;
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
 
-    public MainWindow(ShellViewModel viewModel, IDialogService dialogs, IWindowCloseGuard? closeGuard = null)
+    public MainWindow(ShellViewModel viewModel, IDialogService dialogs, IWindowCloseGuard? closeGuard = null, ReportService? report = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(dialogs);
@@ -31,6 +33,12 @@ public partial class MainWindow : Window
         _closeGuard = closeGuard;
         InitializeComponent();
         DataContext = viewModel;
+        _report = report;
+        if (report is not null)
+        {
+            AttachReport(report);
+        }
+
         SourceInitialized += OnSourceInitialized;
         Closing += OnClosing;
         viewModel.Dialogs.PropertyChanged += OnDialogsChanged;
@@ -41,6 +49,54 @@ public partial class MainWindow : Window
             _toastTimer.Stop();
             viewModel.Notices.PropertyChanged -= OnNoticesChanged;
         };
+    }
+
+    // F-094: its own dialog layer on top. While it is open nothing below takes the keyboard or the mouse, so a question of a
+    // running scenario waits unanswered; afterwards the focus goes back to it.
+    private void AttachReport(ReportService report)
+    {
+        ReportLayer.DataContext = report.Host;
+        ReportButton.Command = report.OpenCommand;
+        ReportButton.Visibility = Visibility.Visible;
+        ReportSlot.Visibility = Visibility.Visible;
+        ReportSlot.LayoutUpdated += (_, _) => PlaceReportButton();
+        report.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(ReportService.IsOpen))
+            {
+                return;
+            }
+
+            Lower.IsEnabled = !report.IsOpen;
+            if (!report.IsOpen)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, DialogLayer.Refocus);
+            }
+        };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (report.IsOpen && (e.Key == Key.F5 || (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)))
+            {
+                e.Handled = true;
+            }
+        };
+    }
+
+    private void PlaceReportButton()
+    {
+        if (!ReportSlot.IsVisible || !Body.IsAncestorOf(ReportSlot))
+        {
+            return;
+        }
+
+        var at = ReportSlot.TranslatePoint(default, Body);
+        var margin = new Thickness(at.X, at.Y, 0, 0);
+        if (ReportButton.Margin != margin || ReportButton.Width != ReportSlot.ActualWidth || ReportButton.Height != ReportSlot.ActualHeight)
+        {
+            ReportButton.Margin = margin;
+            ReportButton.Width = ReportSlot.ActualWidth;
+            ReportButton.Height = ReportSlot.ActualHeight;
+        }
     }
 
     // The toast: shown with a short rise, hidden after a few seconds; the timer waits while the pointer is on it.
@@ -80,6 +136,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        _report?.Close(); // a question about closing must not hide under the report
         _dialogs.CancelAll();
         if (_closeApproved || _closeGuard is not { NeedsConfirmation: true })
         {

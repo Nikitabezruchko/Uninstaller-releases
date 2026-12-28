@@ -236,6 +236,7 @@ public sealed class MinimumSizeLayoutTests
             _footer = new QuarantineNavView { DataContext = new { HeldText = "Held 1.2 GB", Title = "Quarantine", CounterText = "12", IsOpen = false, ExtrasTitle = "Extras", IsExtrasOpen = false } };
             ((ContentControl)_window.FindName("Sidebar")).Content = _categories;
             ((ContentControl)_window.FindName("SidebarFooter")).Content = _footer;
+            ((FrameworkElement)_window.FindName("ReportSlot")).Visibility = Visibility.Visible; // F-094: with the place of the report button
         }
 
         public SidePanelState Arrange(double height)

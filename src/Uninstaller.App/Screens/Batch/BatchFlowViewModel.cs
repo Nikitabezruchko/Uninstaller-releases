@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -7,6 +9,7 @@ using Uninstaller.App.Screens.Uninstall;
 using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
 using Uninstaller.Core.Programs;
+using Uninstaller.Core.Reports;
 using Uninstaller.Core.Uninstall;
 
 namespace Uninstaller.App.Screens.Batch;
@@ -96,6 +99,9 @@ public sealed partial class BatchFlowViewModel : ScreenViewModel, IBatchHost, IP
     /// <summary>"Done" on the summary.</summary>
     public event Action? Finished;
 
+    /// <summary>BUG-077-01: set when the summary was left to go to the quarantine.</summary>
+    public Screens.Quarantine.QuarantineRequest? QuarantineRequest { get; private set; }
+
     public IReadOnlyList<BatchQueueItem> Queue { get; }
 
     public bool HasCurrent => Current is not null;
@@ -116,6 +122,30 @@ public sealed partial class BatchFlowViewModel : ScreenViewModel, IBatchHost, IP
         _run = run;
         _task = Task.Run(() => RunAsync(run));
     }
+
+    private UninstallFlowViewModel? _lastProgram;
+
+    /// <summary>F-094 FR-3: the queue and the current (or last) program of the batch (UI thread; reads only).</summary>
+    internal void Describe(StringBuilder text)
+    {
+        text.AppendLine(CultureInfo.InvariantCulture, $"Batch: {ProgressText}; stopping={IsStopping}; finished={IsSummary}");
+        foreach (var item in Queue)
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"{item.Status}: {item.Name}");
+        }
+
+        if ((Current ?? _lastProgram) is { } flow)
+        {
+            flow.Describe(text);
+        }
+
+        foreach (var item in Queue)
+        {
+            ReportText.Program(text, item.Program);
+        }
+    }
+
+    partial void OnCurrentChanged(UninstallFlowViewModel? value) => _lastProgram = value ?? _lastProgram;
 
     void IProgress<BatchEvent>.Report(BatchEvent value) => _ui.Post(() => Apply(value));
 
@@ -256,7 +286,11 @@ public sealed partial class BatchFlowViewModel : ScreenViewModel, IBatchHost, IP
 
         Current = null;
         _abort.Dispose(); // the run is over; ConfirmCloseAsync returns early from now on
-        Summary = new BatchSummaryViewModel(summary, _l);
+        Summary = new BatchSummaryViewModel(summary, _l, request =>
+        {
+            QuarantineRequest = request;
+            Done();
+        });
         ProgressText = Summary.Title;
     }
 }

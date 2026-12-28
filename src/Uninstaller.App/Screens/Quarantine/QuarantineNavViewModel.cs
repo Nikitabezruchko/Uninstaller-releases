@@ -33,8 +33,20 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
 
     public QuarantineNavViewModel(
         INavigationService navigation, ShellViewModel shell, QuarantineScreenViewModel screen, QuarantineInspectorViewModel inspector,
-        ProgramCategoriesViewModel categories, ILocalizer l, Disks.DisksViewModel? disks = null, Extras.ExtrasScreenViewModel? extras = null)
+        ProgramCategoriesViewModel categories, ILocalizer l, Disks.DisksViewModel? disks = null, Extras.ExtrasScreenViewModel? extras = null,
+        Uninstall.UninstallCoordinator? removal = null, Batch.BatchCoordinator? batch = null)
     {
+        // BUG-077-01: the summaries lead here. Both live as long as the application, as this object does.
+        if (removal is not null)
+        {
+            removal.QuarantineRequested += request => _ = HandleAsync(request);
+        }
+
+        if (batch is not null)
+        {
+            batch.QuarantineRequested += request => _ = HandleAsync(request);
+        }
+
         _extras = extras;
         _navigation = navigation ?? throw new ArgumentNullException(nameof(navigation));
         _shell = shell ?? throw new ArgumentNullException(nameof(shell));
@@ -84,6 +96,18 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
         Show(_screen, _inspector);
         _screen.Refresh();
         OnPropertyChanged(nameof(IsOpen));
+    }
+
+    /// <summary>BUG-077-01: opens the screen on the records of a removal and, when asked, the question about erasing them.</summary>
+    internal async Task HandleAsync(QuarantineRequest request)
+    {
+        if (!IsOpen)
+        {
+            Show(_screen, _inspector);
+            OnPropertyChanged(nameof(IsOpen));
+        }
+
+        await _screen.ShowRecordsAsync(request);
     }
 
     [RelayCommand]

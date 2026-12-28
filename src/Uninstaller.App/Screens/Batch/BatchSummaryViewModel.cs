@@ -1,4 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Uninstaller.App.Screens.Quarantine;
 using Uninstaller.App.Localization;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Removal;
@@ -13,7 +15,7 @@ public sealed record BatchSummaryRow(string Name, BatchItemStatus Status, string
 /// <summary>F-076 FR-11: the overall result of the batch. Built once, no I/O. Counts only what exists: a program that did not run has no sizes.</summary>
 public sealed class BatchSummaryViewModel : ObservableObject
 {
-    public BatchSummaryViewModel(BatchSummary summary, ILocalizer l)
+    public BatchSummaryViewModel(BatchSummary summary, ILocalizer l, Action<QuarantineRequest>? openQuarantine = null)
     {
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentNullException.ThrowIfNull(l);
@@ -30,7 +32,24 @@ public sealed class BatchSummaryViewModel : ObservableObject
         Rows = [.. summary.Items.Select(i => new BatchSummaryRow(
             i.Program.DisplayName, i.Status, l[$"Batch.Status.{i.Status}"], Details(i, l), i.Summary?.WorkflowId.ToString("N")))];
         FailureText = summary.Code is null ? null : l[$"Batch.Failure.{summary.Code}"];
+
+        // BUG-077-01: the same message as for one program, with the way to the records.
+        var removals = summary.Items.Select(i => i.Summary?.Removal).OfType<RemovalSummary>().Where(r => r.KeptOperations.Count > 0).ToList();
+        if (removals.Count > 0)
+        {
+            var operations = removals.SelectMany(r => r.KeptOperations).Distinct().ToList();
+            KeptText = l.Format("Summary.Kept.Text", l.Plural("Quarantine.Items", removals.Sum(r => r.KeptInQuarantine)),
+                l.FormatSize(removals.Sum(r => r.KeptBytes)));
+            ShowKeptCommand = new RelayCommand(() => openQuarantine?.Invoke(new(operations, Erase: false)));
+        }
     }
+
+    /// <summary>BUG-077-01: what stayed in quarantine while the quarantine is switched off; null — nothing.</summary>
+    public string? KeptText { get; }
+
+    public bool HasKept => KeptText is not null;
+
+    public IRelayCommand? ShowKeptCommand { get; }
 
     public string Title { get; }
 
@@ -93,7 +112,8 @@ public sealed class BatchSummaryViewModel : ObservableObject
                 parts.Add(l.Format("Batch.Row.AfterReboot", removal.ErasedAfterReboot));
             }
 
-            var failed = removal.Total.Counts.GetValueOrDefault(RemovalStatus.Failed);
+            var failed = removal.Total.Counts.GetValueOrDefault(RemovalStatus.Failed)
+                - removal.Items.Count(i => i.ReasonCode == RemovalItemResult.StoppedPartly);
             if (failed > 0)
             {
                 parts.Add(l.Format("Batch.Row.Errors", failed));

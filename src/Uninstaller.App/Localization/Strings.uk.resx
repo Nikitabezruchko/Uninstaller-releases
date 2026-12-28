@@ -2144,4 +2144,61 @@
   <data name="Batch.Row.StillInstalled" xml:space="preserve">
     <value>залишки не шукалися: програма або її частина ще встановлена</value>
   </data>
+  <data name="Removal.Reason.StoppedPartly" xml:space="preserve">
+    <value>Зупинено: прибрано лише частину, решта на місці</value>
+  </data>
+  <data name="Flow.RemovalFiles" xml:space="preserve">
+    <value>У цій папці: {0} із {1}</value>
+  </data>
+  <data name="Flow.Process.Recheck" xml:space="preserve">
+    <value>Перевірити знову</value>
+  </data>
+  <data name="Flow.Process.Terminate" xml:space="preserve">
+    <value>Завершити примусово</value>
+  </data>
+  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
+    <value>Можна закрити їх самому й перевірити знову. Примусове завершення зупинить їх одразу: незбережені дані буде втрачено.</value>
+  </data>
+  <data name="Summary.Kept.Text" xml:space="preserve">
+    <value>У карантині залишилися: {0}, {1}. Карантин вимкнено, але ці елементи не було стерто.</value>
+  </data>
+  <data name="Summary.Kept.Erase" xml:space="preserve">
+    <value>Стерти…</value>
+  </data>
+  <data name="Summary.Kept.Show" xml:space="preserve">
+    <value>Відкрити в карантині</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Message" xml:space="preserve">
+    <value>Те, що залишилося від цього видалення, — {0}, {1} — буде стерто назавжди. Відновити потім буде неможливо.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Nothing" xml:space="preserve">
+    <value>Зараз стирати нічого: те, що залишилося від цього видалення, чекає перезавантаження або не було доведене до кінця.</value>
+  </data>
+  <data name="Quarantine.PurgeRun.Busy" xml:space="preserve">
+    <value>Карантин зайнятий іншою дією. Повторіть, коли вона завершиться.</value>
+  </data>
+  <data name="Report.Button" xml:space="preserve"><value>Щось не так?</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>Повідомити про проблему</value></data>
+  <data name="Report.Description" xml:space="preserve"><value>Що сталося? Опишіть своїми словами.</value></data>
+  <data name="Report.Screenshot" xml:space="preserve"><value>Знімок екрана</value></data>
+  <data name="Report.AddFile" xml:space="preserve"><value>Вибрати файл…</value></data>
+  <data name="Report.Paste" xml:space="preserve"><value>Вставити знімок</value></data>
+  <data name="Report.Remove" xml:space="preserve"><value>Прибрати</value></data>
+  <data name="Report.Explain" xml:space="preserve"><value>Додаються: версії програми та Windows, налаштування, назви програм і шляхи, результати пошуку, логи застосунку та журнал операцій. Імʼя користувача й компʼютера в тексті приховуються. Звіт отримує розробник і зберігає його на GitHub. Знімки екрана надсилаються як є.</value></data>
+  <data name="Report.AttachLogs" xml:space="preserve"><value>Додати логи</value></data>
+  <data name="Report.Files" xml:space="preserve"><value>Додані файли</value></data>
+  <data name="Report.Save" xml:space="preserve"><value>Зберегти на робочий стіл</value></data>
+  <data name="Report.Send" xml:space="preserve"><value>Надіслати</value></data>
+  <data name="Report.Sending" xml:space="preserve"><value>Надсилання…</value></data>
+  <data name="Report.Sent" xml:space="preserve"><value>Надіслано, номер {0}.</value></data>
+  <data name="Report.Saved" xml:space="preserve"><value>Збережено: {0}</value></data>
+  <data name="Report.SaveFailed" xml:space="preserve"><value>Не вдалося зберегти файл.</value></data>
+  <data name="Report.Cancelled" xml:space="preserve"><value>Надсилання скасовано.</value></data>
+  <data name="Report.Unavailable" xml:space="preserve"><value>У цій збірці надсилання не налаштоване. Звіт можна зберегти у файл.</value></data>
+  <data name="Report.ImageFailed" xml:space="preserve"><value>Не вдалося додати зображення (лише PNG або JPEG).</value></data>
+  <data name="Report.ImageLimit" xml:space="preserve"><value>Не більше {0} знімків.</value></data>
+  <data name="Report.Error.NoConnection" xml:space="preserve"><value>Немає звʼязку. Спробуйте пізніше або збережіть звіт на робочий стіл.</value></data>
+  <data name="Report.Error.TooMany" xml:space="preserve"><value>Забагато звітів. Спробуйте пізніше або збережіть звіт на робочий стіл.</value></data>
+  <data name="Report.Error.Refused" xml:space="preserve"><value>Звіт не прийнято. Спробуйте пізніше або збережіть його на робочий стіл.</value></data>
+  <data name="Report.Error.Unavailable" xml:space="preserve"><value>У цій збірці надсилання не налаштоване. Звіт можна зберегти у файл.</value></data>
 </root>

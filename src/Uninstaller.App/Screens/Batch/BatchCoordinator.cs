@@ -111,8 +111,14 @@ public sealed class BatchCoordinator : IWindowCloseGuard
 
     public BatchSelectionPanel Panel { get; }
 
+    /// <summary>BUG-077-01: the summary of a finished batch asks for the quarantine screen.</summary>
+    public event Action<Screens.Quarantine.QuarantineRequest>? QuarantineRequested;
+
     /// <summary>The flow on screen; null outside of it.</summary>
     public BatchFlowViewModel? Flow { get; private set; }
+
+    /// <summary>F-094: also after it was left, for a problem report.</summary>
+    internal BatchFlowViewModel? LastFlow { get; private set; }
 
     /// <summary>A confirmation, a batch or a single scenario of F-054 is in progress (F-076 FR-2, FR-4).</summary>
     public bool IsBusy => _confirming || Flow is not null || _batch.IsActive || _workflow.IsActive;
@@ -187,10 +193,15 @@ public sealed class BatchCoordinator : IWindowCloseGuard
             {
                 _shell.Notices.Show(_l.Format("Batch.Toast", removed.Count));
             }
+
+            if (flow.QuarantineRequest is { } quarantine)
+            {
+                QuarantineRequested?.Invoke(quarantine);
+            }
         };
         try
         {
-            Flow = flow;
+            Flow = LastFlow = flow;
             _shell.IsSidebarEnabled = false;
             _shell.InspectorContent = new BatchFlowPanel(flow);
             _navigation.NavigateTo(flow, addToHistory: false);

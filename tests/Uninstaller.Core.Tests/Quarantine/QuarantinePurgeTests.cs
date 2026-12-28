@@ -523,6 +523,64 @@ public sealed class QuarantinePurgeTests
     }
 
     [Fact]
+    public async Task RootSecuredBetweenTwoItems_TheRestOfTheUntrustedRecordStays_S1O1()
+    {
+        var world = World();
+        var rec = Record(world, CRoot, 40, [new Spec(1), new Spec(2)]);
+        QuarantineStore? store = null;
+        var weakened = false;
+        var journal = Substitute.For<IJournal>();
+        journal.WriteAsync(Arg.Any<JournalEntry>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            if (!weakened)
+            {
+                weakened = true; // after the first item: the ACL of the root is weakened and a removal secures it
+                world.Fs.GrantUsersWrite(CRoot);
+                Assert.NotNull(store!.OpenSession(Info()).Plan(File(@"C:\Games\a.txt")).Item);
+            }
+
+            return JournalWriteResult.Success;
+        });
+        store = new QuarantineStore(world.Fs, world.System.Registry, world.System.Environment, world.Settings, world.Guard, journal, world.Clock, [], NullLogger<QuarantineStore>.Instance);
+
+        var report = await store.PurgeExpiredAsync(Ct);
+
+        Assert.True(weakened);
+        Assert.Equal(1, report.ItemsPurged);
+        Assert.True(world.Fs.Exists(rec.SlotOf(2)));
+    }
+
+    [Fact]
+    public async Task WaitingRestore_StopsManualPurgeBeforeNextItem()
+    {
+        var world = World();
+        var rec = Record(world, CRoot, 1, [new Spec(1), new Spec(2), new Spec(3)]);
+        var entered = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var journal = Substitute.For<IJournal>();
+        journal.WriteAsync(Arg.Any<JournalEntry>(), Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+            return JournalWriteResult.Success;
+        });
+        var store = new QuarantineStore(world.Fs, world.System.Registry, world.System.Environment, world.Settings, world.Guard, journal, world.Clock, [], NullLogger<QuarantineStore>.Instance);
+        var items = (await store.EnumerateAsync(Ct)).Single().Parts.Single().Items;
+        var results = new List<QuarantinePurgeStatus>();
+
+        var purge = Task.Run(() => store.PurgeItemsAsync(items, QuarantinePurgeReasons.Manual, _ => true, (_, r) => results.Add(r.Status), Ct), Ct);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        var restore = store.BeginRestoreAsync(rec.Op, Ct);
+        await Task.Delay(100, Ct);
+        release.SetResult();
+        await purge;
+        using var scope = await restore.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+        Assert.Equal([QuarantinePurgeStatus.Purged, QuarantinePurgeStatus.Skipped, QuarantinePurgeStatus.Skipped], results);
+        Assert.True(world.Fs.Exists(rec.SlotOf(2)));
+    }
+
+    [Fact]
     public async Task WaitingRestore_StopsAgePurgeBeforeNextItem_RestoreProceeds_P44R21()
     {
         var world = World();
@@ -807,5 +865,26 @@ public sealed class QuarantinePurgeTests
         }
 
         Assert.True(condition());
+    }
+    [Fact]
+    public async Task AgeRun_ReadsTheManifestAFixedNumberOfTimes_BUG04301()
+    {
+        async Task<int> Reads(int items)
+        {
+            var world = World();
+            var record = Record(world, CRoot, 31, [.. Enumerable.Range(1, items).Select(n => new Spec(n))]);
+            var reads = 0;
+            world.Fs.OnOperation = (operation, path) =>
+            {
+                if (operation == FakeFileSystemOperation.ReadAllBytes && path.Equals(record.Manifest, StringComparison.OrdinalIgnoreCase))
+                {
+                    reads++;
+                }
+            };
+            Assert.Equal(items, (await world.CreateStore().PurgeExpiredAsync(Ct)).ItemsPurged);
+            return reads;
+        }
+
+        Assert.Equal(await Reads(5), await Reads(20));
     }
 }

@@ -179,4 +179,28 @@ public sealed class UninstallSummaryViewModelTests
             Assert.Equal((500, 500), (vm.Errors.Count, vm.Skipped.Count));
         }
     }
+    [Fact]
+    public void BUG07701_WhatStayedInTheSwitchedOffQuarantine_IsSaid_WithBothActions()
+    {
+        var operation = Guid.NewGuid();
+        var removal = Removal((RemovalStatus.Quarantined, null, 2)) with
+        {
+            KeptInQuarantine = 2,
+            Erasure = new Dictionary<RemovalTarget, ErasureTotals>
+            {
+                [_f.File(@"C:\x\owner").Owner] = new(2, 0, 0, KeptBytes: 1L << 30, Operation: operation),
+            },
+        };
+        var asked = new List<Uninstaller.App.Screens.Quarantine.QuarantineRequest>();
+        var l = ProgramTestData.Localizer(AppLanguage.Ru);
+        var vm = new UninstallSummaryViewModel(Summary(NativeOutcome.Removed, removal), 1, l, asked.Add);
+
+        Assert.True(vm.HasKept);
+        Assert.Contains(l.FormatSize(1L << 30), vm.KeptText, StringComparison.Ordinal);
+        vm.EraseKeptCommand!.Execute(null);
+        vm.ShowKeptCommand!.Execute(null);
+        Assert.Equal([true, false], asked.Select(a => a.Erase));
+        Assert.All(asked, a => Assert.Equal([operation], a.Operations));
+        Assert.False(View(Summary(NativeOutcome.Removed, Removal((RemovalStatus.Quarantined, null, 2)))).HasKept);
+    }
 }

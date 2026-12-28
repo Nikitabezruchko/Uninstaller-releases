@@ -38,6 +38,11 @@ internal sealed class QuarantineRoots
     private readonly ILogger _logger;
     private readonly Func<VolumeInfo, string>? _rootOverride;
     private readonly Lock _gate = new();
+    private int _untrustedMarks;
+
+    /// <summary>Changes whenever a record is marked untrusted — the one write to a manifest that ignores the reservation of its
+    /// operation; whoever keeps a read manifest must read it again then.</summary>
+    internal int UntrustedMarks => Volatile.Read(ref _untrustedMarks);
     private readonly Dictionary<string, string> _opened = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="rootOverride">Tests only (S-17): the root of a volume, instead of the settings/volume-root rule.</param>
@@ -528,8 +533,16 @@ internal sealed class QuarantineRoots
 
     private void MarkUntrusted(string root, string manifest)
     {
-        JsonLines.TerminateLastLine(_files, manifest);
-        _files.AppendLine(manifest, ManifestCodec.EncodeUntrusted(_time.GetUtcNow(), root));
+        Interlocked.Increment(ref _untrustedMarks); // before and after: a reader in between reads again
+        try
+        {
+            JsonLines.TerminateLastLine(_files, manifest);
+            _files.AppendLine(manifest, ManifestCodec.EncodeUntrusted(_time.GetUtcNow(), root));
+        }
+        finally
+        {
+            Interlocked.Increment(ref _untrustedMarks);
+        }
     }
 
     /// <summary>The manifest, read; null if it is missing.</summary>
