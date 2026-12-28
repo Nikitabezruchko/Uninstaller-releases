@@ -174,7 +174,7 @@
                     <dialogs:DialogHostView x:Name="DialogLayer" DataContext="{Binding Dialogs}" Margin="-10,0,-10,-10" />
                     </Grid>
                     <!-- F-094 FR-1: above the dialogs, so it works with any of them open; lies over its place in the side panel. -->
-                    <Button x:Name="ReportButton" Style="{DynamicResource Button.Chip}" Visibility="Collapsed" Padding="4,0"
+                    <Button x:Name="ReportButton" Style="{DynamicResource Button.Chip}" ContentTemplate="{x:Null}" Visibility="Collapsed" Padding="4,0"
                             HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip="{l:Loc Report.Title}"
                             AutomationProperties.AutomationId="ReportButton" AutomationProperties.Name="{l:Loc Report.Button}">
                         <TextBlock x:Name="ReportButtonText" Text="{l:Loc Report.Button}" TextWrapping="Wrap" TextAlignment="Center" FontSize="11" />

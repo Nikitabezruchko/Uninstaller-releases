@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using NSubstitute;
 using Uninstaller.App.Dialogs;
+using Uninstaller.App.Localization;
 using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
 using Uninstaller.App.Tests.Ui;
@@ -31,6 +32,23 @@ public sealed class MainWindowLayoutTests
             {
                 window.Close();
             }
+        });
+    }
+
+    [Fact]
+    public void ReportButton_DisplaysTheLocalizedCaption()
+    {
+        WithWindow(window =>
+        {
+            var button = (Button)window.FindName("ReportButton");
+            button.Visibility = Visibility.Visible;
+            button.Width = 84;
+            button.Height = 36;
+            ((FrameworkElement)window.Content).UpdateLayout();
+            var caption = Assert.Single(WpfHost.Descendants<TextBlock>(button), text => text.ActualWidth > 0);
+            Assert.Equal(LocalizationService.Shared["Report.Button"], caption.Text);
+            Assert.Equal(TextWrapping.Wrap, caption.TextWrapping);
+            return true;
         });
     }
 
