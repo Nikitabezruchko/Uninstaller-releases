@@ -7,11 +7,11 @@
     <IsPackable>false</IsPackable>
     <SatelliteResourceLanguages>en;ru;de;es;fr;uk</SatelliteResourceLanguages>
     <Product>Uninstaller</Product>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <!-- F-081: the update manifest address and the public key (base64 SPKI) come from the release process only. -->
     <UpdateManifestUrl></UpdateManifestUrl>
     <UpdatePublicKey></UpdatePublicKey>
     <!-- F-094: the address of the report receiver (src/FeedbackWorker), "https://.../report"; empty - reports are only saved to a file. -->
-    <FeedbackUrl></FeedbackUrl>
+    <FeedbackUrl>https://uninstaller-feedback.desktop-report-service.workers.dev/report</FeedbackUrl>
   </PropertyGroup>
 </Project>

@@ -8,7 +8,7 @@ namespace Uninstaller.Core.Reports;
 /// <summary>What identifies the person and the computer (F-094 FR-4).</summary>
 /// <param name="UserPaths">Profile folders, full paths (also the 8.3 form).</param>
 /// <param name="UserNames">Account and profile folder names.</param>
-/// <param name="OtherProfiles">Names of the other profile folders: masked only as a path segment after "Users".</param>
+/// <param name="OtherProfiles">Names of the other profile folders. Short names are masked only after "Users".</param>
 public sealed record ReportIdentity(
     IReadOnlyList<string> UserPaths, IReadOnlyList<string> UserNames, string? ComputerName, string? UserSid,
     IReadOnlyList<string> OtherProfiles)
@@ -106,7 +106,10 @@ public sealed class PersonalDataMasker
         @"(?:pass|token|key|license|licence|pin|auth|signature|sig)" +
         @")(?:[-_]?(?:key|code|number|word|token))?)";
 
-    private const string Quoted = @"(?<quote>\\+"")(?:(?!\k<quote>).)*\k<quote>|""[^""\r\n]*""|'[^'\r\n]*'";
+    private const string DoubleQuotedContent = @"(?:\\[^\r\n]|[^""\\\r\n])*";
+    private const string EscapedQuoteContent = @"(?:(?!(?<!\\)\k<quote>)[^""\r\n]|(?<=\\)"")*?";
+    private const string Quoted = @"(?<quote>\\+"")" + EscapedQuoteContent +
+        @"(?<!\\)\k<quote>|""" + DoubleQuotedContent + @"""|'[^'\r\n]*'";
 
     // Unquoted: up to a space or a quote; a password may hold "&", "<" or an apostrophe. A closing apostrophe of a log message
     // is followed by a space or punctuation.
@@ -124,14 +127,19 @@ public sealed class PersonalDataMasker
             // "name=value".
             @"(?<keep>(?<![A-Za-z0-9])" + SecretName + @"=)" + Value,
             // A JSON property.
-            @"(?<keep>(?<q>\\*"")" + SecretName + @"\k<q>\s*:\s*\k<q>)(?:(?!\k<q>)[^""\r\n])+",
+            @"(?<keep>""" + SecretName + @"""\s*:\s*"")" + DoubleQuotedContent + @"(?="")",
+            // A JSON property inside an already escaped string.
+            @"(?<keep>(?<quote>\\+"")" + SecretName + @"\k<quote>\s*:\s*\k<quote>)" +
+                EscapedQuoteContent + @"(?=(?<!\\)\k<quote>)",
             // "://user:password@host".
             @"(?<keep>://)[^\s/""'?#\\]+(?=@)"),
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     // A quoted argument as a whole: the value may hold spaces.
     private static readonly Regex QuotedArgument = new(
-        @"(?<keep>(?<q>\\*"")(?:--|-|/)?" + SecretName + @"[=:])(?:(?!\k<q>)[^""\r\n])+(?=\k<q>)",
+        @"(?<keep>""(?:--|-|/)?" + SecretName + @"[=:])(?!\\*"")" + DoubleQuotedContent + @"(?="")|" +
+        @"(?<keep>(?<quote>\\+"")(?:--|-|/)?" + SecretName + @"[=:])(?!\\*"")" +
+            EscapedQuoteContent + @"(?=(?<!\\)\k<quote>)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private readonly Regex _pattern;
