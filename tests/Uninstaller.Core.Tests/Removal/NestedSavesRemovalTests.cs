@@ -8,7 +8,7 @@ using Uninstaller.Testing;
 
 namespace Uninstaller.Core.Tests.Removal;
 
-/// <summary>S-11 (F-071): the executor must really leave a nested Saves folder that was not selected — the quarantine is the only way out (S-12).</summary>
+/// <summary>S-11 (F-071): the executor must really leave a nested Saves folder the user unticked — the quarantine is the only way out (S-12).</summary>
 public sealed class NestedSavesRemovalTests
 {
     private const string Root = @"D:\Games\GameA";
@@ -49,7 +49,7 @@ public sealed class NestedSavesRemovalTests
         var (root, saves) = await ConsolidateAsync();
         Assert.Equal(ContentMode.ElementWise, root.Contents!.Mode);
         Assert.True(root.IsSelectedByDefault);
-        Assert.False(saves.IsSelectedByDefault);
+        Assert.True(saves.IsSelectedByDefault); // P-100: the user unticks them to keep them (only the root is sent below)
 
         var summary = await _f.Execute(root);
 

@@ -142,7 +142,7 @@ public sealed class LeftoverResultsViewModelTests
     }
 
     [Fact]
-    public void AC04_05_AdditionalTargetsAndSaves_NotCheckedByDefault()
+    public void AC04_05_AdditionalTargetsNotCheckedByDefault_SavesChecked()
     {
         var vm = Findings.Screen(
         [
@@ -155,7 +155,7 @@ public sealed class LeftoverResultsViewModelTests
         Assert.Equal(("Game A", "по умолчанию не отмечено"), (section.Title, section.Note));
         Assert.True(vm.Items.IndexOf(section) > vm.Items.IndexOf(Row(vm, "a.dat")));
         Assert.False(Row(vm, "game.cfg").IsChecked);
-        Assert.False(Row(vm, "slot.sav").IsChecked);
+        Assert.True(Row(vm, "slot.sav").IsChecked); // P-100
     }
 
     [Fact]
@@ -265,6 +265,8 @@ public sealed class LeftoverResultsViewModelTests
         var vm = Findings.Screen(
             [_f.Folder(@"C:\x\app", children: [_f.File(@"C:\x\app\a.dat"), _f.File(@"C:\x\app\slot.sav", group: FindingGroup.Saves)])]);
 
+        vm.ToggleCommand.Execute(Row(vm, "slot.sav")); // unticked by the user; "app" loses its tick with it
+        Assert.False(Row(vm, "app").IsChecked);
         vm.ToggleCommand.Execute(Row(vm, "app"));
 
         Assert.False(Row(vm, "app").IsChecked);
@@ -282,6 +284,7 @@ public sealed class LeftoverResultsViewModelTests
         var vm = Findings.Screen(
             [_f.Folder(@"C:\x\app", children: [_f.File(@"C:\x\app\a.dat"), _f.File(@"C:\x\app\slot.sav", group: FindingGroup.Saves)])]);
 
+        vm.ToggleCommand.Execute(Row(vm, "slot.sav")); // unticked by the user
         vm.ToggleCommand.Execute(Group(vm, FindingGroup.Files));
 
         Assert.False(Row(vm, "app").IsChecked);
@@ -293,7 +296,7 @@ public sealed class LeftoverResultsViewModelTests
     public void Nested_UncheckedByDefaultOrHiddenInside_FolderIsNotCheckable()
     {
         var saves = Findings.Screen(
-            [_f.Folder(@"C:\x\app", children: [_f.File(@"C:\x\app\slot.sav", group: FindingGroup.Saves)])]);
+            [_f.Folder(@"C:\x\app", children: [_f.File(@"C:\x\app\slot.sav", Confidence.Low, group: FindingGroup.Saves)])]);
         Assert.False(Row(saves, "app").IsChecked); // the default is only narrowed
         Assert.False(saves.RemoveCommand.CanExecute(null));
 

@@ -1,3 +1,4 @@
+using Uninstaller.Core.Findings;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Scanning.Providers;
 using Uninstaller.Core.Tests.Scanning;
@@ -35,6 +36,6 @@ public sealed class QaM6SaveScanTests
         Assert.DoesNotContain(texts, t => t.Equals(Saved, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(texts, t => t.Equals(Docs, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(texts, t => t.Contains("Other", StringComparison.OrdinalIgnoreCase));
-        Assert.All(result.Findings, f => Assert.False(f.IsSelectedByDefault));
+        Assert.All(result.Findings, f => Assert.Equal((FindingGroup.Saves, f.Confidence != Confidence.Low), (f.Group, f.IsSelectedByDefault))); // P-100
     }
 }

@@ -10,10 +10,12 @@ namespace Uninstaller.Core.Scanning.Providers;
 /// <summary>
 /// F-071: saves of the removed GAMES (targets with <see cref="ProgramTraits.Game"/>, additional ones too; others — nothing, FR-1).
 /// FR-2: <c>Documents\My Games\X</c>, <c>Saved Games\X</c> (first level) and <c>LocalLow\X</c> / <c>LocalLow\Studio\X</c>; the group
-/// is <see cref="FindingGroup.Saves"/> (never ticked by default, S-11 inside the model). FR-5: a folder named after the game in
+/// is <see cref="FindingGroup.Saves"/> (ticked by the common rules of S-11, P-100). FR-5: a folder named after the game in
 /// Roaming / Local / ProgramData that holds a save marker also goes to Saves — the same target found by F-029 is merged into one
 /// finding (F-028 FR-7). Only PROPOSES (the guard and S-06 decide); never enters a reparse point nor a root of a foreign program.
-/// Read-only: EnumerateDirectory only. Stateless, thread-safe.
+/// P-100: a company folder of <c>LocalLow</c> named by the <c>app.info</c> of a removed Unity game (<see cref="UnityStudios"/>) is a
+/// studio folder whatever its name shares with the game; only the game's own product folder in it is proposed.
+/// Read-only. Stateless, thread-safe.
 /// </summary>
 public sealed class GameSaveLeftoverProvider(
     ISystemEnvironment environment,
@@ -57,21 +59,29 @@ public sealed class GameSaveLeftoverProvider(
         var folders = new SubfolderListing(fileSystem, normalizer, index, log, "saves");
         var partial = new PartialNameRule(index);
         var result = new List<Candidate>();
+        var studios = UnityStudios.Read(context, index);
+        var low = Known(KnownFolder.LocalAppDataLow);
         foreach (var place in places)
         {
             ct.ThrowIfCancellationRequested();
+            var proven = low is not null && place.Path.Equals(low) ? studios : [];
             foreach (var game in games)
             {
-                ScanPlace(place, game, oneDrive, folders, partial, result, ct);
+                ScanPlace(place, game, proven, oneDrive, folders, partial, result, ct);
             }
+
+            AddProven(place, proven, oneDrive, folders, partial, result, ct);
         }
 
-        return result;
+        // The one check of the path against what the programs that stay declare (first and second level, proven or not).
+        var staying = context.Targets.All.Except(context.ScannedTargets);
+        return new UnityClaims(index, staying, environment, fileSystem, normalizer, log, ct).Apply(result);
     }
 
     private void ScanPlace(
         Place place,
         RemovalTarget game,
+        IReadOnlyList<(RemovalTarget Game, UnityDeclaration Declaration)> studios,
         IReadOnlyList<NormalizedPath> oneDrive,
         SubfolderListing folders,
         PartialNameRule partial,
@@ -81,12 +91,13 @@ public sealed class GameSaveLeftoverProvider(
         var profile = game.Anchors.Name;
 
         // S-10: a folder found by a part of the name may hold the saves of another game of the studio.
-        bool Shared(NormalizedPath folder, FileSystemEntry item, NameAssessment by) =>
-            partial.MayBeShared(game, by, item.Name, folder, () => item.IsReparsePoint ? null : folders.Of(folder)?.Select(f => f.Entry.Name));
+        bool Shared(NormalizedPath folder, FileSystemEntry item, NameAssessment by) => MayBeShared(game, folder, item, by, folders, partial);
         foreach (var (entry, path) in folders.Of(place.Path) ?? [])
         {
             ct.ThrowIfCancellationRequested();
-            if (profile.Assess(entry.Name, NameSubject.Directory, isStandardLocation: true) is not { } found || Shared(path, entry, found))
+            if (profile.Assess(entry.Name, NameSubject.Directory, isStandardLocation: true) is not { } found
+                || UnityStudios.IsStudioByWords(studios, entry.Name, found) // see AddProven
+                || Shared(path, entry, found))
             {
                 continue;
             }
@@ -114,6 +125,49 @@ public sealed class GameSaveLeftoverProvider(
                     Add(place.Mode, game, childPath, child, child.Name, level, oneDrive, result, ct);
                 }
             }
+        }
+    }
+
+    private static bool MayBeShared(
+        RemovalTarget game, NormalizedPath folder, FileSystemEntry item, NameAssessment by, SubfolderListing folders, PartialNameRule partial) =>
+        partial.MayBeShared(game, by, item.Name, folder, () => item.IsReparsePoint ? null : folders.Of(folder)?.Select(f => f.Entry.Name));
+
+    /// <summary>P-100: <c>Company\Product</c> of the game itself. The product must also carry the game's name, so a tampered
+    /// <c>app.info</c> cannot point at another game's folder; S-06 judges the folder as any other.</summary>
+    private void AddProven(
+        Place place,
+        IReadOnlyList<(RemovalTarget Game, UnityDeclaration Declaration)> studios,
+        IReadOnlyList<NormalizedPath> oneDrive,
+        SubfolderListing folders,
+        PartialNameRule partial,
+        List<Candidate> result,
+        CancellationToken ct)
+    {
+        foreach (var (game, declaration) in studios)
+        {
+            ct.ThrowIfCancellationRequested();
+            var (studio, studioPath) = (folders.Of(place.Path) ?? [])
+                .FirstOrDefault(f => f.Entry.Name.Equals(declaration.Company, StringComparison.OrdinalIgnoreCase));
+            if (studio is null || studio.IsReparsePoint)
+            {
+                continue;
+            }
+
+            var (entry, path) = (folders.Of(studioPath) ?? [])
+                .FirstOrDefault(f => f.Entry.Name.Equals(declaration.Product, StringComparison.OrdinalIgnoreCase));
+            if (entry is null
+                || game.Anchors.Name.Assess(entry.Name, NameSubject.Directory, isStandardLocation: true) is not { } found
+                || found.Match.Kind == NameMatchKind.ExactPublisherName
+                || MayBeShared(game, path, entry, found, folders, partial))
+            {
+                continue;
+            }
+
+            // The exact name plus the game's own file: certain enough to be ticked, never High (S-06 keeps every conflict). A part of
+            // the name stays Low (S-07): "SUPERHOT VR" may be another game.
+            var level = found.Match.Kind == NameMatchKind.ExactProgramName ? found with { Confidence = Confidence.Medium }
+                : found.Match.SingleWordVariantOnly || found.Match.Kind == NameMatchKind.Token ? found with { Confidence = Confidence.Low } : found;
+            Add(place.Mode, game, path, entry, entry.Name, level, oneDrive, result, ct);
         }
     }
 

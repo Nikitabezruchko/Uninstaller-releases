@@ -388,7 +388,7 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
         {
             foreach (var inner in Below(row))
             {
-                // P-57 safety O-1: ticking a covering folder never ticks saves inside it (S-11); a saves row is ticked by its own box.
+                // P-57 safety O-1: ticking a covering folder never ticks saves the user unticked (S-11); a saves row is ticked by its own box.
                 var keepsSaves = value && row.Finding.Group != FindingGroup.Saves && inner.Finding.Group == FindingGroup.Saves;
                 if (inner.IsSelectable && inner.IsVisible && !keepsSaves)
                 {

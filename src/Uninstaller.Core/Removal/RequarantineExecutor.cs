@@ -456,6 +456,13 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
             return "ObjectChanged";
         }
 
+        // P-100: the same check as the search and the removal - a program that stays declares this saves folder.
+        run.Claims ??= new UnityClaims(run.Index, [], Environment, Files, _normalizer, _log, run.Token);
+        if (target is FileSystemTarget saves && (run.Claims.Claims(saves.Path) || run.Claims.IsUnknown(saves.Path)))
+        {
+            return "S-06";
+        }
+
         IEnumerable<NormalizedPath> paths = target is FileSystemTarget file ? [file.Path, .. references] : references;
         if (paths.Any(p => run.Index.GetOwners(p).Programs.Count > 0))
         {
@@ -1085,6 +1092,8 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
     {
         /// <summary>P-96: per marked folder, whether its proof still holds.</summary>
         public Dictionary<NormalizedPath, bool> Proven { get; } = [];
+
+        public UnityClaims? Claims { get; set; }
 
         /// <summary>F-034: the startup sources moved by this run.</summary>
         public HashSet<string> MovedSources { get; } = new(StringComparer.Ordinal);

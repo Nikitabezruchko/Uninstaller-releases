@@ -17,7 +17,8 @@ namespace Uninstaller.Core.Removal;
 internal sealed record Inspection(RemovalAction? Action, RemovalOutcome? Refusal,
     ImmutableArray<FindingTarget> Children = default, Dictionary<string, FileObjectIdentity>? Identities = null);
 
-/// <summary>One run, one fresh index. No filesystem or registry observations are cached across findings.</summary>
+/// <summary>One run, one fresh index. No filesystem or registry observations are cached across findings, except the declarations of
+/// <see cref="UnityClaims"/> (read once per run).</summary>
 internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISystemEnvironment environment,
     PathNormalizer normalizer, ISafetyGuard guard, ForeignInstallIndex index, IEnumerable<Finding> selected, ILogger log)
 {
@@ -25,6 +26,7 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
     private readonly SafetyContext _context = new() { Index = index };
     private readonly OwnershipResolver _resolver = new(index, []);
     private readonly RegistryValuePathReader _paths = new(normalizer);
+    private UnityClaims? _claims;
 
     /// <summary>"Stop" of the run: only the walk of a whole folder or key looks at it - it changes nothing.</summary>
     public CancellationToken Stop { get; init; }
@@ -141,6 +143,14 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         if (failed)
         {
             return Skip("CheckFailed");
+        }
+
+        // P-100, S-14: a saves folder that a program which stays declares, judged again - the program may have appeared since.
+        _claims ??= new UnityClaims(index, [], environment, files, normalizer, log, CancellationToken.None);
+        // Unreadable declaration: what was ticked by itself stays; a Low row was chosen by hand.
+        if (allowed is FileSystemTarget saves && (_claims.Claims(saves.Path) || (finding.Confidence > Confidence.Low && _claims.IsUnknown(saves.Path))))
+        {
+            return Skip("S-06");
         }
 
         // P-96, S-14: the folder of the program's AppUserModelID is judged again - a program or a shortcut that appeared since keeps it.

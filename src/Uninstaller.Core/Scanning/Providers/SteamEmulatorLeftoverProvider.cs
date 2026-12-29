@@ -10,7 +10,7 @@ namespace Uninstaller.Core.Scanning.Providers;
 /// F-072: data of a game that ran through a Steam emulator, in the SHARED folders of the emulators (<see cref="SteamEmulatorFolders"/>, S-02).
 /// The only candidate is a direct subfolder whose name is exactly the AppID of the target (FR-3) — the AppID comes from the anchor
 /// "SteamAppId" read BEFORE the uninstall (<see cref="SteamAppIdAnchorContributor"/>) and is used only when its root is a fully trusted root
-/// of the target (FR-1) and the AppID is not shared with a program that stays (FR-4). Medium at most, group "Saves" (never ticked, S-11).
+/// of the target (FR-1) and the AppID is not shared with a program that stays (FR-4). Medium at most, group "Saves" (ticked by the common rules of S-11).
 /// Read-only: GetEntry / ReadAllBytes only; a link is a candidate itself and is never entered (S-13). Stateless, thread-safe.
 /// </summary>
 public sealed class SteamEmulatorLeftoverProvider(

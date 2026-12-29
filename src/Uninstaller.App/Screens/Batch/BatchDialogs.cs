@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
+using Uninstaller.App.Screens.Programs;
 using Uninstaller.App.Screens.Uninstall;
 using Uninstaller.App.Services;
 using Uninstaller.Core.Programs;
@@ -16,14 +17,24 @@ public sealed partial class BatchConfirmItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasWarnings))]
     private IReadOnlyList<UninstallWarning> _warnings = [];
 
-    public BatchConfirmItem(int number, InstalledProgram program)
+    public BatchConfirmItem(int number, InstalledProgram program, ILocalizer l)
     {
         Program = program;
         Number = number;
         Name = program.DisplayName;
+        Row = new ProgramRowViewModel(program, l);
+
+        // The dialog keeps one snapshot: a size still being measured would stay "…" forever, so only a known one is shown.
+        SizeText = program.Data.SizeState == SizeState.Calculating || Row.SizeText == RowFormatter.Unknown ? "" : Row.SizeText;
     }
 
     public InstalledProgram Program { get; }
+
+    /// <summary>The tile of the main list (letter, color, icon) for the same program.</summary>
+    public ProgramRowViewModel Row { get; }
+
+    /// <summary>Empty when the size is unknown.</summary>
+    public string SizeText { get; }
 
     public int Number { get; }
 
@@ -71,7 +82,7 @@ public sealed class BatchConfirmViewModel : DialogViewModel<DialogAck>
         _ui = ui ?? throw new ArgumentNullException(nameof(ui));
         _l = l;
         _log = log;
-        Content = new BatchConfirmBody(l["Batch.Confirm.Intro"], [.. queue.Select((p, i) => new BatchConfirmItem(i + 1, p))]);
+        Content = new BatchConfirmBody(l["Batch.Confirm.Intro"], [.. queue.Select((p, i) => new BatchConfirmItem(i + 1, p, l))]);
         Body = Content;
         var cancel = CreateButton(l["Dialog.Cancel"], Cancel, isCancel: true);
         SetButtons(cancel, CreateButton(l.Format("Batch.Confirm.Remove", queue.Count), () => Complete(DialogAck.Instance), isPrimary: true));

@@ -3,6 +3,7 @@ using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Paths;
+using Uninstaller.Core.Programs;
 
 namespace Uninstaller.Core.Scanning.Providers;
 
@@ -61,18 +62,25 @@ public sealed class FileLeftoverProvider(
             AddAppUserModelFolders(target, index, partial, result);
         }
 
+        // P-100: the company folders of LocalLow proven by the games' app.info (the saves provider proposes what is inside them).
+        var studios = UnityStudios.Read(context, index);
+        var low = environment.GetKnownFolder(KnownFolder.LocalAppDataLow) is { } raw
+            ? normalizer.Normalize(raw, PathInputKind.Literal).Value : null;
         foreach (var location in locations.WithPublishers)
         {
-            ScanLocation(location, withPublishers: true, context, partial, locations, folders, result, ct);
+            ScanLocation(location, withPublishers: true, context, location.Equals(low), location.Equals(low) ? studios : [], partial, locations, folders, result, ct);
         }
 
         if (locations.Temp is { } temp && !locations.WithPublishers.Contains(temp))
         {
-            ScanLocation(temp, withPublishers: false, context, partial, locations, folders, result, ct);
+            ScanLocation(temp, withPublishers: false, context, lowLocation: false, [], partial, locations, folders, result, ct);
         }
 
         AddUserConfig(context, index, folders, result, ct);
-        return result;
+
+        // P-100: the same check of the path as the saves provider: a folder a program that stays declares is not proposed by any branch.
+        var staying = context.Targets.All.Except(context.ScannedTargets);
+        return new UnityClaims(index, staying, environment, fileSystem, normalizer, log, ct).Apply(result);
     }
 
     /// <summary>FR-1b: the user's settings and data in the profile — the first level of %UserProfile%\.config (the full program name or
@@ -309,6 +317,8 @@ public sealed class FileLeftoverProvider(
         NormalizedPath location,
         bool withPublishers,
         ScanContext context,
+        bool lowLocation,
+        IReadOnlyList<(RemovalTarget Game, UnityDeclaration Declaration)> studios,
         PartialNameRule partial,
         StandardLocations locations,
         SubfolderListing folders,
@@ -322,7 +332,7 @@ public sealed class FileLeftoverProvider(
             {
                 var profile = target.Anchors.Name;
                 var assessment = profile.Assess(entry.Name, NameSubject.Directory, locations.IsStandardParent(location, profile));
-                if (assessment is not { } found)
+                if (assessment is not { } found || UnityStudios.IsStudioByWords(studios, entry.Name, found))
                 {
                     continue;
                 }
@@ -354,6 +364,12 @@ public sealed class FileLeftoverProvider(
                         || childFound.Match.Kind == NameMatchKind.ExactPublisherName)
                     {
                         continue;
+                    }
+
+                    // F-071 FR-3: under a "common" publisher the saves place of a game gives Low at most, as the saves provider does.
+                    if (lowLocation && profile.IsCommonPublisher && target.Anchors.Traits.HasFlag(ProgramTraits.Game))
+                    {
+                        childFound = childFound with { Confidence = Confidence.Low };
                     }
 
                     if (Shared(childPath, child, childFound))

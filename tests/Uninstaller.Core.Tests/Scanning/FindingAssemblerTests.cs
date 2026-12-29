@@ -103,7 +103,7 @@ public sealed class FindingAssemblerTests
     }
 
     [Fact]
-    public async Task AC13_DefaultSelection_HighMediumSelectedLowAndSavesNotLowReturned()
+    public async Task AC13_DefaultSelection_HighMediumSelected_SavesToo_LowNotLowReturned()
     {
         using var world = new ScanWorld();
         world.Anchors.Add("foo", "Foo");
@@ -119,7 +119,7 @@ public sealed class FindingAssemblerTests
 
         var selected = result.Findings.ToDictionary(f => ((FileSystemTarget)f.Target).Path.Name, f => f.IsSelectedByDefault);
         Assert.Equal(
-            new Dictionary<string, bool> { ["high.dat"] = true, ["medium.dat"] = true, ["low.dat"] = false, ["save.dat"] = false },
+            new Dictionary<string, bool> { ["high.dat"] = true, ["medium.dat"] = true, ["low.dat"] = false, ["save.dat"] = true },
             selected);
         Assert.Equal(new ScanSummary(1, 2, 1), result.Summary);
     }
@@ -138,7 +138,7 @@ public sealed class FindingAssemblerTests
 
         var finding = Assert.Single(result.Findings);
         Assert.Equal(FindingGroup.Saves, finding.Group);
-        Assert.False(finding.IsSelectedByDefault);
+        Assert.True(finding.IsSelectedByDefault); // P-100
     }
 
     [Fact]

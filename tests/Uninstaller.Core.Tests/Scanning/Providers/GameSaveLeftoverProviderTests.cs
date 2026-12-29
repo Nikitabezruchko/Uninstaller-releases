@@ -26,7 +26,7 @@ public sealed class GameSaveLeftoverProviderTests
         files ? w.ScanAsync(targets, w.FileProvider, Saves(w)) : w.ScanAsync(targets, Saves(w));
 
     [Fact]
-    public async Task AC01_AC03_ThreeLocations_InSavesGroupNotSelectedEvenMedium_RootsAndOtherGamesAreNotFindings()
+    public async Task AC01_AC03_ThreeLocations_InSavesGroupSelectedByConfidence_RootsAndOtherGamesAreNotFindings()
     {
         using var w = new ScanWorld();
         Game(w);
@@ -41,11 +41,11 @@ public sealed class GameSaveLeftoverProviderTests
         Assert.All(result.Findings, f =>
         {
             Assert.Equal(FindingGroup.Saves, f.Group);
-            Assert.False(f.IsSelectedByDefault);
+            Assert.Equal(f.Confidence != Confidence.Low, f.IsSelectedByDefault);
             Assert.True(f.IsSelectable);
             Assert.Contains(f.Evidence, e => e.Kind == EvidenceKind.SaveGameLocation);
         });
-        Assert.Contains(result.Findings, f => f.Confidence == Confidence.Medium); // S-11: not ticked even at Medium
+        Assert.Contains(result.Findings, f => f.Confidence == Confidence.Medium); // P-100: ticked, as any other leftover
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class GameSaveLeftoverProviderTests
 
         var withSaves = ScanWorld.At(result, $@"{Local}\Zorbix Quest");
         Assert.Equal(FindingGroup.Saves, withSaves!.Group);
-        Assert.False(withSaves.IsSelectedByDefault);
+        Assert.True(withSaves.IsSelectedByDefault); // P-100
         Assert.Equal(Confidence.Medium, withSaves.Confidence);
         Assert.Contains(withSaves.Evidence, e => e.Kind == EvidenceKind.SavesContainer);
         Assert.Single(ScanWorld.All(result), f => ScanWorld.Text(f.Target).Equals($@"{Local}\Zorbix Quest", StringComparison.OrdinalIgnoreCase));

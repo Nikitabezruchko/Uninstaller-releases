@@ -97,6 +97,47 @@ public sealed class RequarantineTests
         Assert.True(file.Number > 0 && key.Number > 0);
     }
 
+    // P-100 O-3: a program that declares the folder was installed meanwhile - the restored saves stay
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SavesDeclaredByAnInstalledProgram_Stay(bool unreadable)
+    {
+        const string saves = @"C:\Users\u\AppData\LocalLow\Kelvor Works\Zorbix Quest";
+        var folder = _f.File(saves, QuarantineItemKind.Directory);
+        _f.Fs.AddFile(folder.SlotPath! + @"\slot.sav", "s");
+        await RestoreAll();
+        _f.Fs.AddFile(@"D:\Red Demo\Demo_Data\app.info", "Kelvor Works\nZorbix Quest");
+        if (unreadable)
+        {
+            _f.Fs.DenyAccess(@"D:\Red Demo\Demo_Data\app.info");
+        }
+
+        _foreign.Add(Program(_f, "demo", @"D:\Red Demo"));
+
+        var summary = await Run();
+
+        Assert.Equal((RemovalStatus.Skipped, "S-06"), (Assert.Single(summary.Items).Status, summary.Items[0].Reason));
+        Assert.True(_f.Fs.Exists(saves + @"\slot.sav"));
+    }
+
+    // P-100: the proven saves folder of a company whose name shares a word with other programs is removed again
+    [Fact]
+    public async Task SavesUnderACompanyFolderSharingAWord_GoBackToQuarantine()
+    {
+        const string saves = @"C:\Users\u\AppData\LocalLow\SUPERHOT_Team\SUPERHOT";
+        _foreign.Add(new(new ProgramId("we"), "Wallpaper Engine", null, [], [], [], [],
+            NameProfile.Create("Wallpaper Engine", "Wallpaper Engine Team", [])));
+        var folder = _f.File(saves, QuarantineItemKind.Directory);
+        _f.Fs.AddFile(folder.SlotPath! + @"\super.hot", "s");
+        await RestoreAll();
+
+        var summary = await Run();
+
+        Assert.Equal((RemovalStatus.Quarantined, (string?)null), (Assert.Single(summary.Items).Status, summary.Items[0].Reason));
+        Assert.False(_f.Fs.Exists(saves));
+    }
+
     [Fact]
     public async Task FolderWithTheFileRestoredInside_BothGoBack()
     {

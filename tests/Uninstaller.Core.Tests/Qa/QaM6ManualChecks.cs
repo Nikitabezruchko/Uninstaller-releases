@@ -21,7 +21,7 @@ public sealed class QaM6ManualChecks
     [Fact(Skip = "Manual (Sandbox): P-59 T-6 real EAC / EAC_EOS / BattlEye names, marker depth in Unreal games, FR-3 timing on hundreds of programs.")]
     public void P59_T6_RealAntiCheatLayouts() { }
 
-    [Fact(Skip = "Manual (UI): P-57 T-6 / P-58 T-7 Saves group: warning visible, nothing ticked (Medium too), group ticked only by click; emulator reason text ru/en.")]
+    [Fact(Skip = "Manual (UI): P-57 T-6 / P-58 T-7 Saves group: warning visible, Medium/High ticked (P-100), Low not; emulator reason text ru/en.")]
     public void P57_P58_SavesGroupUi() { }
 
     [Fact(Skip = "Manual: P-49 T-10 one uninstall session at a time (launcher game vs F-044 in parallel); needs the UI workflow.")]

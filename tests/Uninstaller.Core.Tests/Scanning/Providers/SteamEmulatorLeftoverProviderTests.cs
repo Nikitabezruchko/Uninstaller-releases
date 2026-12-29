@@ -46,7 +46,7 @@ public sealed class SteamEmulatorLeftoverProviderTests
     }
 
     [Fact]
-    public async Task AC01_AC02_AC06_AnchorTakenBeforeUninstall_OnlyTheAppIdFolder_SavesMediumNotTicked()
+    public async Task AC01_AC02_AC06_AnchorTakenBeforeUninstall_OnlyTheAppIdFolder_SavesMediumTicked()
     {
         using var w = World();
         Game(w);
@@ -73,7 +73,7 @@ public sealed class SteamEmulatorLeftoverProviderTests
         {
             Assert.Equal(FindingGroup.Saves, f.Group);
             Assert.Equal(Confidence.Medium, f.Confidence);
-            Assert.False(f.IsSelectedByDefault);
+            Assert.True(f.IsSelectedByDefault); // P-100
             Assert.Equal("g", f.Owner!.Program.Value);
         });
         Assert.Single(reads, p => p.EndsWith("steam_appid.txt", StringComparison.OrdinalIgnoreCase)); // read once, at capture (the scan reads no target file)

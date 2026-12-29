@@ -27,7 +27,9 @@ public sealed class DefaultSelectionTests
     [InlineData(false, false, FindingGroup.Files, Confidence.High, true, true)]       // AC-15
     [InlineData(false, false, FindingGroup.Files, Confidence.Medium, true, true)]     // AC-15
     [InlineData(false, false, FindingGroup.Files, Confidence.Low, true, false)]       // AC-15
-    [InlineData(false, false, FindingGroup.Saves, Confidence.High, true, false)]      // AC-16
+    [InlineData(false, false, FindingGroup.Saves, Confidence.High, true, true)]       // P-100: saves as any other leftover
+    [InlineData(false, false, FindingGroup.Saves, Confidence.Low, true, false)]       // P-100
+    [InlineData(false, true, FindingGroup.Saves, Confidence.High, true, false)]       // AC-17
     [InlineData(false, true, FindingGroup.Files, Confidence.High, true, false)]       // AC-17
     [InlineData(false, true, FindingGroup.Registry, Confidence.High, true, false)]    // AC-17
     [InlineData(true, true, FindingGroup.Saves, Confidence.High, false, false)]       // AC-19: rule 1 first

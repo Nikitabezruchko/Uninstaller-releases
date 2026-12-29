@@ -24,26 +24,26 @@ public static class DefaultSelection
         }
 
         // 2. An additional removal target ("together with the launcher"): the user ticks it.
-        // 3. Game saves: the user ticks them.
-        if (owner.IsAdditional || group == FindingGroup.Saves)
+        // Game saves follow the common rules (P-100, user's decision).
+        if (owner.IsAdditional)
         {
             return new SelectionDefault(IsSelectable: true, IsSelected: false);
         }
 
-        // 4. A folder without an entry in Windows (F-093): that it is not needed is only a guess, so the user ticks everything.
+        // 3. A folder without an entry in Windows (F-093): that it is not needed is only a guess, so the user ticks everything.
         if (owner.Program.Value.StartsWith(LostProgramFinder.SourceId + ":", StringComparison.Ordinal))
         {
             return new SelectionDefault(IsSelectable: true, IsSelected: false);
         }
 
-        // 5. A package (F-091) is named by its id ("python", "curl"): what is found by such a name alone may belong to a copy from elsewhere.
+        // 4. A package (F-091) is named by its id ("python", "curl"): what is found by such a name alone may belong to a copy from elsewhere.
         if (confidence == Confidence.Medium && (owner.Program.Value.StartsWith(ScoopTool.ToolId + ":", StringComparison.Ordinal)
             || owner.Program.Value.StartsWith(ChocolateyTool.ToolId + ":", StringComparison.Ordinal)))
         {
             return new SelectionDefault(IsSelectable: true, IsSelected: false);
         }
 
-        // 6–7. High/Medium — selected; Low (or anything else) — not.
+        // 5–6. High/Medium — selected; Low (or anything else) — not.
         return new SelectionDefault(IsSelectable: true, IsSelected: confidence is Confidence.High or Confidence.Medium);
     }
 }
