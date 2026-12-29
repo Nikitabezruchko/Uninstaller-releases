@@ -22,10 +22,11 @@ public sealed partial class QuarantineSession
 
     // The executor owns fallback: only individually checked descendants can be attempted.
     internal FileMoveResult MoveChecked(string source, QuarantineItemKind kind, long sizeBytes,
-        FileObjectIdentity identity, Func<bool>? validate) =>
-        MoveTree(new Work(source, kind, sizeBytes), identity, validate);
+        FileObjectIdentity identity, Func<bool>? validate, IReadOnlyDictionary<string, string>? data = null) =>
+        MoveTree(new Work(source, kind, sizeBytes), identity, validate, data);
 
-    private FileMoveResult MoveTree(Work root, FileObjectIdentity? identity = null, Func<bool>? validate = null)
+    private FileMoveResult MoveTree(Work root, FileObjectIdentity? identity = null, Func<bool>? validate = null,
+        IReadOnlyDictionary<string, string>? data = null)
     {
         var pending = new Stack<Work>();
         pending.Push(root);
@@ -63,7 +64,8 @@ public sealed partial class QuarantineSession
                 : kind == QuarantineItemKind.Directory && error is null ? MeasureDirectory(work.Path)
                 : entry.Length;
             var attributes = entry?.Attributes ?? 0;
-            var plan = Plan(new QuarantinePlanRequest(kind, work.Path, QuarantineSlotKind.Files, size, attributes));
+            var request = new QuarantinePlanRequest(kind, work.Path, QuarantineSlotKind.Files, size, attributes);
+            var plan = Plan(data is null ? request : request with { Data = data });
             if (plan.Item is not { } item)
             {
                 failure = plan.Failure!;

@@ -53,6 +53,15 @@ public sealed class ProgramCatalog
 
     public CatalogSnapshot Current => Volatile.Read(ref _current);
 
+    /// <summary>The explicit refresh of the user (F5): what enrichers remember from earlier runs is measured again by the next one.</summary>
+    public void ForgetMeasurements()
+    {
+        foreach (var enricher in _enrichers.OfType<IResettableEnricher>())
+        {
+            enricher.Reset();
+        }
+    }
+
     public Task LoadAsync(CancellationToken ct) => RefreshAsync(null, ct);
 
     /// <summary>Re-reads the given sources (null = all) and re-runs the enrichers. Completes when sources and enrichers are done.</summary>

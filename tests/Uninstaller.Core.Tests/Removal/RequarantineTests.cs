@@ -539,6 +539,105 @@ public sealed class RequarantineTests
         Assert.False(_f.Fs.Exists(Own));
     }
 
+    // ---- a Windows list whose value name is the program's exe (P-95) ----
+
+    private const string MuiCache = @"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache";
+    private const string MuiExe = @"C:\Users\u\AppData\Local\Programs\Zorbix\zorbix.exe";
+    private const string MuiValue = MuiExe + ".FriendlyAppName";
+
+    private void MicrosoftNeighbour(string[]? roots = null, string[]? exes = null)
+    {
+        ImmutableArray<NormalizedPath> Paths(string[]? raw) => [.. (raw ?? []).Select(p => Normalizer.Normalize(p, PathInputKind.Literal).Value!)];
+        _foreign.Add(new IndexedProgram(new ProgramId("reg:ms"), "Quxmatic", null, Paths(roots), Paths(exes), [], [],
+            NameProfile.Create("Quxmatic", "Microsoft", [])));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the exe came back from this record unchanged: it is the program's own
+    public async Task AMuiCacheValueOfTheProgramsExe_GoesBack_DespiteMicrosoftInItsPath(bool exeRestored)
+    {
+        _f.Reg(MuiCache, MuiValue);
+        if (exeRestored)
+        {
+            _f.File(MuiExe);
+        }
+
+        await RestoreAll();
+        MicrosoftNeighbour();
+
+        await AssertAllQuarantined();
+
+        Assert.Null(_f.Registry.GetValueBytes(Cu, View, MuiCache, MuiValue));
+    }
+
+    [Fact]
+    public async Task ASharedDllsCounterOfTheProgramsExe_GoesBack_DespiteMicrosoftInItsPath()
+    {
+        const string Counters = @"SOFTWARE\Microsoft\Windows\CurrentVersion\SharedDLLs";
+        const RegistryHive Lm = RegistryHive.LocalMachine;
+        var bytes = RegFileWriter.Write(new(Lm, Counters,
+            [new("", [new RegistrySnapshotValue(MuiExe, new RegistryValueBytes(4, [1, 0, 0, 0]))])]));
+        var handle = _f.Session.Plan(new(QuarantineItemKind.RegistryValue, @"HKLM\" + Counters, QuarantineSlotKind.Registry, bytes.Length)
+        {
+            Data = RegistryItemData.Encode(_f.World.Key(@"HKLM\" + Counters), _f.World.System.Environment.CurrentUserSid),
+            ValueName = MuiExe,
+        }).Item!;
+        _f.Fs.AddFile(handle.SlotPath!, bytes);
+        Assert.Null(_f.Session.Complete(handle, QuarantineOutcome.Moved));
+        await RestoreAll();
+        MicrosoftNeighbour();
+
+        await AssertAllQuarantined();
+
+        Assert.Null(_f.Registry.GetValueBytes(Lm, View, Counters, MuiExe));
+    }
+
+    [Fact]
+    public async Task AMuiCacheValue_OfAnExeInsideTheRestoredProgramFolder_GoesBack()
+    {
+        _f.Reg(MuiCache, MuiValue);
+        _f.File(MuiExe[..MuiExe.LastIndexOf('\\')] + @"\own.dat");
+        var folder = _f.File(MuiExe[..MuiExe.LastIndexOf('\\')], QuarantineItemKind.Directory);
+        _f.Fs.AddFile(folder.SlotPath! + @"\zorbix.exe", "exe");
+        await RestoreAll();
+        MicrosoftNeighbour();
+
+        await AssertAllQuarantined();
+    }
+
+    [Theory]
+    [InlineData("newExe", "S-06")]
+    [InlineData("changedExe", "S-06")]
+    [InlineData("foreignRoot", "S-05")]
+    [InlineData("foreignExe", "S-06")]
+    public async Task AMuiCacheValue_WhoseExeIsNoLongerTheProgramsOwn_IsKept(string what, string reason)
+    {
+        var value = _f.Reg(MuiCache, MuiValue);
+        if (what == "changedExe")
+        {
+            _f.File(MuiExe);
+        }
+
+        await RestoreAll();
+        if (what == "newExe")
+        {
+            _f.Fs.AddFile(MuiExe, "another program");
+        }
+        else if (what == "changedExe")
+        {
+            _f.World.Clock.Advance(TimeSpan.FromMinutes(1));
+            _f.Fs.AppendLine(MuiExe, "more");
+        }
+
+        MicrosoftNeighbour(what == "foreignRoot" ? [MuiExe[..MuiExe.LastIndexOf('\\')]] : null, what == "foreignExe" ? [MuiExe] : null);
+
+        var item = Assert.Single((await Run(new RestoreId(value.ManifestPath, value.Number))).Items);
+
+        Assert.Equal((RemovalStatus.Skipped, reason), (item.Status, item.Reason));
+        Assert.NotNull(_f.Registry.GetValueBytes(Cu, View, MuiCache, MuiValue));
+    }
+
     // ---- S-06, S-09, links, pairs ----
 
     [Theory]

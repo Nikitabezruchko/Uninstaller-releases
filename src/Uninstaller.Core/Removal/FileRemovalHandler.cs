@@ -18,7 +18,7 @@ public sealed class FileRemovalHandler : IRemovalHandler, IRestoreHandler
     {
         var file = (FileSystemTarget)action.Target;
         var identity = action.Identity ?? throw new ArgumentException("Source identity required.", nameof(action));
-        var result = session.MoveChecked(file.Path.Value, action.Kind, action.SizeBytes, identity, action.ValidateTree);
+        var result = session.MoveChecked(file.Path.Value, action.Kind, action.SizeBytes, identity, action.ValidateTree, action.ItemData);
         var error = result.Remaining.FirstOrDefault()?.Reason;
         RemovalOutcome outcome = result.Status switch
         {

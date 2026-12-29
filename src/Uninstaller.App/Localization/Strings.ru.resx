@@ -385,6 +385,9 @@
   <data name="Evidence.UserConfigFolder" xml:space="preserve">
     <value>Настройки и данные в папке вашего профиля: там могут быть ваши файлы</value>
   </data>
+  <data name="Evidence.AppUserModelIdFolder" xml:space="preserve">
+    <value>Папка названа так же, как идентификатор программы в её ярлыке</value>
+  </data>
   <data name="Results.Saves.Warning" xml:space="preserve">
     <value>Сохранения будут перемещены в карантин и удалены безвозвратно после его срока; если карантин выключен в настройках, они удалятся навсегда сразу. Облачные копии (Steam Cloud, Epic, GOG, Ubisoft, Xbox) этой операцией не затрагиваются и могут вернуть данные при следующей установке, но это не гарантировано.</value>
   </data>

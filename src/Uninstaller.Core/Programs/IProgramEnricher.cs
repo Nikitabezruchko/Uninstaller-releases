@@ -29,3 +29,9 @@ public interface IProgramEnricher
 
     Task EnrichAsync(CatalogSnapshot current, IPatchSink sink, CancellationToken ct);
 }
+
+/// <summary>An enricher that keeps results between runs.</summary>
+internal interface IResettableEnricher
+{
+    void Reset();
+}

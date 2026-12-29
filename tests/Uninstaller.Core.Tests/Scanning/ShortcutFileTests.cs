@@ -6,6 +6,45 @@ namespace Uninstaller.Core.Tests.Scanning;
 /// <summary>F-035 FR-2: the .lnk parser on damaged and unusual input (S-17: bytes only). Any doubt gives null, never an exception.</summary>
 public sealed class ShortcutFileTests
 {
+    [Fact] // P-96
+    public void AppUserModelId_IsReadFromThePropertyStore_AndOnlyFromAWholeFile()
+    {
+        var bytes = ShortcutBytes.Build(@"C:\Apps\a.exe", appIds: "app.zorbix.viewer");
+
+        Assert.Equal("app.zorbix.viewer", ShortcutFile.ReadAppUserModelId(bytes));
+        Assert.Null(ShortcutFile.ReadAppUserModelId(ShortcutBytes.Build(@"C:\Apps\a.exe")));
+        for (var length = 0; length < bytes.Length; length++)
+        {
+            Assert.Null(ShortcutFile.ReadAppUserModelId(bytes.AsSpan(0, length)));
+        }
+    }
+
+    [Fact] // P-96: Inno Setup stores the ID as VT_BSTR (length in bytes)
+    public void AppUserModelId_BinaryString_IsReadToo()
+    {
+        var bytes = ShortcutBytes.Build(@"C:\Apps\a.exe", appIds: "app.zorbix.viewer");
+        var type = bytes.AsSpan().IndexOf(new byte[] { 5, 0, 0, 0, 0, 0x1F, 0, 0, 0 }) + 5;
+        bytes[type] = 0x08;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 4), (uint)(("app.zorbix.viewer".Length + 1) * 2));
+
+        Assert.Equal("app.zorbix.viewer", ShortcutFile.ReadAppUserModelId(bytes));
+    }
+
+    [Theory] // R1-2: a .lnk which is no shortcut is not "a shortcut without an ID"
+    [InlineData(0)]
+    [InlineData(20)]
+    [InlineData(100)]
+    public void AppUserModelId_NotAShortcut_IsNotUnderstood(int length)
+    {
+        Assert.False(ShortcutFile.TryReadAppUserModelId(new byte[length], out _));
+    }
+
+    [Fact] // P-96: two different values - the file is not understood
+    public void AppUserModelId_TwoDifferentValues_ProveNothing()
+    {
+        Assert.Null(ShortcutFile.ReadAppUserModelId(ShortcutBytes.Build(@"C:\Apps\a.exe", appIds: ["app.one", "app.two"])));
+    }
+
     private const string Path = @"C:\Program Files\Zorbix\zorbix.exe";
 
     // Layout of ShortcutBytes: header 76, ID list 2 + 4, LinkInfo from 82.

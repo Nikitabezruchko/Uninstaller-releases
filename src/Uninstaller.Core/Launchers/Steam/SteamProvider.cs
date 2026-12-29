@@ -32,6 +32,8 @@ public sealed partial class SteamProvider(IRegistry registry, IFileSystem files,
     private static readonly FrozenSet<string> ServiceAppIds =
         new[] { "1007", "228980", "1070560", "1391110", "1628350", "1493710", "2180100" }.ToFrozenSet(StringComparer.Ordinal);
 
+    public static bool IsServiceApp(string appId) => ServiceAppIds.Contains(appId);
+
     private static readonly string[] ServiceNamePrefixes = ["Steamworks Common Redistributables", "Steam Linux Runtime"];
 
     private readonly object _scanGate = new();

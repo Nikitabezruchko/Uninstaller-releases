@@ -81,6 +81,9 @@ public sealed record RemovalAction(Finding Finding, FindingTarget Target, FileOb
 {
     internal Func<bool>? ValidateTree { get; init; }
 
+    /// <summary>P-96: data kept with the quarantine items of this target (<see cref="Scanning.AppUserModelFolder.Mark"/>).</summary>
+    internal IReadOnlyDictionary<string, string>? ItemData { get; init; }
+
     internal Func<RegistrySnapshot, bool>? ValidateSnapshot { get; init; }
 
     /// <summary>F-050: the fresh index of the run and the S-06 resolver — the handler of services repeats the ownership checks on every read.</summary>

@@ -78,6 +78,168 @@ internal static class ShortcutFile
         return result;
     }
 
+    private const uint PropertyStoreBlock = 0xA0000009;
+    private const uint PropertyStorageVersion = 0x53505331; // "1SPS"
+    private const uint AppUserModelIdProperty = 5;
+    private const ushort UnicodeString = 0x1F; // VT_LPWSTR
+    private const ushort BinaryString = 0x08; // VT_BSTR (Inno Setup)
+    private static readonly Guid AppUserModelFormat = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+
+    /// <summary>P-96: System.AppUserModel.ID from the property store of the extra data (MS-SHLLINK 2.5.7, MS-PROPSTORE), or null.</summary>
+    public static string? ReadAppUserModelId(ReadOnlySpan<byte> bytes) => TryReadAppUserModelId(bytes, out var id) ? id : null;
+
+    /// <summary>False - the shortcut is not understood (any overrun, an unfinished structure, a value of another type, two different
+    /// values, or no shortcut header at all): it may carry any ID. True with a null <paramref name="id"/> - it carries none.</summary>
+    public static bool TryReadAppUserModelId(ReadOnlySpan<byte> bytes, out string? id)
+    {
+        id = null;
+        if (bytes.Length < HeaderSize || BinaryPrimitives.ReadUInt32LittleEndian(bytes) != HeaderSize || !bytes.Slice(4, 16).SequenceEqual(Clsid))
+        {
+            return false;
+        }
+
+        var flags = BinaryPrimitives.ReadUInt32LittleEndian(bytes[20..]);
+        var rest = bytes[HeaderSize..];
+        if ((flags & HasLinkTargetIdList) != 0
+            && (rest.Length < 2 || !Skip(ref rest, 2L + BinaryPrimitives.ReadUInt16LittleEndian(rest))))
+        {
+            return false;
+        }
+
+        if ((flags & HasLinkInfo) != 0 && (rest.Length < 4 || !Skip(ref rest, BinaryPrimitives.ReadUInt32LittleEndian(rest))))
+        {
+            return false;
+        }
+
+        var width = (flags & 0x80) != 0 ? 2 : 1;
+        for (uint flag = 4; flag <= 0x40; flag <<= 1) // StringData
+        {
+            if ((flags & flag) != 0
+                && (rest.Length < 2 || !Skip(ref rest, 2L + (BinaryPrimitives.ReadUInt16LittleEndian(rest) * width))))
+            {
+                return false;
+            }
+        }
+
+        string? found = null;
+        while (rest.Length >= 4)
+        {
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(rest);
+            if (size < 4)
+            {
+                id = found; // the terminal block
+                return true;
+            }
+
+            if (size < 8 || size > rest.Length)
+            {
+                return false;
+            }
+
+            if (BinaryPrimitives.ReadUInt32LittleEndian(rest[4..]) == PropertyStoreBlock && !ReadStore(rest[8..(int)size], ref found))
+            {
+                return false;
+            }
+
+            rest = rest[(int)size..];
+        }
+
+        return found is null; // no terminal block: an ID read so far is not trusted
+    }
+
+    private static bool Skip(ref ReadOnlySpan<byte> rest, long count)
+    {
+        if (count < 0 || count > rest.Length)
+        {
+            return false;
+        }
+
+        rest = rest[(int)count..];
+        return true;
+    }
+
+    private static bool ReadStore(ReadOnlySpan<byte> store, ref string? found)
+    {
+        while (store.Length >= 4)
+        {
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(store);
+            if (size == 0)
+            {
+                return true;
+            }
+
+            if (size < 24 || size > store.Length || BinaryPrimitives.ReadUInt32LittleEndian(store[4..]) != PropertyStorageVersion)
+            {
+                return false;
+            }
+
+            if (new Guid(store.Slice(8, 16)) == AppUserModelFormat && !ReadValues(store[24..(int)size], ref found))
+            {
+                return false;
+            }
+
+            store = store[(int)size..];
+        }
+
+        return false;
+    }
+
+    private static bool ReadValues(ReadOnlySpan<byte> values, ref string? found)
+    {
+        while (values.Length >= 4)
+        {
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(values);
+            if (size == 0)
+            {
+                return true;
+            }
+
+            if (size < 9 || size > values.Length)
+            {
+                return false;
+            }
+
+            var value = values[..(int)size];
+            if (BinaryPrimitives.ReadUInt32LittleEndian(value[4..]) == AppUserModelIdProperty)
+            {
+                // size, id, reserved byte, type, padding, length with the terminator (characters; bytes for BSTR), UTF-16.
+                if (size < 17)
+                {
+                    return false;
+                }
+
+                var type = BinaryPrimitives.ReadUInt16LittleEndian(value[9..]);
+                long length = BinaryPrimitives.ReadUInt32LittleEndian(value[13..]);
+                if (type == UnicodeString)
+                {
+                    length *= 2;
+                }
+                else if (type != BinaryString)
+                {
+                    return false;
+                }
+
+                if (length < 4 || length % 2 != 0 || length > size - 17
+                    || BinaryPrimitives.ReadUInt16LittleEndian(value[(int)(15 + length)..]) != 0)
+                {
+                    return false;
+                }
+
+                var text = Encoding.Unicode.GetString(value.Slice(17, (int)length - 2));
+                if (text.Contains('\0', StringComparison.Ordinal) || (found is not null && found != text))
+                {
+                    return false;
+                }
+
+                found = text;
+            }
+
+            values = values[(int)size..];
+        }
+
+        return false;
+    }
+
     public static string? ReadTarget(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length < HeaderSize || BinaryPrimitives.ReadUInt32LittleEndian(bytes) != HeaderSize || !bytes.Slice(4, 16).SequenceEqual(Clsid))

@@ -385,6 +385,9 @@
   <data name="Evidence.UserConfigFolder" xml:space="preserve">
     <value>Ordner mit Einstellungen und Daten in Ihrem Profil: kann eigene Dateien enthalten</value>
   </data>
+  <data name="Evidence.AppUserModelIdFolder" xml:space="preserve">
+    <value>Ordner heißt wie die Kennung des Programms in seiner Verknüpfung</value>
+  </data>
   <data name="Results.Saves.Warning" xml:space="preserve">
     <value>Spielstände kommen in die Quarantäne und werden nach Ablauf der Aufbewahrungsfrist endgültig gelöscht; ist die Quarantäne in den Einstellungen ausgeschaltet, werden sie sofort endgültig gelöscht. Cloud-Kopien (Steam Cloud, Epic, GOG, Ubisoft, Xbox) sind nicht betroffen und können die Daten bei der nächsten Installation wiederherstellen, garantiert ist das aber nicht.</value>
   </data>

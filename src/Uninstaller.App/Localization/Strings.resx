@@ -385,6 +385,9 @@
   <data name="Evidence.UserConfigFolder" xml:space="preserve">
     <value>Settings and data folder in your profile: may hold your own files</value>
   </data>
+  <data name="Evidence.AppUserModelIdFolder" xml:space="preserve">
+    <value>Folder named as the program's identifier on its shortcut</value>
+  </data>
   <data name="Results.Saves.Warning" xml:space="preserve">
     <value>Saves are moved to quarantine and deleted permanently after its retention period; if the quarantine is switched off in the settings, they are deleted permanently at once. Cloud copies (Steam Cloud, Epic, GOG, Ubisoft, Xbox) are not affected and may restore the data on the next install, but this is not guaranteed.</value>
   </data>

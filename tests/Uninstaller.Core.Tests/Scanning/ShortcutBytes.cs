@@ -9,7 +9,9 @@ internal static class ShortcutBytes
 
     /// <param name="target">Stored local path; null — a shortcut without LinkInfo (target unknown).</param>
     /// <param name="trailing">Text appended after the structure (stands for icon, arguments, name): must never matter.</param>
-    public static byte[] Build(string? target, string trailing = "", bool unicodeOnly = false, uint extraFlags = 0, string? ansiTarget = null)
+    /// <param name="appIds">System.AppUserModel.ID values of a property store block (MS-PROPSTORE), one storage each.</param>
+    public static byte[] Build(string? target, string trailing = "", bool unicodeOnly = false, uint extraFlags = 0, string? ansiTarget = null,
+        params string[] appIds)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -47,7 +49,37 @@ internal static class ShortcutBytes
             writer.Write((ushort)0);
         }
 
+        if (appIds.Length > 0)
+        {
+            var storages = appIds.Select(Storage).ToList();
+            writer.Write(8 + storages.Sum(s => s.Length) + 4);
+            writer.Write(0xA0000009);
+            storages.ForEach(writer.Write);
+            writer.Write(0); // end of the store
+            writer.Write(0); // terminal block
+        }
+
         writer.Write(Encoding.Unicode.GetBytes(trailing));
+        return stream.ToArray();
+    }
+
+    private static byte[] Storage(string appId)
+    {
+        var text = Encoding.Unicode.GetBytes(appId + "\0");
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        var value = 17 + text.Length;
+        writer.Write(24 + value + 4);
+        writer.Write(0x53505331);
+        writer.Write(new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3").ToByteArray());
+        writer.Write(value);
+        writer.Write(5u);
+        writer.Write((byte)0);
+        writer.Write((ushort)0x1F);
+        writer.Write((ushort)0);
+        writer.Write(text.Length / 2);
+        writer.Write(text);
+        writer.Write(0);
         return stream.ToArray();
     }
 }

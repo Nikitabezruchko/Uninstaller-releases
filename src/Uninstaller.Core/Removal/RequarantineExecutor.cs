@@ -120,7 +120,9 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
                 return new(results, false, refusal);
             }
 
-            var run = new Run(index, new SafetyContext { Index = index }, new OwnershipResolver(index, []), header.Info.Program, token);
+            var run = new Run(index, new SafetyContext { Index = index }, new OwnershipResolver(index, []), header.Info.Program,
+                [.. all.Where(i => i.State == QuarantineItemState.Restored)], token);
+            ProveMarkedFolders(run, work); // before the first move: the folders of the program are judged as they were found
             session = RemovalJournal.OpenQuarantineOnly(_store, header.Info.Program, header.Info.IsAdditionalTarget);
             if (!await JournalAsync(JournalActionKind.RemovalStarted, session, run, null, null, request.OperationId))
             {
@@ -435,7 +437,8 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
 
     /// <summary>Null - nothing speaks against it: the guard, no installed program owns the target or a path it names (S-05), none claims
     /// it even by one word (S-06).</summary>
-    private string? Judge(Run run, FindingTarget target, IReadOnlyList<NormalizedPath> references, bool link = false)
+    private string? Judge(Run run, FindingTarget target, IReadOnlyList<NormalizedPath> references, bool link = false,
+        bool namesOwnExe = false, NormalizedPath? ownFolder = null)
     {
         var verdict = _store.Guard.Recheck(target, run.Context);
         if (!verdict.IsAllowed)
@@ -460,18 +463,22 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
         }
 
         // Low: the confidence of the original finding is not stored, so every conflict counts.
-        if (!run.Resolver.FindConflicts(target, Confidence.Low, references).IsEmpty)
+        // P-96: strictly inside the program's AppUserModelID folder one shared word does not count, as in the search (BUG-036-06).
+        var conflicts = run.Resolver.FindConflicts(target, Confidence.Low, references);
+        if (!conflicts.IsEmpty && !(target is FileSystemTarget inside && ownFolder is not null && inside.Path.IsDescendantOf(ownFolder)
+            && SharedWordsOnly(inside.Path.Name, conflicts)))
         {
             return "S-06";
         }
 
-        return AncestorsClaimed(run, target) ? "S-06" : null;
+        return AncestorsClaimed(run, target, namesOwnExe) ? "S-06" : null;
     }
 
     /// <summary>A folder or key above the target carries the exact name (or code) of an installed program, or the name of its
     /// publisher: the target is in data that program may use. The publisher does not count when the way from that folder down to the
-    /// target passes a name that is exactly the record's program ("Vendor\Vendor App\..." is its own).</summary>
-    private static bool AncestorsClaimed(Run run, FindingTarget target)
+    /// target passes a name that is exactly the record's program ("Vendor\Vendor App\..." is its own) or the value names the
+    /// program's own exe (P-95: the keys above such a list are Windows' own, "Microsoft" on the way says nothing).</summary>
+    private static bool AncestorsClaimed(Run run, FindingTarget target, bool namesOwnExe)
     {
         var own = NameProfile.Create(run.Program.Name, run.Program.Publisher, []);
         bool Own(string name, NameSubject subject) => own.Match(name, subject).Kind == NameMatchKind.ExactProgramName;
@@ -498,7 +505,7 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
 
         var value = target as RegistryValueTarget;
         var key = target is RegistryKeyTarget k ? k.Key.Parent : value?.Key;
-        var below = value is not null ? Own(value.ValueName, NameSubject.RegistryKey)
+        var below = value is not null ? namesOwnExe || Own(value.ValueName, NameSubject.RegistryKey)
             : target is RegistryKeyTarget whole && Own(whole.Key.Name, NameSubject.RegistryKey);
         for (; key is not null && !key.IsHiveRoot; key = key.Parent)
         {
@@ -541,18 +548,27 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
             return Skip("UnsupportedVolume");
         }
 
-        if (Judge(run, target, link ? [] : ShortcutReferences(target.Path, entry), link) is { } refusal)
+        // P-96: a restored object of the folder of the program's AppUserModelID goes only while the whole proof still holds.
+        var marked = MarkOf(run, item, target);
+        if (AppUserModelFolder.HasMark(item.Data) && (marked is null || !run.Proven.GetValueOrDefault(marked.Folder)))
+        {
+            return Skip("S-06");
+        }
+
+        var own = marked?.Folder;
+        if (Judge(run, target, link ? [] : ShortcutReferences(target.Path, entry), link, ownFolder: own) is { } refusal)
         {
             return Skip(refusal);
         }
 
-        if (item.Kind == QuarantineItemKind.Directory && ContentRefusal(run, target.Path) is { } inside)
+        if (item.Kind == QuarantineItemKind.Directory && ContentRefusal(run, target.Path, own) is { } inside)
         {
             return Skip(inside);
         }
 
         var size = item.Kind == QuarantineItemKind.File ? entry.Length : link ? 0 : item.SizeBytes;
-        var result = session.MoveChecked(path, item.Kind, size, identity, () => RestoreProof.Capture(Files, path) == proof);
+        var result = session.MoveChecked(path, item.Kind, size, identity, () => RestoreProof.Capture(Files, path) == proof,
+            AppUserModelFolder.MarkOf(item.Data));
         if (result.Status == FileMoveStatus.Moved)
         {
             return new(RemovalStatus.Quarantined, Stop: result.StopOperation);
@@ -580,7 +596,7 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
 
     /// <summary>Everything inside a folder is judged as the search judges contents: guard, foreign roots, names. Inside a folder named
     /// exactly after the program one shared word does not give an element away (BUG-036-06).</summary>
-    private string? ContentRefusal(Run run, NormalizedPath root)
+    private string? ContentRefusal(Run run, NormalizedPath root, NormalizedPath? ownFolder)
     {
         if (run.Index.GetProgramsWithRootsBelow(root).Count > 0)
         {
@@ -588,7 +604,7 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
         }
 
         var own = NameProfile.Create(run.Program.Name, run.Program.Publisher, []).Match(root.Name, NameSubject.Directory).Kind
-            == NameMatchKind.ExactProgramName;
+            == NameMatchKind.ExactProgramName || ownFolder is not null; // the object is that folder or inside it
         var pending = new Stack<string>();
         pending.Push(root.Value);
         while (pending.TryPop(out var folder))
@@ -615,8 +631,7 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
                 }
 
                 var conflicts = run.Resolver.FindConflicts(target, Confidence.High, references);
-                if (!conflicts.IsEmpty && !(own && conflicts.All(c => c.Evidence.All(e => e.Kind == EvidenceKind.NameToken)
-                    && !OwnedFolderContent.CarriesFullName(path.Name, c.DisplayName))))
+                if (!conflicts.IsEmpty && !(own && SharedWordsOnly(path.Name, conflicts)))
                 {
                     return "S-06";
                 }
@@ -629,6 +644,46 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
         }
 
         return null;
+    }
+
+    private static bool SharedWordsOnly(string name, IEnumerable<ConflictingProgram> conflicts) =>
+        conflicts.All(c => c.Evidence.All(e => e.Kind == EvidenceKind.NameToken) && !OwnedFolderContent.CarriesFullName(name, c.DisplayName));
+
+    private AppUserModelFolder.Proof? MarkOf(Run run, QuarantineItem item, FileSystemTarget target) => AppUserModelFolder.Marked(
+        item.Data, target.Path, NameProfile.Create(run.Program.Name, run.Program.Publisher, []), Environment, _normalizer);
+
+    private void ProveMarkedFolders(Run run, List<(QuarantineItem Item, FindingTarget? Target)> work)
+    {
+        Dictionary<NormalizedPath, bool>? unchanged = null;
+        HashSet<string>? folders = null;
+        bool OnlyRestored(NormalizedPath root)
+        {
+            unchanged ??= Unchanged(run.Restored, run.Token);
+            folders ??= run.Restored.Where(i => i.Kind == QuarantineItemKind.Directory)
+                .Select(i => i.ActualPath ?? i.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return unchanged.Any(u => u.Value && root.IsSameOrDescendantOf(u.Key)) || HoldsOnly(root.Value, unchanged, folders, run.Token);
+        }
+
+        foreach (var (item, target) in work)
+        {
+            if (target is not FileSystemTarget file || MarkOf(run, item, file) is not { } proof || run.Proven.ContainsKey(proof.Folder))
+            {
+                continue;
+            }
+
+            try
+            {
+                run.Proven[proof.Folder] = AppUserModelFolder.StillProven(run.Index, run.Resolver, run.Program, proof, OnlyRestored,
+                    Environment, Files, _normalizer, _log);
+            }
+#pragma warning disable CA1031 // Any doubt keeps the objects (S-14).
+            catch (Exception e) when (e is not OperationCanceledException)
+#pragma warning restore CA1031
+            {
+                _log.LogError(e, "Requarantine: {Folder} cannot be checked; it stays.", proof.Folder);
+                run.Proven[proof.Folder] = false;
+            }
+        }
     }
 
     // ---- registry ----
@@ -722,7 +777,8 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
             target = reset!;
         }
 
-        if (Judge(run, target, references) is { } refusal)
+        var namesOwnExe = item.ValueName is { } listed && NamesOwnExe(run, key, listed);
+        if (Judge(run, target, references, namesOwnExe: namesOwnExe) is { } refusal)
         {
             return Skip(refusal);
         }
@@ -775,6 +831,34 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
             _ when result.Error == RegistryQuarantineError.ObjectChanged => new(RemovalStatus.Skipped, "ObjectChanged", result.StopOperation),
             _ => new(RemovalStatus.Failed, result.IoError?.ToString() ?? result.Error?.ToString() ?? "CheckFailed", result.StopOperation),
         };
+    }
+
+    /// <summary>P-95: a value of a Windows list named after an exe (MuiCache, SharedDLLs) proves its owner by itself while that
+    /// exe is gone, or is the very one this record restored and it has not changed. Anything else there proves nothing. Whether an
+    /// installed program has a claim to the exe is judged as for any target (S-05, S-06).</summary>
+    private bool NamesOwnExe(Run run, RegistryPath key, string valueName)
+    {
+        if (SharedRegistryLocations.PathFromName(key, valueName, _normalizer) is not { } exe
+            || !exe.Value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            || VolumePolicy.Resolve(Environment, exe.RootValue) is null
+            || !ScanChecks.LinkFree(Files, exe, _log, "requarantine"))
+        {
+            return false;
+        }
+
+        if (Files.GetQuarantineSource(exe.Value) is null)
+        {
+            return true;
+        }
+
+        // Read right here, for every value (S-14). Only what covers the exe: itself, the folders above it and, so that a folder
+        // can be compared without them, the objects inside those folders.
+        var restored = run.Restored.Select(i => (Item: i, Path: PathNormalizer.RestorePath(i.ActualPath ?? i.Source))).ToList();
+        var above = restored.Where(r => r.Item.Kind == QuarantineItemKind.Directory && r.Path is not null && exe.IsSameOrDescendantOf(r.Path))
+            .Select(r => r.Path!).ToList();
+        var related = restored.Where(r => r.Path is not null && (r.Path == exe || above.Any(r.Path.IsSameOrDescendantOf)))
+            .Select(r => r.Item).ToList();
+        return Unchanged(related, run.Token).Any(u => u.Value ? exe.IsSameOrDescendantOf(u.Key) : u.Key == exe);
     }
 
     // ---- services, tasks, firewall rules ----
@@ -997,8 +1081,11 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
     private sealed record Outcome(RemovalStatus Status, string? Reason = null, bool Stop = false);
 
     private sealed record Run(ForeignInstallIndex Index, SafetyContext Context, OwnershipResolver Resolver, QuarantineProgram Program,
-        CancellationToken Token)
+        List<QuarantineItem> Restored, CancellationToken Token)
     {
+        /// <summary>P-96: per marked folder, whether its proof still holds.</summary>
+        public Dictionary<NormalizedPath, bool> Proven { get; } = [];
+
         /// <summary>F-034: the startup sources moved by this run.</summary>
         public HashSet<string> MovedSources { get; } = new(StringComparer.Ordinal);
     }

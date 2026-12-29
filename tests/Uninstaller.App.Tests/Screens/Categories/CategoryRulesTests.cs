@@ -149,6 +149,23 @@ public sealed class CategoryRulesTests
         Assert.Equal(!component, CategoryRules.Matches(program, ProgramCategory.Apps, Off));
     }
 
+    [Theory]
+    [InlineData("EpicGames-Dory", "\"C:\\E\\EpicGamesLauncher.exe\" \"com.epicgames.launcher://apps/ns:item:Dory?action=uninstall\"", true)]
+    [InlineData("Steam App 10", "\"C:\\S\\steam.exe\" steam://uninstall/10", true)]
+    [InlineData("Steam App 228980", "\"C:\\S\\steam.exe\" steam://uninstall/228980", false)]
+    [InlineData("EpicGames-UE_5.4", "\"C:\\E\\EpicGamesLauncher.exe\" \"com.epicgames.launcher://apps/ns:item:UE_5.4?action=uninstall\"", false)]
+    [InlineData("EpicGames-Fake", "C:\\Fake\\uninstall.exe", false)]
+    [InlineData("Alpha", "\"C:\\S\\steam.exe\" steam://uninstall/10", false)]
+    public void AStoreEntryOfAGame_IsInGamesNotInApps_P97(string keyName, string uninstall, bool game)
+    {
+        var program = P("x", "X");
+        program = program with { Data = program.Data with { KeyName = keyName, UninstallString = new RegText(uninstall, false) } };
+
+        Assert.Equal(game, CategoryRules.Matches(program, ProgramCategory.Games, Off));
+        Assert.Equal(!game, CategoryRules.Matches(program, ProgramCategory.Apps, Off));
+        Assert.Equal(game ? 1 : 0, CategoryRules.Count([program], Off)[(int)ProgramCategory.Games]);
+    }
+
     [Fact]
     public void Count_AgreesWithMatches_ForEveryCategory()
     {

@@ -78,6 +78,11 @@ public sealed class PendingRebootQuarantine(IPendingFileRenames renames, Pending
         }
 
         var data = PendingMarker.Create(boot, identity);
+        foreach (var (key, value) in action.ItemData ?? new Dictionary<string, string>())
+        {
+            data[key] = value;
+        }
+
         if (eraseAfterReboot)
         {
             data[PendingMarker.Erase] = "1";

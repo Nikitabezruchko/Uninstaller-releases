@@ -385,6 +385,9 @@
   <data name="Evidence.UserConfigFolder" xml:space="preserve">
     <value>Dossier de paramètres et de données de votre profil : peut contenir vos propres fichiers</value>
   </data>
+  <data name="Evidence.AppUserModelIdFolder" xml:space="preserve">
+    <value>Dossier portant le même nom que l'identifiant du programme dans son raccourci</value>
+  </data>
   <data name="Results.Saves.Warning" xml:space="preserve">
     <value>Les sauvegardes vont en quarantaine et sont supprimées définitivement après la durée de conservation ; si la quarantaine est désactivée dans les paramètres, elles sont supprimées définitivement tout de suite. Les copies dans le cloud (Steam Cloud, Epic, GOG, Ubisoft, Xbox) ne sont pas touchées et peuvent restaurer les données à la prochaine installation, mais ce n'est pas garanti.</value>
   </data>

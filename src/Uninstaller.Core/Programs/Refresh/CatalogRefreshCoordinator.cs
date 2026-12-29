@@ -136,6 +136,7 @@ public sealed class CatalogRefreshCoordinator(
             }
 
             accepted = true;
+            catalog.ForgetMeasurements();
             Request(null);
         });
         return accepted;

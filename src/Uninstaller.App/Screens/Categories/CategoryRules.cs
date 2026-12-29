@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Uninstaller.Core.Launchers.Steam;
 using Uninstaller.Core.Programs;
 
 namespace Uninstaller.App.Screens.Categories;
@@ -41,7 +42,7 @@ public static class CategoryRules
             ProgramCategory.Apps => IsApplication(program),
             ProgramCategory.New => context.NewPrograms?.Contains(program.Id) == true,
             ProgramCategory.Large => data.SizeState != SizeState.Calculating && data.SizeBytes is { } size && size >= LargeBytes,
-            ProgramCategory.Games => (traits & ProgramTraits.Game) != 0,
+            ProgramCategory.Games => IsGame(program),
             ProgramCategory.Store => data.InstallerType == InstallerType.Store || program.SourceId == "store",
             ProgramCategory.Broken => (traits & ProgramTraits.Broken) != 0,
             _ => false,
@@ -92,7 +93,7 @@ public static class CategoryRules
                 counts[(int)ProgramCategory.Large]++;
             }
 
-            if ((traits & ProgramTraits.Game) != 0)
+            if (IsGame(program))
             {
                 counts[(int)ProgramCategory.Games]++;
             }
@@ -125,9 +126,32 @@ public static class CategoryRules
 
     /// <summary>Of the programs in "All": not a game, system, hidden or broken one, and not a driver or a runtime (P-78).</summary>
     private static bool IsApplication(InstalledProgram program) =>
-        (program.Traits & (ProgramTraits.System | ProgramTraits.Hidden | ProgramTraits.Broken | ProgramTraits.Game | ProgramTraits.AntiCheat)) == 0
+        (program.Traits & (ProgramTraits.System | ProgramTraits.Hidden | ProgramTraits.Broken | ProgramTraits.AntiCheat)) == 0
+        && !IsGame(program)
         && program.Data.LauncherRole != LauncherRole.Game
         && !ComponentRules.IsComponent(program);
+
+    /// <summary>The Game trait, or the Uninstall entry a game store wrote for what it installed. The second is for the list only: it gives
+    /// no trait, so neither the leftover search nor the removal changes. Unreal Engine of the Epic store is a tool.</summary>
+    private static bool IsGame(InstalledProgram program)
+    {
+        if ((program.Traits & ProgramTraits.Game) != 0)
+        {
+            return true;
+        }
+
+        var data = program.Data;
+        if (data.LauncherRole != LauncherRole.None || data.KeyName is not { } key || data.UninstallString?.Value is not { } command)
+        {
+            return false;
+        }
+
+        const string steamKey = "Steam App ";
+        return key.StartsWith(steamKey, StringComparison.OrdinalIgnoreCase)
+            ? !SteamProvider.IsServiceApp(key[steamKey.Length..]) && command.Contains("steam://uninstall/", StringComparison.OrdinalIgnoreCase)
+            : key.StartsWith("EpicGames-", StringComparison.OrdinalIgnoreCase) && !key.StartsWith("EpicGames-UE_", StringComparison.OrdinalIgnoreCase)
+                && command.Contains("com.epicgames.launcher://apps/", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool IsInAll(ProgramTraits traits, bool showSystem) =>
         (traits & ProgramTraits.Hidden) == 0 && (showSystem || (traits & ProgramTraits.System) == 0);

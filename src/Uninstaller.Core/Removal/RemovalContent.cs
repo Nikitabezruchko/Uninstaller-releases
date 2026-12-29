@@ -143,6 +143,13 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
             return Skip("CheckFailed");
         }
 
+        // P-96, S-14: the folder of the program's AppUserModelID is judged again - a program or a shortcut that appeared since keeps it.
+        var mark = AppUserModelMark(finding, out var claimed);
+        if (claimed)
+        {
+            return Skip("S-06");
+        }
+
         var mode = child ? ContentMode.IfEmpty : finding.Contents?.Mode;
         var (refusal, observed) = allowed switch
         {
@@ -164,7 +171,7 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
             return Skip("S-06");
         }
 
-        var action = new RemovalAction(finding, allowed, before, observed.Kind, observed.Size);
+        var action = new RemovalAction(finding, allowed, before, observed.Kind, observed.Size) { ItemData = mark };
         if (allowed is ServiceTarget or ScheduledTaskTarget or FirewallRuleTarget)
         {
             // F-050/F-051/F-052: a service, a task or a firewall rule is read and checked by its handler on EVERY fresh read (S-03, S-05, S-06, S-14); it gets the fresh index.
@@ -180,6 +187,38 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         return observed.Kind is QuarantineItemKind.Directory or QuarantineItemKind.RegistryKey
             ? ContentsCheck(finding, action, mode, child)
             : new(action with { ValidateSnapshot = observed.Snapshot is null ? null : observed.Snapshot.ContentEquals }, null);
+    }
+
+    private readonly Dictionary<Finding, (IReadOnlyDictionary<string, string>? Mark, bool Claimed)> _appUserModel =
+        new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The data for "remove again" of a finding proven by an AppUserModelID; <paramref name="claimed"/> - somebody else
+    /// may use the folder now. Read once per finding and run.</summary>
+    private IReadOnlyDictionary<string, string>? AppUserModelMark(Finding finding, out bool claimed)
+    {
+        claimed = false;
+        if (finding.Target is not FileSystemTarget { IsDirectory: true } folder
+            || !finding.Evidence.Any(e => e.Kind == EvidenceKind.AppUserModelIdFolder))
+        {
+            return null;
+        }
+
+        if (!_appUserModel.TryGetValue(finding, out var known))
+        {
+            // Every condition of the search again, on the index of this run.
+            var partial = new PartialNameRule(index);
+            var exe = finding.Evidence.Where(e => e.Kind == EvidenceKind.AppUserModelIdFolder)
+                .Select(e => e.Data.TryGetValue(EvidenceDataKeys.ShortcutTarget, out var target) ? PathNormalizer.RestorePath(target) : null)
+                .OfType<NormalizedPath>()
+                .FirstOrDefault(e => AppUserModelFolder.Holds(index, finding.Owner, e, folder.Path, partial, environment, files, normalizer, log));
+            var roots = index.GetTargetRoots(finding.Owner).Where(r => r.Trust == RootTrust.Full).Select(r => r.Root.Path).ToList();
+            known = exe is null ? (null, true)
+                : (AppUserModelFolder.Mark(new(folder.Path, roots, exe, finding.Owner.Anchors.Name.CleanPublisher)), false);
+            _appUserModel[finding] = known;
+        }
+
+        claimed = known.Claimed;
+        return known.Mark;
     }
 
     private bool IsShared(NormalizedPath file) => guard.FindSharedUse(file, _context, isRecheck: true) is not null;

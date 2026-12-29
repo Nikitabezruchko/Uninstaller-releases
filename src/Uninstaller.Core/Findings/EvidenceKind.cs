@@ -147,6 +147,12 @@ public enum EvidenceKind
     /// Low, so never ticked. Data: <see cref="EvidenceDataKeys.Name"/>.</summary>
     [EvidenceCategory(EvidenceCategory.WeakMatch)]
     UserConfigFolder,
+
+    /// <summary>F-029 FR-1d (P-96): the folder of %LocalAppData% / %AppData% named exactly as the AppUserModelID of a shortcut (read before
+    /// the uninstall) to an exe inside the program's fully trusted root. Data: <see cref="EvidenceDataKeys.Name"/>,
+    /// <see cref="EvidenceDataKeys.ShortcutTarget"/>.</summary>
+    [EvidenceCategory(EvidenceCategory.ExactNameStandardLocation)]
+    AppUserModelIdFolder,
 }
 
 /// <summary>Category and confidence cap of evidence codes (S-01). Built once by reflection.</summary>

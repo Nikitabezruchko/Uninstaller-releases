@@ -51,15 +51,16 @@ public sealed class FileLeftoverProvider(
 
         var locations = StandardLocations.Create(environment, normalizer, log);
         var result = new List<Candidate>();
+        var folders = new SubfolderListing(fileSystem, normalizer, index, log, Id);
+        var partial = new PartialNameRule(index);
         foreach (var target in context.ScannedTargets)
         {
             ct.ThrowIfCancellationRequested();
             AddRoots(target, index, locations, result);
             AddUpdaterCache(target, index, result);
+            AddAppUserModelFolders(target, index, partial, result);
         }
 
-        var folders = new SubfolderListing(fileSystem, normalizer, index, log, Id);
-        var partial = new PartialNameRule(index);
         foreach (var location in locations.WithPublishers)
         {
             ScanLocation(location, withPublishers: true, context, partial, locations, folders, result, ct);
@@ -229,6 +230,34 @@ public sealed class FileLeftoverProvider(
             var evidence = new Evidence(kind, Confidence.Medium, target.Program, path.Value.Value,
                 [new(EvidenceDataKeys.Name, folder), new(EvidenceDataKeys.Root, root)], coversContents: true);
             result.Add(new Candidate(new FileSystemTarget(path.Value, IsDirectory: true), FindingGroup.Files, [evidence]));
+        }
+    }
+
+    /// <summary>FR-1d (P-96): a direct child of %LocalAppData% / %AppData% named exactly as the AppUserModelID which a shortcut to an
+    /// exe inside a Full root carried before the uninstall. Medium: ticked, and S-06 stays in force for the folder itself.</summary>
+    private void AddAppUserModelFolders(RemovalTarget target, ForeignInstallIndex index, PartialNameRule partial, List<Candidate> result)
+    {
+        var proofs = target.Anchors.Extra.Select(AppUserModelShortcut.TryParse).OfType<AppUserModelShortcut>().ToList();
+        var added = new HashSet<NormalizedPath>();
+        foreach (var proof in proofs)
+        {
+            foreach (var known in new[] { KnownFolder.LocalAppData, KnownFolder.RoamingAppData })
+            {
+                if (PathNormalizer.RestorePath(proof.Target) is not { } exe
+                    || !AppUserModelFolder.IsId(proof.Id)
+                    || environment.GetKnownFolder(known) is not { Length: > 0 } location
+                    || normalizer.Normalize($@"{location.TrimEnd('\\')}\{proof.Id}", PathInputKind.Literal) is not { IsSuccess: true } path
+                    || Entry(path.Value) is not { IsDirectory: true, IsReparsePoint: false }
+                    || !AppUserModelFolder.Holds(index, target, exe, path.Value, partial, environment, fileSystem, normalizer, log)
+                    || !added.Add(path.Value))
+                {
+                    continue;
+                }
+
+                var evidence = new Evidence(EvidenceKind.AppUserModelIdFolder, Confidence.Medium, target.Program, path.Value.Value,
+                    [new(EvidenceDataKeys.Name, proof.Id), new(EvidenceDataKeys.ShortcutTarget, proof.Target)], coversContents: true);
+                result.Add(new Candidate(new FileSystemTarget(path.Value, IsDirectory: true), FindingGroup.Files, [evidence]));
+            }
         }
     }
 

@@ -385,6 +385,9 @@
   <data name="Evidence.UserConfigFolder" xml:space="preserve">
     <value>Carpeta de ajustes y datos de su perfil: puede contener archivos propios</value>
   </data>
+  <data name="Evidence.AppUserModelIdFolder" xml:space="preserve">
+    <value>La carpeta se llama como el identificador del programa en su acceso directo</value>
+  </data>
   <data name="Results.Saves.Warning" xml:space="preserve">
     <value>Las partidas guardadas pasan a la cuarentena y se eliminan definitivamente al terminar el plazo de conservación; si la cuarentena está desactivada en los ajustes, se eliminan definitivamente en el acto. Las copias en la nube (Steam Cloud, Epic, GOG, Ubisoft, Xbox) no se ven afectadas y pueden restaurar los datos en la próxima instalación, aunque no está garantizado.</value>
   </data>

@@ -51,6 +51,7 @@ internal static class OwnedFolderContent
         && PlanBuilder.Covers(holder) // never a folder shared by many programs
         && holder.Evidence.Any(e => e.CoversContents && e.Program == holder.Owner.Program
             && (e.Kind == EvidenceKind.UserConfigFolder
+                || (e.Kind == EvidenceKind.AppUserModelIdFolder && e.Confidence >= Confidence.Medium)
                 || (e.Kind == EvidenceKind.ExactProgramName && e.Confidence >= Confidence.Medium)));
 
     /// <summary>All words of a name of two or more words, short ones too ("Node.js" is not "node_modules"); of three or more words the

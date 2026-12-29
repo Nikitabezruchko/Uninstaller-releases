@@ -7,7 +7,8 @@ namespace Uninstaller.Core.Programs.Size;
 /// <summary>
 /// F-020: folder sizes of programs without EstimatedSize. Runs after the MSI enricher (it sees the folders MSI found). Publishes a
 /// "calculating" patch for every candidate at once, then results in portions (not more often than <c>flushInterval</c>); at most
-/// two folders at a time; results are cached in memory by (program, folder) for the life of the application (FR-8).
+/// two folders at a time; results are cached in memory by (program, folder) until <see cref="Reset"/> (FR-8). A size the source itself
+/// knows (EstimatedSize, the launcher's size) always wins over a measured one, also over one measured before the source knew it.
 /// Register as a singleton: the cache lives in the instance.
 /// </summary>
 public sealed class ProgramSizeEnricher(
@@ -16,7 +17,7 @@ public sealed class ProgramSizeEnricher(
     FolderSizeCalculator calculator,
     TimeProvider time,
     ILogger<ProgramSizeEnricher> log,
-    TimeSpan? flushInterval = null) : IProgramEnricher
+    TimeSpan? flushInterval = null) : IProgramEnricher, IResettableEnricher
 {
     private const int MaxParallel = 2;
 
@@ -25,6 +26,8 @@ public sealed class ProgramSizeEnricher(
 
     public string Id => "size";
 
+    void IResettableEnricher.Reset() => _cache.Clear();
+
     public Task EnrichAsync(CatalogSnapshot current, IPatchSink sink, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(current);
@@ -32,8 +35,14 @@ public sealed class ProgramSizeEnricher(
         return Task.Run(() => RunAsync(current, sink, ct), ct);
     }
 
+    // A patch is applied to freshly merged source data on every snapshot, so a size of the source is seen here (state None).
+    private static ProgramPatch Unless(ProgramId id, Func<ProgramData, ProgramData> change) =>
+        new(id, d => HasOwnSize(d) ? d : change(d));
+
+    private static bool HasOwnSize(ProgramData data) => data is { SizeBytes: > 0, SizeState: SizeState.None };
+
     private static ProgramPatch Result(ProgramId id, FolderSize size) =>
-        new(id, d => d with { SizeBytes = size.Bytes, SizeState = size.Approximate ? SizeState.AtLeast : SizeState.Exact });
+        Unless(id, d => d with { SizeBytes = size.Bytes, SizeState = size.Approximate ? SizeState.AtLeast : SizeState.Exact });
 
     private async Task RunAsync(CatalogSnapshot current, IPatchSink sink, CancellationToken ct)
     {
@@ -58,8 +67,9 @@ public sealed class ProgramSizeEnricher(
                 continue; // a partial run (ADR-013): other sources are not measured again
             }
 
-            // FR-1: EstimatedSize wins. A size with a state was put there by this enricher's earlier run (its patch is in the snapshot): measure again.
-            if (program.Data is { SizeBytes: > 0, SizeState: SizeState.None })
+            // FR-1: the size of the source (EstimatedSize, the launcher's) wins. Registrations are the unpatched source data: a size with a
+            // state in Data was put there by this enricher's earlier run, and the source may have learnt the real one since.
+            if (HasOwnSize(program.Data) || program.Registrations.Any(HasOwnSize))
             {
                 continue;
             }
@@ -77,7 +87,7 @@ public sealed class ProgramSizeEnricher(
             }
             else
             {
-                first.Add(new ProgramPatch(program.Id, d => d with { SizeState = SizeState.Calculating }));
+                first.Add(Unless(program.Id, d => d with { SizeState = SizeState.Calculating }));
                 work.Add((program.Id, folder, key));
             }
         }
@@ -133,7 +143,8 @@ public sealed class ProgramSizeEnricher(
                 }
             }
 
-            if (calculator.Calculate(folder, skip, ct) is { } size)
+            // Nothing in the folder yet (an installation in progress) is "unknown", not "0 bytes", and is not remembered.
+            if (calculator.Calculate(folder, skip, ct) is { Bytes: > 0 } size)
             {
                 _cache[key] = size;
                 queue.Enqueue(Result(id, size));
