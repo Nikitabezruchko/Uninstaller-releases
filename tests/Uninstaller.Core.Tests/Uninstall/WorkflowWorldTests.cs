@@ -1196,8 +1196,8 @@ public sealed class WorkflowWorldTests
                 return new[] { new Candidate(file, FindingGroup.Files, [evidence]) };
             });
             var scanner = new LeftoverScanner(
-                [extra, new FileLeftoverProvider(Env, Fs, Normalizer, new ListLogger<FileLeftoverProvider>()),
-                 new RegistryLeftoverProvider(Registry, Normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
+                [extra, new FileLeftoverProvider(Env, Fs, Registry, Normalizer, new ListLogger<FileLeftoverProvider>()),
+                 new RegistryLeftoverProvider(Registry, Fs, Env, Normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
                 guard, Q.Settings, new FolderConsolidator(Fs, Registry, Env, Normalizer, paths, new ListLogger<FolderConsolidator>()),
                 new ScanOptions(2), Q.Clock, new ListLogger<LeftoverScanner>());
             var executor = new RemovalExecutor(Fs, Registry, Env, Normalizer, guard, Q.CreateStore(), Journal,

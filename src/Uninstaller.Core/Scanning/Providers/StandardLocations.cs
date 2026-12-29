@@ -23,6 +23,10 @@ internal sealed class StandardLocations
     /// <summary>First level + second level inside a publisher folder of the target.</summary>
     public IReadOnlyList<NormalizedPath> WithPublishers { get; }
 
+    /// <summary>AppData (Roaming, Local, LocalLow) and ProgramData: where programs keep data. A publisher folder with nothing named
+    /// after the program is offered only here (P-93); in Program Files it is a shared folder (S-10).</summary>
+    public IReadOnlyList<NormalizedPath> Data { get; private init; } = [];
+
     /// <summary>First level only.</summary>
     public NormalizedPath? Temp { get; }
 
@@ -75,7 +79,11 @@ internal sealed class StandardLocations
             }
         }
 
-        return new StandardLocations(withPublishers, Known(KnownFolder.UserTemp), Known(KnownFolder.LocalAppData, "VirtualStore"), programFiles);
+        var data = new[] { Known(KnownFolder.RoamingAppData), Known(KnownFolder.LocalAppData), Known(KnownFolder.LocalAppDataLow), Known(KnownFolder.ProgramData) };
+        return new StandardLocations(withPublishers, Known(KnownFolder.UserTemp), Known(KnownFolder.LocalAppData, "VirtualStore"), programFiles)
+        {
+            Data = [.. data.OfType<NormalizedPath>()],
+        };
     }
 
     /// <summary>P-04 safety O-5: is a folder with this parent in a standard location for the target — the parent is a location, or a

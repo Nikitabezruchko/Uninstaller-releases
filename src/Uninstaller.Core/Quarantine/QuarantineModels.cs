@@ -50,6 +50,9 @@ public enum QuarantineOutcome
     PartiallyDeleted,
     Restored,
     Purged,
+
+    /// <summary>P-94: a restored item taken out of the list (hidden, or removed again into a new operation). The object is not touched.</summary>
+    Dismissed,
 }
 
 /// <summary>FR-11: the state of an item = its last outcome line.</summary>
@@ -65,6 +68,7 @@ public enum QuarantineItemState
     PartiallyDeleted,
     Restored,
     Purged,
+    Dismissed,
 }
 
 /// <summary>Flags of a record or a part, computed when reading (only <see cref="Untrusted"/> comes from a manifest line).</summary>
@@ -159,7 +163,11 @@ public sealed record QuarantineItem(
     IReadOnlyDictionary<string, string> Data,
     QuarantineItemState State,
     string? ReasonCode,
-    string? ActualPath = null);
+    string? ActualPath = null)
+{
+    /// <summary>P-94: the fingerprint of a restored file or folder as it was right after the restore; null - none was taken.</summary>
+    public string? RestoreProof { get; init; }
+}
 
 /// <summary>The result of <see cref="IQuarantineStore.EnumerateAsync"/>.</summary>
 /// <param name="isIncomplete">A root, a manifest or the list of roots could not be read: records may be missing.</param>
@@ -206,6 +214,16 @@ public sealed record QuarantineRecord(Guid OperationId, QuarantineHeader? Header
 public sealed record QuarantineReconcileReport(int Checked, int Moved, int NotMoved, int NotFound, int NoRule, int SkippedRecords)
 {
     public static QuarantineReconcileReport Empty { get; } = new(0, 0, 0, 0, 0, 0);
+}
+
+/// <summary>Reason codes of <see cref="QuarantineOutcome.Dismissed"/>.</summary>
+public static class DismissReasons
+{
+    /// <summary>P-94: the user removed the restored entry from the list.</summary>
+    public const string Hidden = "Hidden";
+
+    /// <summary>P-94: the restored object went back into quarantine as an item of a new operation.</summary>
+    public const string Requarantined = "Requarantined";
 }
 
 /// <summary>Reason codes of outcomes written by this feature (data, not UI text).</summary>

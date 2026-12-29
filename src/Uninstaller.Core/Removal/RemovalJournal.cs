@@ -13,6 +13,10 @@ internal sealed class RemovalJournal(IJournal journal, IQuarantineStore store, P
 
     public bool Unavailable { get; private set; }
 
+    /// <summary>P-94 ("remove again"): a session that can only quarantine - the permanent mode cannot be asked for here.</summary>
+    public static QuarantineSession OpenQuarantineOnly(IQuarantineStore store, QuarantineProgram program, bool isAdditional) =>
+        store.OpenSession(new QuarantineSessionInfo(program, isAdditional, QuarantineMode.Quarantine));
+
     public IReadOnlyDictionary<RemovalTarget, Guid> Operations => _sessions.ToDictionary(p => p.Key, p => p.Value.OperationId);
 
     public async Task<QuarantineSession?> StartAsync(RemovalTarget owner)

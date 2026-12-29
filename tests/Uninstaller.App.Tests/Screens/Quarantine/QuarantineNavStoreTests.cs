@@ -74,7 +74,7 @@ public sealed class QuarantineNavStoreTests
         using var item = Build();
         await item.Screen.LoadAsync();
 
-        Assert.Single(item.Screen.Rows);
+        Assert.Equal(fileInSlot ? 1 : 0, item.Screen.Rows.Count); // P-94: a record with nothing left is not listed
         Assert.Equal(available, item.Nav.IsAvailable);
     }
 
@@ -110,7 +110,7 @@ public sealed class QuarantineNavStoreTests
             var navigation = new NavigationService();
             var ui = new ImmediateDispatcher();
             _categories = new ProgramCategoriesViewModel(settings, rig.L, ui, new ListLogger<ProgramCategoriesViewModel>());
-            Screen = new QuarantineScreenViewModel(store, rig.Restore, rig.Catalog, rig.Dialogs, rig.L, NullLogger<QuarantineScreenViewModel>.Instance);
+            Screen = new QuarantineScreenViewModel(store, rig.Restore, rig.Requarantine, rig.Catalog, rig.Dialogs, rig.L, NullLogger<QuarantineScreenViewModel>.Instance);
             Nav = new QuarantineNavViewModel(navigation, new ShellViewModel(navigation, ui, new DialogHostViewModel()), Screen,
                 new QuarantineInspectorViewModel(Screen), _categories, rig.L, settings: settings);
         }

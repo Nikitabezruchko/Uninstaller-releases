@@ -66,8 +66,8 @@ internal sealed class UninstallRig : IDisposable
             [new ForeignRootRule(), new SharedFileRule(Registry, normalizer, new ListLogger<SharedFileRule>())], new ListLogger<SafetyGuard>());
         var paths = new RegistryValuePathReader(normalizer);
         Scanner = new GateScanner(new LeftoverScanner(
-            [new FileLeftoverProvider(System.Environment, Files, normalizer, new ListLogger<FileLeftoverProvider>()),
-             new RegistryLeftoverProvider(Registry, normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
+            [new FileLeftoverProvider(System.Environment, Files, Registry, normalizer, new ListLogger<FileLeftoverProvider>()),
+             new RegistryLeftoverProvider(Registry, Files, System.Environment, normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
             guard, settings, new FolderConsolidator(Files, Registry, System.Environment, normalizer, paths, new ListLogger<FolderConsolidator>()),
             new ScanOptions(2), TestClock.Create(), new ListLogger<LeftoverScanner>()));
         var store = new QuarantineStore(Files, Registry, System.Environment, settings, guard, Journal, TestClock.Create(), [],

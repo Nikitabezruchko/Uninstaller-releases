@@ -552,26 +552,124 @@ public sealed class QuarantineScreenViewModelTests : IDisposable
         Assert.Empty(_rig.Dialogs.Shown);
     }
 
-    // ---- remove the finished record (FR-9) ----
+    // ---- remove from the list (FR-9, P-94) ----
 
     [Fact]
-    public async Task RemoveRecord_OnlyWhenAllItemsDone_ConfirmedThroughStore()
+    public async Task RemoveRecord_OnlyForRestoredRows_ConfirmedThroughStore()
     {
         var done = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.Restored));
         var alive = Items((QuarantineItemKind.File, @"C:\B\1.txt", QuarantineItemState.InQuarantine));
         var doneRecord = AddRecord("Done", T0, items: done.Items);
         var aliveRecord = AddRecord("Alive", T0.AddDays(-1), items: alive.Items);
-        _rig.Store.RemoveFinishedRecordAsync(done.Op, Arg.Any<CancellationToken>()).Returns(true);
+        _rig.Store.DismissRestoredAsync(done.Op, Arg.Any<CancellationToken>()).Returns(true);
 
         await Select(aliveRecord);
         Assert.False(Vm.CanRemoveRecord);
         Vm.SelectedRow = Vm.Rows.Single(r => r.Record.OperationId == doneRecord.OperationId);
         Assert.True(Vm.CanRemoveRecord);
-        _rig.Dialogs.Answer = d => d.Buttons.FirstOrDefault(b => b.IsDanger) ?? d.Buttons.First(b => b.IsCancel);
+        _rig.Dialogs.Answer = Confirmed;
 
         await Vm.RemoveRecordCommand.ExecuteAsync(null);
 
-        await _rig.Store.Received(1).RemoveFinishedRecordAsync(done.Op, Arg.Any<CancellationToken>());
+        await _rig.Store.Received(1).DismissRestoredAsync(done.Op, Arg.Any<CancellationToken>());
+        await _rig.Store.DidNotReceiveWithAnyArgs().RemoveFinishedRecordAsync(default, Ct);
+    }
+
+    // ---- two blocks and "remove again" (P-94) ----
+
+    [Fact]
+    public async Task P94_EachBlockShowsItsOwnItems_ErasedOnesNowhere_NoZeroSize()
+    {
+        var op = Guid.NewGuid();
+        var mixed = AddRecord("Mixed", T0, items:
+        [
+            Item(op, 1, QuarantineItemKind.File, @"C:\A\held.txt"),
+            Item(op, 2, QuarantineItemKind.RegistryKey, @"HKCU\Software\A", QuarantineItemState.Restored, size: 0),
+            Item(op, 3, QuarantineItemKind.File, @"C:\A\gone.txt", QuarantineItemState.Purged),
+            Item(op, 4, QuarantineItemKind.File, @"C:\A\hidden.txt", QuarantineItemState.Dismissed),
+        ]);
+        var erased = Items((QuarantineItemKind.File, @"C:\B\1.txt", QuarantineItemState.Purged),
+            (QuarantineItemKind.File, @"C:\B\2.txt", QuarantineItemState.DeletedPermanently));
+        AddRecord("Erased", T0, items: erased.Items);
+
+        await Vm.LoadAsync();
+
+        Assert.Equal([(mixed.OperationId, false), (mixed.OperationId, true)], Vm.Rows.Select(r => (r.Record.OperationId, r.IsRestored)));
+        Assert.Equal([typeof(QuarantineHeldHeading), typeof(QuarantineRecordRow), typeof(QuarantineRestoredHeading), typeof(QuarantineRecordRow)],
+            Vm.Entries.Select(e => e.GetType()));
+        Assert.Equal("", Vm.Rows[1].SizeText);
+
+        Vm.SelectedRow = Vm.Rows[0];
+        Assert.Equal(1, Assert.Single(Vm.ItemRows).Item.Number);
+        Assert.True(Vm.CanRestore);
+        Assert.False(Vm.CanRequarantine);
+        Assert.False(Vm.CanRemoveRecord);
+
+        Vm.SelectedRow = Vm.Rows[1];
+        Assert.Equal(2, Assert.Single(Vm.ItemRows).Item.Number);
+        Assert.False(Vm.CanRestore);
+        Assert.False(Vm.CanPurge);
+        Assert.True(Vm.CanRequarantine);
+        Assert.True(Vm.CanRemoveRecord);
+        Assert.DoesNotContain(Vm.Metrics, m => m.Key == _rig.L["Quarantine.Metric.Size"]);
+    }
+
+    [Fact]
+    public async Task P94_FailedWithoutAFile_LeavesNoDeadRowAmongTheHeld()
+    {
+        var (_, items) = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.Restored),
+            (QuarantineItemKind.File, @"C:\A\2.txt", QuarantineItemState.Failed));
+        AddRecord("Alpha", T0, items: items);
+        _rig.Store.IsSlotAbsentAsync(items[1], Arg.Any<CancellationToken>()).Returns(true);
+
+        await Vm.LoadAsync();
+
+        Assert.True(Assert.Single(Vm.Rows).IsRestored);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task P94_RemoveAgain_AsksFirst_SendsTheMarkedOrAll(bool markOne)
+    {
+        var (op, items) = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.Restored),
+            (QuarantineItemKind.File, @"C:\A\2.txt", QuarantineItemState.Restored));
+        await Select(AddRecord("Alpha", T0, items: items));
+        RequarantineRequest? sent = null;
+        _rig.Requarantine.RunAsync(default!, default, Ct).ReturnsForAnyArgs(c =>
+        {
+            sent = c.Arg<RequarantineRequest>();
+            return new RequarantineSummary([.. sent.Selection!.Select(id => new RequarantineItemResult(id, RemovalStatus.Quarantined))], false);
+        });
+        await Vm.RequarantineCommand.ExecuteAsync(null); // the dialog is closed with the cross
+        Assert.Null(sent);
+        if (markOne)
+        {
+            Vm.ItemRows[1].IsChecked = true; // the list was read again after the action
+        }
+
+        _rig.Dialogs.Answer = Confirmed;
+        await Vm.RequarantineCommand.ExecuteAsync(null);
+
+        Assert.Equal(op, sent!.OperationId);
+        Assert.Equal(markOne ? [Id(items[1])] : [Id(items[0]), Id(items[1])], sent.Selection!);
+        Assert.NotNull(_rig.Notices.Toast);
+    }
+
+    [Fact]
+    public async Task P94_RemoveAgain_WhatWasLeft_IsSaidWithTheReason()
+    {
+        var (_, items) = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.Restored));
+        await Select(AddRecord("Alpha", T0, items: items));
+        _rig.Requarantine.RunAsync(default!, default, Ct).ReturnsForAnyArgs(
+            new RequarantineSummary([new(Id(items[0]), RemovalStatus.Skipped, "ObjectChanged")], false));
+        _rig.Dialogs.Answer = d => d is ConfirmDialogViewModel ? Confirmed(d) : null;
+
+        await Vm.RequarantineCommand.ExecuteAsync(null);
+
+        var result = Assert.IsType<QuarantineResultDialogViewModel>(_rig.Dialogs.Shown[^1]);
+        Assert.Equal(ReasonTexts.Of(_rig.L, "ObjectChanged"), Assert.Single(result.Details).Explanation);
+        Assert.Null(_rig.Notices.Toast);
     }
 
     // ---- errors are shown, never swallowed ----
@@ -625,7 +723,7 @@ public sealed class QuarantineScreenViewModelTests : IDisposable
     {
         var (op, items) = Items((QuarantineItemKind.File, @"C:\A\1.txt", QuarantineItemState.Restored));
         await Select(AddRecord("Done", T0, items: items));
-        _rig.Store.RemoveFinishedRecordAsync(op, Arg.Any<CancellationToken>()).Returns(false);
+        _rig.Store.DismissRestoredAsync(op, Arg.Any<CancellationToken>()).Returns(false);
         _rig.Dialogs.Answer = Confirmed;
 
         await Vm.RemoveRecordCommand.ExecuteAsync(null);
@@ -711,7 +809,7 @@ public sealed class QuarantineScreenViewModelTests : IDisposable
         Assert.Null(_rig.Notices.Toast);
     }
 
-    private static DialogButtonViewModel Confirmed(DialogViewModel d) => d.Buttons.FirstOrDefault(b => b.IsDanger) ?? d.Buttons[^1];
+    private static DialogButtonViewModel Confirmed(DialogViewModel d) => d.Buttons.FirstOrDefault(b => b.IsDanger) ?? d.Buttons.FirstOrDefault(b => !b.IsCancel) ?? d.Buttons[^1];
 
     // ---- AC-14 ----
 

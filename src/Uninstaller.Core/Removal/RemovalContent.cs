@@ -10,6 +10,7 @@ using Uninstaller.Core.Quarantine;
 using Uninstaller.Core.Safety;
 using Uninstaller.Core.Scanning;
 using Uninstaller.Core.Scanning.Contents;
+using Uninstaller.Core.Scanning.Providers;
 
 namespace Uninstaller.Core.Removal;
 
@@ -296,6 +297,12 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         }
 
         var bytes = snapshot!.Keys[0].Values[0].Value;
+        if (!child && AssociationLocations.IsOpenWithList(key))
+        {
+            var (refused, own) = OpenWithCheck(finding, value);
+            return refused is not null ? (refused, null) : (null, new(QuarantineItemKind.RegistryValue, own!, Snapshot: snapshot));
+        }
+
         var location = SharedRegistryLocations.Classify(key);
 
         // F-031 FR-3: a SharedDLLs counter goes only AFTER its file (the executor orders it last) and only when the
@@ -365,6 +372,11 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         }
 
         var key = (action.Target as RegistryKeyTarget)?.Key;
+        if (!child && !PublisherStillAlone(finding, action.Target))
+        {
+            return Skip("S-10");
+        }
+
         if (mode == ContentMode.ElementWise)
         {
             if (key is not null && !ReferencesStillValid(finding, key, null))
@@ -404,6 +416,20 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         }
 
         return whole ? Whole(action) : new(action, null);
+    }
+
+    /// <summary>P-93, S-14: a publisher folder / key taken with its contents for the publisher's name alone is judged again as the
+    /// search judged it, on the fresh index — a program that appeared since keeps it. Every other finding: true.</summary>
+    private bool PublisherStillAlone(Finding finding, FindingTarget target)
+    {
+        var covering = finding.Evidence.Where(e => e.CoversContents).ToList();
+        if (covering.Count == 0 || covering.Any(e => e.Kind != EvidenceKind.ExactPublisherName))
+        {
+            return true;
+        }
+
+        var children = PublisherPlaces.Children(finding.Owner.Anchors.Name, environment, files, registry, normalizer, log);
+        return new PartialNameRule(index).PublisherIsAlone(finding.Owner, (target as FileSystemTarget)?.Path, children);
     }
 
     private static RegistryView? ViewOf(FindingTarget target) =>
@@ -603,6 +629,55 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         return info.IsLink ? (Skip("S-04"), null) : OwnCommand(finding, proof, hive, $@"{container}\{progId}\shell\open\command");
     }
 
+    /// <summary>P-93: an entry of an "open with" list goes only while the ProgID it names (the value name) is still there and still
+    /// own — every key of that name, with the same checks as the removal of its tree.</summary>
+    private (Inspection? Refusal, IReadOnlyList<NormalizedPath>? References) OpenWithCheck(Finding finding, RegistryValueTarget value)
+    {
+        var progId = value.ValueName;
+        if (!AssociationLocations.IsProgIdName(progId) || Proof(finding, progId) is not { } proof
+            || !proof.Data.ContainsKey(EvidenceDataKeys.ProgId))
+        {
+            return (Skip("S-16"), null);
+        }
+
+        try
+        {
+            var references = new List<NormalizedPath>();
+            foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
+            {
+                foreach (var container in AssociationLocations.Containers(hive))
+                {
+                    var key = $@"{container}\{progId}";
+                    if (registry.GetKeyInfo(hive, RegistryView.Registry64, key) is null)
+                    {
+                        continue;
+                    }
+
+                    var (refusal, command) = OwnProgId(finding, proof, hive, container, progId);
+                    if (refusal is not null)
+                    {
+                        return (refusal, null);
+                    }
+
+                    if (!AssociationLocations.OwnContent(registry, normalizer, index, finding.Owner, hive, key)
+                        || AssociationLocations.OwnVerbPaths(registry, files, normalizer, index, finding.Owner, hive, key) is not { } verbs)
+                    {
+                        return (Skip("ObjectChanged"), null);
+                    }
+
+                    references.AddRange([.. command!, .. verbs]);
+                }
+            }
+
+            return references.Count == 0 ? (Skip("ObjectChanged"), null) : (null, references);
+        }
+        catch (SystemIoException e)
+        {
+            log.LogInformation(e, "Removal: the \"open with\" entry {ProgId} cannot be re-checked ({Kind}); skipped.", progId, e.Kind);
+            return (Skip("CheckFailed"), null);
+        }
+    }
+
     /// <summary>The default value of <paramref name="commandKey"/>, read afresh, is a direct command (ONE unambiguous exe) and that exe
     /// is the one of the evidence (own) or lies strictly in the Full root of the evidence. Its paths go to the S-06 check.</summary>
     private (Inspection? Refusal, IReadOnlyList<NormalizedPath>? References) OwnCommand(Finding finding, Evidence proof, RegistryHive hive, string commandKey)
@@ -757,7 +832,7 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
 
     /// <summary>FR-3: null when the counter may go. Every doubt keeps it: not exactly the number 1, a foreign registration (the
     /// other view, another spelling, a Windows Installer component), the file still at its path (also a pending move).</summary>
-    private Inspection? SharedDllRefusal(RegistryValueTarget value, RegistryValueBytes bytes)
+    internal Inspection? SharedDllRefusal(RegistryValueTarget value, RegistryValueBytes bytes)
     {
         if (RegistryValueCodec.Decode(bytes.TypeCode, bytes.Data.AsSpan()) is not RegistryDWordValue { Value: 1 }
             || SharedRegistryLocations.PathFromName(value.Key, value.ValueName, normalizer) is not { } path

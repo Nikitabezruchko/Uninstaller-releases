@@ -27,6 +27,10 @@ public sealed class QuarantineViewTests : IDisposable
                 Item(op, 1, QuarantineItemKind.File, @"C:\A\a.txt"), Item(op, 2, QuarantineItemKind.RegistryKey, @"HKCU\Software\A")));
         }
 
+        var restored = Guid.NewGuid();
+        _rig.Records.Add(Record(restored, "Back", started.AddDays(1), QuarantineRecordFlags.None,
+            Item(restored, 1, QuarantineItemKind.File, @"C:\B\a.txt", QuarantineItemState.Restored)));
+
         await _rig.Vm.LoadAsync();
         _rig.Vm.SelectedRow = _rig.Vm.Rows[0];
         WpfApplication.Ensure();
@@ -45,9 +49,21 @@ public sealed class QuarantineViewTests : IDisposable
             var nav = new QuarantineNavView { DataContext = new { Title = "Quarantine", CounterText = "400", IsOpen = false } };
             WpfHost.Layout(nav, 180, 40);
 
-            Assert.Equal(400, list.Items.Count);
+            Assert.Equal(403, list.Items.Count); // the records of both blocks and their headings
+            Assert.Single(WpfHost.Descendants<ListBoxItem>(list), i => !i.IsEnabled); // P-94: the heading cannot be selected
             Assert.InRange(realized, 3, 60); // the visible rows plus a margin, never the 400
             Assert.Equal(2, items);
+
+            // P-94: the lower block - its heading at the end of the list, its own buttons in the inspector.
+            _rig.Vm.SelectedRow = _rig.Vm.Rows.Single(r => r.IsRestored);
+            list.ScrollIntoView(_rig.Vm.SelectedRow);
+            screen.UpdateLayout();
+            Assert.Single(WpfHost.Descendants<ListBoxItem>(list), i => i.DataContext is QuarantineRestoredHeading);
+            inspector.UpdateLayout();
+            var shown = WpfHost.Descendants<Button>(inspector).Where(b => b.IsVisible || b.Visibility == System.Windows.Visibility.Visible)
+                .Select(System.Windows.Automation.AutomationProperties.GetAutomationId).ToList();
+            Assert.Contains("QuarantineRequarantine", shown);
+            Assert.DoesNotContain("QuarantineRestore", shown);
         });
     }
 }

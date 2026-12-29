@@ -375,7 +375,44 @@ internal sealed class QuarantinePurger(QuarantineStore store)
 
         // Read inside the reservation: a restore cannot start between the read and the removal.
         var record = (await store.EnumerateAsync(cancellationToken).ConfigureAwait(false)).SingleOrDefault(r => r.OperationId == operationId);
-        return record is not null && await Task.Run(() => RemoveIfFinished(record, roots), CancellationToken.None).ConfigureAwait(false);
+        return record is not null && await Task.Run(() => RemoveIfFinished(record, roots, keepRestored: true), CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>P-94: "remove from the list" - every restored item of the record is marked Dismissed; the restored objects are not
+    /// touched. A record with nothing else left loses its folder too. False - not all of them could be hidden.</summary>
+    public async Task<bool> DismissRestoredAsync(Guid operationId, CancellationToken cancellationToken)
+    {
+        await store.ReconcileAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+        var roots = await Task.Run(store.Roots.EnumerationRoots, cancellationToken).ConfigureAwait(false);
+        using var reservation = store.TryBeginPurge(operationId, byUser: true);
+        if (reservation is null)
+        {
+            return false;
+        }
+
+        var record = (await store.EnumerateAsync(cancellationToken).ConfigureAwait(false)).SingleOrDefault(r => r.OperationId == operationId);
+        if (record is null || record.Flags != QuarantineRecordFlags.None || record.Header is null
+            || record.Parts.Any(p => !roots.Any(r => SameRoot(r, p.RootPath)) || !store.Roots.IsTrustedAsIs(p.RootPath)))
+        {
+            return false;
+        }
+
+        foreach (var item in record.Parts.SelectMany(p => p.Items).Where(i => i.State == QuarantineItemState.Restored))
+        {
+            if (await store.AppendAsync(item, QuarantineOutcome.Dismissed, DismissReasons.Hidden, CancellationToken.None).ConfigureAwait(false) is not null)
+            {
+                return false;
+            }
+        }
+
+        // Best effort: what is hidden stays hidden also when something else keeps the folder.
+        var fresh = (await store.EnumerateAsync(CancellationToken.None).ConfigureAwait(false)).SingleOrDefault(r => r.OperationId == operationId);
+        if (fresh is not null)
+        {
+            await Task.Run(() => RemoveIfFinished(fresh, roots, keepRestored: true), CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return true;
     }
 
     // ---- P-77: what was waiting for the reboot ----
@@ -416,7 +453,7 @@ internal sealed class QuarantinePurger(QuarantineStore store)
 
                 if (any)
                 {
-                    await RemoveShellReservedAsync(record, roots).ConfigureAwait(false);
+                    await RemoveShellReservedAsync(record, roots, keepRestored: true).ConfigureAwait(false);
                 }
             }
         }
@@ -522,7 +559,8 @@ internal sealed class QuarantinePurger(QuarantineStore store)
             cancellationToken.ThrowIfCancellationRequested();
         }
 
-        if (await RemoveShellReservedAsync(record, roots).ConfigureAwait(false))
+        // Past the retention age the whole record goes; before that a restored item stays listed until the user hides it.
+        if (await RemoveShellReservedAsync(record, roots, keepRestored: reason != QuarantinePurgeReasons.Age).ConfigureAwait(false))
         {
             tally.Removed++;
         }
@@ -639,18 +677,19 @@ internal sealed class QuarantinePurger(QuarantineStore store)
     // ---- the end of a record (FR-6) ----
 
     /// <summary>P-44 R2-2: the shell is removed under the same reservation as a purge of an item; refused (false) while the operation is in use.</summary>
-    private async Task<bool> RemoveShellReservedAsync(QuarantineRecord record, IReadOnlyList<string> roots)
+    private async Task<bool> RemoveShellReservedAsync(QuarantineRecord record, IReadOnlyList<string> roots, bool keepRestored)
     {
         using var reservation = store.TryBeginPurge(record.OperationId);
-        return reservation is not null && await Task.Run(() => RemoveIfFinished(record, roots), CancellationToken.None).ConfigureAwait(false);
+        return reservation is not null && await Task.Run(() => RemoveIfFinished(record, roots, keepRestored), CancellationToken.None).ConfigureAwait(false);
     }
 
-    /// <summary>True — the record folders were removed. Only a shell is removed: the manifest and empty folders of the kinds.</summary>
-    private bool RemoveIfFinished(QuarantineRecord record, IReadOnlyList<string> roots)
+    /// <summary>True — the record folders were removed. Only a shell is removed: the manifest and empty folders of the kinds.
+    /// <paramref name="keepRestored"/> (P-94): a restored item that was not taken off the list keeps the record.</summary>
+    private bool RemoveIfFinished(QuarantineRecord record, IReadOnlyList<string> roots, bool keepRestored)
     {
         try
         {
-            var folders = new List<string>();
+            var folders = new List<(string Folder, List<string> Copies)>();
             foreach (var part in record.Parts)
             {
                 if (!roots.Any(r => SameRoot(r, part.RootPath)) || !store.Roots.IsTrustedAsIs(part.RootPath))
@@ -662,16 +701,40 @@ internal sealed class QuarantinePurger(QuarantineStore store)
                 var manifest = QuarantineLayout.Join(folder, QuarantineLayout.ManifestFileName);
                 var read = ManifestReader.Read(store.Files.ReadAllBytes(manifest), record.OperationId, part.RootPath, manifest);
                 if (read.Part.Flags != QuarantineRecordFlags.None || read.Header is null
-                    || read.Part.Items.Any(i => !IsDead(i, folder)) || !IsShell(folder))
+                    || read.Part.Items.Any(i => !IsDead(i, folder) || (keepRestored && i.State == QuarantineItemState.Restored)))
                 {
                     return false;
                 }
 
-                folders.Add(folder);
+                // P-94: the retained copy (.reg, service, task, rule) of a dismissed item goes with the record - only then, and only
+                // a plain file in the slot of its own kind.
+                var copies = new List<string>();
+                foreach (var item in read.Part.Items.Where(i => i.State == QuarantineItemState.Dismissed))
+                {
+                    if (QuarantineLayout.SlotKindOf(item.Kind) is not (null or QuarantineSlotKind.Files)
+                        && SlotPathOf(item, folder) is { } slot
+                        && store.Files.GetEntry(slot[..slot.LastIndexOf('\\')]) is { IsDirectory: true, IsReparsePoint: false }
+                        && store.Files.GetEntry(slot) is { IsDirectory: false, IsReparsePoint: false })
+                    {
+                        copies.Add(slot);
+                    }
+                }
+
+                if (!IsShell(folder, copies))
+                {
+                    return false;
+                }
+
+                folders.Add((folder, copies));
             }
 
-            foreach (var folder in folders)
+            foreach (var (folder, copies) in folders)
             {
+                foreach (var copy in copies)
+                {
+                    store.Files.DeleteFile(copy);
+                }
+
                 RemoveShell(folder);
             }
 
@@ -688,12 +751,14 @@ internal sealed class QuarantinePurger(QuarantineStore store)
     /// <summary>"Not alive": purged, restored, deleted permanently, or failed without a slot on disk.</summary>
     private bool IsDead(QuarantineItem item, string recordFolder) => item.State switch
     {
-        QuarantineItemState.Purged or QuarantineItemState.Restored or QuarantineItemState.DeletedPermanently => true,
+        QuarantineItemState.Purged or QuarantineItemState.Restored or QuarantineItemState.DeletedPermanently
+            or QuarantineItemState.Dismissed => true,
         QuarantineItemState.Failed => item.Slot is null || store.Files.GetEntry(QuarantineLayout.Join(recordFolder, item.Slot)) is null,
         _ => false,
     };
 
-    private bool IsShell(string folder)
+    /// <summary>Only the manifest and empty folders of the kinds (the <paramref name="copies"/> about to go do not count).</summary>
+    private bool IsShell(string folder, List<string> copies)
     {
         if (store.Files.GetEntry(folder) is not { IsDirectory: true, IsReparsePoint: false })
         {
@@ -710,7 +775,7 @@ internal sealed class QuarantinePurger(QuarantineStore store)
             }
 
             if (child is not { IsDirectory: true, IsReparsePoint: false } || !IsKindFolder(child.Name)
-                || store.Files.EnumerateDirectory(child.Path).Count > 0)
+                || store.Files.EnumerateDirectory(child.Path).Any(c => !copies.Contains(c.Path, StringComparer.OrdinalIgnoreCase)))
             {
                 return false;
             }

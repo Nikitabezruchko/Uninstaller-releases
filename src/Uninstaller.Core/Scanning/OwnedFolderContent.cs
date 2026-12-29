@@ -55,7 +55,7 @@ internal static class OwnedFolderContent
 
     /// <summary>All words of a name of two or more words, short ones too ("Node.js" is not "node_modules"); of three or more words the
     /// first may be missing, it is usually the publisher ("visual studio code.json" and "Microsoft Visual Studio Code").</summary>
-    private static bool CarriesFullName(string element, string program)
+    internal static bool CarriesFullName(string element, string program)
     {
         var words = Words(NameCleaner.CleanProgramName(program));
         if (words.Count < 2)

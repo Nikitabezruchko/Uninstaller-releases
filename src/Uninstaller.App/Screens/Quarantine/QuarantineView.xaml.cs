@@ -10,7 +10,7 @@ namespace Uninstaller.App.Screens.Quarantine;
 public partial class QuarantineView : UserControl
 {
     private QuarantineScreenViewModel? _model;
-    private IReadOnlyList<QuarantineRecordRow> _shown = [];
+    private IReadOnlyList<object> _shown = [];
 
     public QuarantineView()
     {
@@ -28,7 +28,7 @@ public partial class QuarantineView : UserControl
         }
 
         _model = model;
-        _shown = model?.Rows ?? [];
+        _shown = model?.Entries ?? [];
         if (model is not null)
         {
             model.PropertyChanged += OnModelChanged;
@@ -37,28 +37,31 @@ public partial class QuarantineView : UserControl
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(QuarantineScreenViewModel.Rows) || _model is null)
+        if (e.PropertyName != nameof(QuarantineScreenViewModel.Entries) || _model is null)
         {
             return;
         }
 
         var before = _shown;
-        _shown = _model.Rows;
-        if (before.Count != _shown.Count + 1)
+        _shown = _model.Entries;
+        var rows = before.OfType<QuarantineRecordRow>().Count();
+        if (rows != _shown.OfType<QuarantineRecordRow>().Count() + 1)
         {
             return;
         }
 
-        var left = _shown.Select(r => r.Record.OperationId).ToHashSet();
+        var left = _shown.OfType<QuarantineRecordRow>().Select(Key).ToHashSet();
         for (var i = 0; i < before.Count; i++)
         {
-            if (!left.Contains(before[i].Record.OperationId))
+            if (before[i] is QuarantineRecordRow row && !left.Contains(Key(row)))
             {
-                var (index, row) = (i, before[i]);
-                Dispatcher.BeginInvoke(DispatcherPriority.Loaded,
-                    () => ListMotion.Collapse(Records, index, row, (DataTemplate)FindResource("Quarantine.Row"), Departed));
+                var index = i;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ListMotion.Collapse(
+                    Records, index, row, (DataTemplate)FindResource(new DataTemplateKey(typeof(QuarantineRecordRow))), Departed));
                 return;
             }
         }
     }
+
+    private static (Guid, bool) Key(QuarantineRecordRow row) => (row.Record.OperationId, row.IsRestored);
 }

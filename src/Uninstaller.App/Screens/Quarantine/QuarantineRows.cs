@@ -5,15 +5,27 @@ using Uninstaller.Core.Quarantine;
 
 namespace Uninstaller.App.Screens.Quarantine;
 
-/// <summary>One record of the list (F-043 FR-3). Texts are computed from the manifest data and the current language; never from a disk.</summary>
-public sealed class QuarantineRecordRow(QuarantineRecord record, bool isLive, ILocalizer l) : ObservableObject
+/// <summary>P-94: the heading of the upper block of the list (what is held in quarantine).</summary>
+public sealed class QuarantineHeldHeading;
+
+/// <summary>P-94: the heading of the lower block of the list (what was restored).</summary>
+public sealed class QuarantineRestoredHeading;
+
+/// <summary>
+/// One row of the list (F-043 FR-3): a record as seen by one of the two blocks (P-94) - only the items of that block. Texts are
+/// computed from the manifest data and the current language; never from a disk.
+/// </summary>
+public sealed class QuarantineRecordRow(QuarantineRecord record, bool isLive, ILocalizer l, bool isRestored = false) : ObservableObject
 {
     public QuarantineRecord Record { get; } = record;
 
-    public bool IsLive { get; } = isLive;
+    /// <summary>The row of the "Restored" block.</summary>
+    public bool IsRestored { get; } = isRestored;
 
-    /// <summary>The record is history only: nothing in it can be restored or erased.</summary>
-    public bool NothingLeft { get; init; }
+    /// <summary>The items this row shows and acts on.</summary>
+    public IReadOnlyList<QuarantineItem> Items { get; } = QuarantineActionRules.ItemsOf(record, isRestored);
+
+    public bool IsLive { get; } = isLive;
 
     public RecordBlock Block { get; } = QuarantineActionRules.BlockOf(record, isLive);
 
@@ -28,9 +40,11 @@ public sealed class QuarantineRecordRow(QuarantineRecord record, bool isLive, IL
 
     public string DateText => Record.Header is { } header ? l.FormatDateTime(header.StartedUtc.LocalDateTime) : l["Quarantine.NoDate"];
 
-    public string SizeText => l.FormatSize(Record.TotalBytes);
+    /// <summary>For restored items empty rather than "0 B": registry entries and the like have no size.</summary>
+    public string SizeText => !IsRestored ? l.FormatSize(Record.TotalBytes)
+        : Items.Sum(i => Math.Max(0, i.SizeBytes)) is > 0 and var size ? l.FormatSize(size) : "";
 
-    public int ItemCount => Record.Parts.Sum(p => p.Items.Count);
+    public int ItemCount => Items.Count;
 
     public string ItemsText => l.Plural("Quarantine.Items", ItemCount);
 
@@ -57,7 +71,7 @@ public sealed class QuarantineRecordRow(QuarantineRecord record, bool isLive, IL
                 badges.Add(l["Quarantine.Badge.Incompatible"]);
             }
 
-            if (Record.CountByState.ContainsKey(QuarantineItemState.PendingReboot))
+            if (Items.Any(i => i.State == QuarantineItemState.PendingReboot))
             {
                 badges.Add(l["Quarantine.Badge.PendingReboot"]);
             }
@@ -97,8 +111,11 @@ public sealed partial class QuarantineItemRow : ObservableObject
 
     public bool CanPurge => !RecordBlocked && QuarantineActionRules.CanPurge(Item);
 
-    /// <summary>Checking is allowed for an item the record's actions can reach (restore or purge).</summary>
-    public bool CanCheck => CanRestore || CanPurge;
+    /// <summary>P-94: "remove again" takes a restored item.</summary>
+    public bool CanRequarantine => !RecordBlocked && Item.State == QuarantineItemState.Restored;
+
+    /// <summary>Checking is allowed for an item the record's actions can reach (restore, purge or "remove again").</summary>
+    public bool CanCheck => CanRestore || CanPurge || CanRequarantine;
 
     [ObservableProperty]
     private bool _isChecked;
@@ -112,11 +129,11 @@ public sealed partial class QuarantineItemRow : ObservableObject
 
     public string SourceText => Item.ValueName is { Length: > 0 } name ? Item.Source + "  [" + name + "]" : Item.Source;
 
-    public string SizeText => _l.FormatSize(Item.SizeBytes);
+    public string SizeText => Item.State == QuarantineItemState.Restored && Item.SizeBytes <= 0 ? "" : _l.FormatSize(Item.SizeBytes);
 
     public string StateText => _l.FormatEnum(Item.State);
 
-    public string DetailsText => KindText + " · " + SizeText + " · " + StateText;
+    public string DetailsText => string.Join(" · ", new[] { KindText, SizeText, StateText }.Where(t => t.Length > 0));
 
     /// <summary>The reason of the last outcome (a code from the manifest, localized when known).</summary>
     public string? ReasonText => Item.ReasonCode is { Length: > 0 } code ? ReasonTexts.Of(_l, code) : null;
@@ -162,7 +179,7 @@ internal static class ReasonTexts
         foreach (var candidate in Candidates(code))
         {
             var text = l["Quarantine.Reason." + candidate];
-            if (!(text.StartsWith('[') && text.EndsWith(']')))
+            if (candidate != "Other" && !(text.StartsWith('[') && text.EndsWith(']')))
             {
                 return text;
             }

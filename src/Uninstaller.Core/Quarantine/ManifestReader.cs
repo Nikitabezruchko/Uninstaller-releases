@@ -88,6 +88,10 @@ internal static class ManifestReader
                     planned[p.Item] = p;
                     order.Add(p.Item);
                     break;
+                // P-94: Dismissed ends only a restored item; anywhere else it is ignored (the item keeps its state).
+                case OutcomeLine { Outcome: QuarantineOutcome.Dismissed } o when last.GetValueOrDefault(o.Item)?.Outcome != QuarantineOutcome.Restored:
+                    ignored.Add(line.Number);
+                    break;
                 case OutcomeLine o when planned.ContainsKey(o.Item):
                     last[o.Item] = o;
                     break;
@@ -128,6 +132,7 @@ internal static class ManifestReader
         QuarantineOutcome.PartiallyDeleted => QuarantineItemState.PartiallyDeleted,
         QuarantineOutcome.Restored => QuarantineItemState.Restored,
         QuarantineOutcome.Purged => QuarantineItemState.Purged,
+        QuarantineOutcome.Dismissed => QuarantineItemState.Dismissed,
         _ => QuarantineItemState.Incomplete,
     };
 
@@ -148,5 +153,8 @@ internal static class ManifestReader
             p.Data,
             StateOf(outcome?.Outcome),
             outcome?.Reason,
-            outcome?.ActualPath);
+            outcome?.ActualPath)
+        {
+            RestoreProof = outcome?.Proof,
+        };
 }

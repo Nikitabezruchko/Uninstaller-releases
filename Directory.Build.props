@@ -7,7 +7,7 @@
     <IsPackable>false</IsPackable>
     <SatelliteResourceLanguages>en;ru;de;es;fr;uk</SatelliteResourceLanguages>
     <Product>Uninstaller</Product>
-    <Version>1.0.6</Version>
+    <Version>1.0.7</Version>
     <!-- F-081: the update manifest address and the public key (base64 SPKI) come from the release process only. -->
     <UpdateManifestUrl></UpdateManifestUrl>
     <UpdatePublicKey></UpdatePublicKey>

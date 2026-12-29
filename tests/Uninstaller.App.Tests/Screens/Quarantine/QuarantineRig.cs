@@ -82,7 +82,7 @@ internal sealed class QuarantineRig
         });
         Reconcile.SetResult(QuarantineReconcileReport.Empty);
         Vm = new QuarantineScreenViewModel(
-            Store, Restore, Catalog, Dialogs, L, NullLogger<QuarantineScreenViewModel>.Instance,
+            Store, Restore, Requarantine, Catalog, Dialogs, L, NullLogger<QuarantineScreenViewModel>.Instance,
             Notices);
     }
 
@@ -93,6 +93,8 @@ internal sealed class QuarantineRig
     public IQuarantineStore Store { get; } = Substitute.For<IQuarantineStore>();
 
     public IRestoreExecutor Restore { get; } =Substitute.For<IRestoreExecutor>();
+
+    public IRequarantineExecutor Requarantine { get; } = Substitute.For<IRequarantineExecutor>();
 
     public ICatalogReload Catalog { get; } = Substitute.For<ICatalogReload>();
 

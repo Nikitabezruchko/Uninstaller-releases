@@ -34,6 +34,35 @@ internal sealed class PartialNameRule(ForeignInstallIndex index)
             || inside.Any(child => index.Foreign.Any(p => p.Name.Match(child, NameSubject.Directory).Kind == NameMatchKind.ExactProgramName));
     }
 
+    /// <summary>P-93: a publisher folder / key with nothing named after the program inside may be offered (Low) only when nobody
+    /// else can be its owner; any doubt — not at all. "Others" are the foreign programs and the other removal targets (S-05: each
+    /// has findings of its own). Not alone when: a foreign program shares a word with the publisher; another program lives in a folder
+    /// named after the publisher (wherever it is — so a program without a recorded publisher is seen too, and the key of the publisher
+    /// follows its folder); the target's own root there is not fully its own (S-10: a shared folder with neighbours nobody records);
+    /// a direct child of any place of the publisher (PublisherPlaces: all its folders and keys) is named exactly as another program; a place cannot be read. The scan and the removal (S-14) ask this.</summary>
+    /// <param name="folder">The path of a folder; null for a key.</param>
+    /// <param name="children">PublisherPlaces.Children; null — a place cannot be read.</param>
+    public bool PublisherIsAlone(RemovalTarget target, NormalizedPath? folder, IEnumerable<string>? children)
+    {
+        var own = target.Anchors.Name;
+        if (own.PublisherCommonness != PublisherCommonness.NotCommon || HasSibling(target) || children is null)
+        {
+            return false;
+        }
+
+        bool InPublisherFolder(NormalizedPath path) =>
+            path.Segments.Any(s => own.Match(s, NameSubject.Directory).Kind == NameMatchKind.ExactPublisherName);
+        var others = index.Targets.All.Where(t => t != target).ToList();
+        var theirs = index.Foreign.SelectMany(p => p.Roots.Concat(p.Executables.Select(e => e.Parent).OfType<NormalizedPath>()))
+            .Concat(others.SelectMany(t => index.GetTargetRoots(t).Select(r => r.Root.Path)
+                .Concat(index.GetTargetExecutables(t).Select(e => e.Parent).OfType<NormalizedPath>())));
+        var names = index.Foreign.Select(p => p.Name).Concat(others.Select(t => t.Anchors.Name)).ToList();
+        return !theirs.Any(InPublisherFolder)
+            && !index.GetTargetRoots(target).Any(r => r.Trust != RootTrust.Full && InPublisherFolder(r.Root.Path))
+            && (folder is null || !index.GetProgramsWithRootsBelow(folder).Any(p => p.Target != target))
+            && !children.Any(child => names.Any(n => n.Match(child, NameSubject.Directory).Kind == NameMatchKind.ExactProgramName));
+    }
+
     /// <summary>A root of this target has its own proof (and its own mark when it is a shared folder); so has everything inside a trusted one.</summary>
     private bool IsOwnRoot(RemovalTarget target, NormalizedPath folder) => index.GetTargetRoots(target).Any(r =>
         folder.Equals(r.Root.Path) || (r.Trust == RootTrust.Full && folder.IsDescendantOf(r.Root.Path)));

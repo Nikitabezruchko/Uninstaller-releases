@@ -169,8 +169,8 @@ public sealed class ScenarioWorld
         var paths = new RegistryValuePathReader(Normalizer);
         var scanner = new LeftoverScanner(
             [
-                new CountingProvider(new FileLeftoverProvider(Environment, Files, Normalizer, new ListLogger<FileLeftoverProvider>()), this),
-                new CountingProvider(new RegistryLeftoverProvider(Registry, Normalizer, paths, new ListLogger<RegistryLeftoverProvider>()), this),
+                new CountingProvider(new FileLeftoverProvider(Environment, Files, Registry, Normalizer, new ListLogger<FileLeftoverProvider>()), this),
+                new CountingProvider(new RegistryLeftoverProvider(Registry, Files, Environment, Normalizer, paths, new ListLogger<RegistryLeftoverProvider>()), this),
             ],
             Guard(),
             _settings,

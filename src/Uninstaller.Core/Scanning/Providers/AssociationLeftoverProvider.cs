@@ -44,6 +44,7 @@ public sealed class AssociationLeftoverProvider(
         }
 
         var result = new List<Candidate>();
+        var trees = new Dictionary<string, List<Handler>>(StringComparer.OrdinalIgnoreCase);
         foreach (var hive in Hives)
         {
             foreach (var container in AssociationLocations.Containers(hive))
@@ -58,11 +59,75 @@ public sealed class AssociationLeftoverProvider(
                 var own = ScanProgIds(context, index, hive, container, names, result, ct);
                 ScanExtensions(context, index, hive, container, names, own, result, ct);
                 ScanSystemAssociations(context, index, hive, container, names, result, ct);
+                foreach (var (name, handlers) in own)
+                {
+                    trees.TryAdd(name, handlers);
+                }
             }
         }
 
+        ScanOpenWithLists(trees, result, ct);
         ScanRemovedProgIds(context, index, result, ct);
         return result;
+    }
+
+    // ---- (5) the program's own entries of the "open with" lists (P-93, S-08) ----
+
+    /// <summary>Only the value named by a ProgID proven own above, never the list or the extension key. Without it the entry stays in
+    /// the list and keeps the whole ProgID (FR-4).</summary>
+    private void ScanOpenWithLists(Dictionary<string, List<Handler>> trees, List<Candidate> result, CancellationToken ct)
+    {
+        if (trees.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var hive in Hives)
+        {
+            try
+            {
+                foreach (var list in AssociationLocations.OpenWithLists(registry, hive))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (!IsRealKey(hive, list, out var key) || key is null || !AssociationLocations.IsOpenWithList(key))
+                    {
+                        continue;
+                    }
+
+                    foreach (var value in ValueNames(hive, list))
+                    {
+                        if (!trees.TryGetValue(value, out var handlers))
+                        {
+                            continue;
+                        }
+
+                        foreach (var handler in handlers)
+                        {
+                            var evidence = handler.Evidence(value, coversContents: false, withProgId: true);
+                            result.Add(new Candidate(new RegistryValueTarget(key, value), FindingGroup.Associations, [evidence], handler.References));
+                        }
+                    }
+                }
+            }
+            catch (SystemIoException e)
+            {
+                log.LogInformation(e, "Leftovers (associations): the \"open with\" lists of {Hive} cannot be read ({Kind}).", hive, e.Kind);
+            }
+        }
+    }
+
+    /// <summary>One unreadable list hides only itself: the others are still searched.</summary>
+    private IReadOnlyList<string> ValueNames(RegistryHive hive, string list)
+    {
+        try
+        {
+            return registry.GetValueNames(hive, View, list);
+        }
+        catch (SystemIoException e)
+        {
+            log.LogInformation(e, "Leftovers (associations): {Key} cannot be read ({Kind}); skipped.", list, e.Kind);
+            return [];
+        }
     }
 
     // ---- (4) an extension left pointing at a ProgID that the native uninstaller removed (FR-3a) ----

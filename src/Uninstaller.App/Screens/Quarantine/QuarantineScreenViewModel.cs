@@ -11,8 +11,8 @@ using Uninstaller.Core.Safety;
 namespace Uninstaller.App.Screens.Quarantine;
 
 /// <summary>
-/// F-043: the quarantine screen. Lists the records from the manifests, restores through F-040 and purges through F-041; it deletes
-/// and writes nothing itself. One long action at a time; the window may close during it (cancellation between items).
+/// F-043: the quarantine screen. Lists the records from the manifests in two blocks (held and restored, P-94), restores through F-040,
+/// removes restored objects again and purges through F-041; it deletes and writes nothing itself. One long action at a time; the window may close during it (cancellation between items).
 /// </summary>
 public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefreshableScreen, IWindowCloseGuard, IDisposable
 {
@@ -20,6 +20,7 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
 
     private readonly IQuarantineStore _store;
     private readonly IRestoreExecutor _restore;
+    private readonly IRequarantineExecutor _requarantine;
     private readonly ICatalogReload _catalog;
     private readonly IDialogService _dialogs;
     private readonly ILocalizer _l;
@@ -33,12 +34,13 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
     private volatile bool _closing; // the window is closing: no result or error dialog may appear
 
     public QuarantineScreenViewModel(
-        IQuarantineStore store, IRestoreExecutor restore, ICatalogReload catalog, IDialogService dialogs, ILocalizer l,
-        ILogger<QuarantineScreenViewModel> log, UiNotices? notices = null)
+        IQuarantineStore store, IRestoreExecutor restore, IRequarantineExecutor requarantine, ICatalogReload catalog, IDialogService dialogs,
+        ILocalizer l, ILogger<QuarantineScreenViewModel> log, UiNotices? notices = null)
     {
         _notices = notices;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _restore = restore ?? throw new ArgumentNullException(nameof(restore));
+        _requarantine = requarantine ?? throw new ArgumentNullException(nameof(requarantine));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         _l = l ?? throw new ArgumentNullException(nameof(l));
@@ -79,6 +81,9 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
     [ObservableProperty]
     private double _progressValue;
 
+    /// <summary>The list as shown: each block's heading followed by its rows; an empty block has no heading.</summary>
+    public IReadOnlyList<object> Entries { get; private set; } = [];
+
     public bool IsEmpty => Rows.Count == 0 && !IsLoading && !HasError;
 
     public bool ShowActions => SelectedRow is not null;
@@ -106,20 +111,20 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
             }
 
             var rec = row.Record;
-            var list = new List<KeyValuePair<string, string>>
+            var list = new List<KeyValuePair<string, string>> { new(_l["Quarantine.Metric.Date"], row.DateText) };
+            if (row.SizeText.Length > 0)
             {
-                new(_l["Quarantine.Metric.Date"], row.DateText),
-                new(_l["Quarantine.Metric.Size"], row.SizeText),
-            };
+                list.Add(new(_l["Quarantine.Metric.Size"], row.SizeText));
+            }
             if (rec.Header is { } header)
             {
                 list.Add(new(_l["Quarantine.Metric.Mode"], _l.FormatEnum(header.Info.Mode)));
             }
 
             list.Add(new(_l["Quarantine.Metric.Volumes"], string.Join(", ", rec.Volumes)));
-            foreach (var (state, count) in rec.CountByState.OrderBy(p => p.Key))
+            foreach (var group in row.Items.GroupBy(i => i.State).OrderBy(g => g.Key))
             {
-                list.Add(new(_l.FormatEnum(state), count.ToString(_l.Culture)));
+                list.Add(new(_l.FormatEnum(group.Key), group.Count().ToString(_l.Culture)));
             }
 
             return list;
@@ -197,7 +202,7 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
             await newer; // another load took over: the list is read when that one is done
         }
 
-        SelectedRow = Rows.FirstOrDefault(r => request.Operations.Contains(r.Record.OperationId)) ?? SelectedRow;
+        SelectedRow = Rows.FirstOrDefault(r => !r.IsRestored && request.Operations.Contains(r.Record.OperationId)) ?? SelectedRow;
         if (!request.Erase)
         {
             return;
@@ -254,16 +259,31 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
 
         IsIncomplete = records is QuarantineListing { IsIncomplete: true };
         var selectedId = SelectedRow?.Record.OperationId;
-        var rows = records.OrderByDescending(r => r.Header?.StartedUtc ?? DateTimeOffset.MinValue)
-            .Select(r => new QuarantineRecordRow(r, _store.IsOperationLive(r.OperationId), _l) { NothingLeft = nothingLeft.Contains(r.OperationId) })
-            .ToList();
+        var selectedRestored = SelectedRow?.IsRestored == true;
+        var ordered = records.OrderByDescending(r => r.Header?.StartedUtc ?? DateTimeOffset.MinValue).ToList();
+        List<QuarantineRecordRow> rows =
+        [
+            .. ordered.Where(r => ShownAsHeld(r) && !nothingLeft.Contains(r.OperationId))
+                .Select(r => new QuarantineRecordRow(r, _store.IsOperationLive(r.OperationId), _l)),
+            .. ordered.Where(r => QuarantineActionRules.ItemsOf(r, restored: true).Count > 0)
+                .Select(r => new QuarantineRecordRow(r, _store.IsOperationLive(r.OperationId), _l, isRestored: true)),
+        ];
         Rows = rows;
-        SelectedRow = rows.FirstOrDefault(r => r.Record.OperationId == selectedId);
+
+        // The same row; when the record moved to the other block as a whole, the selection follows it.
+        SelectedRow = rows.FirstOrDefault(r => r.Record.OperationId == selectedId && r.IsRestored == selectedRestored)
+            ?? rows.FirstOrDefault(r => r.Record.OperationId == selectedId);
         BuildItems();
         OnPropertyChanged(nameof(IsEmpty));
         UpdateCommands();
         RecordCountChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    // P-94: the upper block also keeps what has no items at all (to be taken off the list) and a record still being written.
+    private bool ShownAsHeld(QuarantineRecord record) =>
+        QuarantineActionRules.ItemsOf(record, restored: false).Count > 0
+        || record.Flags != QuarantineRecordFlags.None
+        || !record.Parts.SelectMany(p => p.Items).Any();
 
     // As the purge sees it (QuarantinePurger.IsDead): a failed item without a file in its slot has nothing left either. A record with
     // flags or without items is not judged.
@@ -279,7 +299,8 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         {
             var gone = item.State switch
             {
-                QuarantineItemState.Restored or QuarantineItemState.Purged or QuarantineItemState.DeletedPermanently => true,
+                QuarantineItemState.Restored or QuarantineItemState.Purged or QuarantineItemState.DeletedPermanently
+                    or QuarantineItemState.Dismissed => true,
                 QuarantineItemState.Failed => await _store.IsSlotAbsentAsync(item, token),
                 _ => false,
             };
@@ -308,7 +329,19 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
 
     partial void OnIsBusyChanged(bool value) => UpdateCommands();
 
-    partial void OnRowsChanged(IReadOnlyList<QuarantineRecordRow> value) => OnPropertyChanged(nameof(IsEmpty));
+    partial void OnRowsChanged(IReadOnlyList<QuarantineRecordRow> value)
+    {
+        var entries = new List<object>();
+        foreach (var block in value.GroupBy(r => r.IsRestored).OrderBy(g => g.Key))
+        {
+            entries.Add(block.Key ? new QuarantineRestoredHeading() : new QuarantineHeldHeading());
+            entries.AddRange(block);
+        }
+
+        Entries = entries;
+        OnPropertyChanged(nameof(Entries));
+        OnPropertyChanged(nameof(IsEmpty));
+    }
 
     private void BuildItems()
     {
@@ -320,8 +353,7 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         }
 
         var blocked = row.Block != RecordBlock.None;
-        ItemRows = [.. row.Record.Parts.SelectMany(p => p.Items).OrderBy(i => i.Number)
-            .Select(i => new QuarantineItemRow(i, blocked, _l, OnItemToggled))];
+        ItemRows = [.. row.Items.Select(i => new QuarantineItemRow(i, blocked, _l, OnItemToggled))];
         UpdateCommands();
     }
 
@@ -329,6 +361,12 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
 
     private void OnItemToggled(QuarantineItemRow row)
     {
+        if (SelectedRow is { IsRestored: true })
+        {
+            UpdateCommands(); // restored items are marked one by one: FR-6 is about restoring from quarantine
+            return;
+        }
+
         if (row.IsChecked)
         {
             if (row.Item.Kind == QuarantineItemKind.RegistryKey)
@@ -382,13 +420,27 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
 
     public bool CanPurge => CanAct && PurgeTargets().Count > 0;
 
-    public bool CanRemoveRecord => CanAct && SelectedRow is { } row && QuarantineActionRules.IsFinished(row.Record);
+    public bool CanRemoveRecord => CanAct && SelectedRow is { } row && (row.IsRestored || QuarantineActionRules.IsFinished(row.Record));
+
+    public bool CanRequarantine => CanAct && RequarantineTargets().Count > 0;
+
+    /// <summary>Which buttons the selected row has: held items are restored or erased, restored ones removed again.</summary>
+    public bool ShowsHeldActions => SelectedRow is { IsRestored: false };
+
+    public bool ShowsRestoredActions => SelectedRow is { IsRestored: true };
+
+    private IReadOnlyList<QuarantineItem> RequarantineTargets() =>
+        [.. (ItemRows.Any(r => r.IsChecked) ? ItemRows.Where(r => r.IsChecked) : ItemRows).Where(r => r.CanRequarantine).Select(r => r.Item)];
 
     private void UpdateCommands()
     {
         OnPropertyChanged(nameof(CanRestore));
         OnPropertyChanged(nameof(CanPurge));
         OnPropertyChanged(nameof(CanRemoveRecord));
+        OnPropertyChanged(nameof(CanRequarantine));
+        OnPropertyChanged(nameof(ShowsHeldActions));
+        OnPropertyChanged(nameof(ShowsRestoredActions));
+        RequarantineCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanPurgeAll));
         OnPropertyChanged(nameof(DisabledExplanation));
         RestoreCommand.NotifyCanExecuteChanged();
@@ -448,9 +500,8 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
 
     /// <summary>The records "empty the quarantine" takes, with the items of each: the same rules as for one record (FR-6, FR-8).</summary>
     private List<(QuarantineRecordRow Row, List<QuarantineItem> Items)> PurgeAllTargets() =>
-        [.. Rows.Where(r => r.Block == RecordBlock.None && !_store.IsOperationLive(r.Record.OperationId))
-            .Select(r => (Row: r, Items: r.Record.Parts.SelectMany(p => p.Items).OrderBy(i => i.Number)
-                .Where(i => new QuarantineItemRow(i, false, _l).CanPurge).ToList()))
+        [.. Rows.Where(r => !r.IsRestored && r.Block == RecordBlock.None && !_store.IsOperationLive(r.Record.OperationId))
+            .Select(r => (Row: r, Items: r.Items.Where(QuarantineActionRules.CanPurge).ToList()))
             .Where(t => t.Items.Count > 0)];
 
     public bool CanPurgeAll => !IsBusy && !IsReconciling && !IsLoading && PurgeAllTargets().Count > 0;
@@ -467,9 +518,10 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         // The confirmation names exactly the set that is sent to F-041.
         var total = records.Sum(r => r.Items.Count);
         var size = records.Sum(r => r.Items.Sum(t => Math.Max(0, t.SizeBytes)));
+        var held = Rows.Count(r => !r.IsRestored);
         await ConfirmAndPurgeAsync(records, _l["Quarantine.PurgeAll.Title"],
             _l.Format("Quarantine.PurgeAll.Message", records.Count, _l.Plural("Quarantine.Items", total), _l.FormatSize(size))
-                + (Rows.Count > records.Count ? Environment.NewLine + _l.Format("Quarantine.PurgeAll.Kept", Rows.Count - records.Count) : ""),
+                + (held > records.Count ? Environment.NewLine + _l.Format("Quarantine.PurgeAll.Kept", held - records.Count) : ""),
             _l["Quarantine.PurgeAll.Confirm"], _l["Quarantine.PurgeAll.Title"], ct);
     });
 
@@ -499,6 +551,8 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         await ReportPurgeAsync(name, results, end);
     }
 
+    /// <summary>P-94: "remove from the list". For restored items only the entry is hidden (the store drops nothing but its own spare
+    /// copies); an entry of the upper block can go only when nothing is left in it.</summary>
     [RelayCommand(CanExecute = nameof(CanRemoveRecord))]
     private Task RemoveRecordAsync() => RunAsync(async ct =>
     {
@@ -508,19 +562,103 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
         }
 
         var confirm = new ConfirmDialogViewModel(
-            _l, _l["Quarantine.RemoveRecord.Title"], _l.Format("Quarantine.RemoveRecord.Message", row.Name),
-            _l["Quarantine.RemoveRecord.Confirm"], isDanger: true, severity: DialogSeverity.Warning, logger: _log);
+            _l, _l["Quarantine.RemoveRecord.Title"],
+            _l.Format(row.IsRestored ? "Quarantine.RemoveRecord.RestoredMessage" : "Quarantine.RemoveRecord.Message", row.Name),
+            _l["Quarantine.RemoveRecord.Confirm"], isDanger: !row.IsRestored,
+            severity: row.IsRestored ? DialogSeverity.Info : DialogSeverity.Warning, logger: _log);
         if (await _dialogs.ShowAsync(confirm, ct) is null)
         {
             return;
         }
 
-        if (!await _store.RemoveFinishedRecordAsync(row.Record.OperationId, ct))
+        var removed = row.IsRestored
+            ? await _store.DismissRestoredAsync(row.Record.OperationId, ct)
+            : await _store.RemoveFinishedRecordAsync(row.Record.OperationId, ct);
+        if (!removed)
         {
             await _dialogs.ShowAsync(new MessageDialogViewModel(
-                _l, DialogSeverity.Warning, _l["Quarantine.RemoveRecord.Title"], _l["Quarantine.RemoveRecord.Failed"], _log), ct);
+                _l, DialogSeverity.Warning, _l["Quarantine.RemoveRecord.Confirm"], _l["Quarantine.RemoveRecord.Failed"], _log), ct);
         }
     });
+
+    // ---- remove again (P-94) ----
+
+    [RelayCommand(CanExecute = nameof(CanRequarantine))]
+    private Task RequarantineAsync() => RunAsync(async ct =>
+    {
+        if (SelectedRow is not { IsRestored: true } row || RefuseIfLive(row))
+        {
+            return;
+        }
+
+        var targets = RequarantineTargets();
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        // The confirmation names exactly the set that is sent to the executor.
+        var size = targets.Sum(t => Math.Max(0, t.SizeBytes));
+        var what = _l.Plural("Quarantine.Items", targets.Count) + (size > 0 ? ", " + _l.FormatSize(size) : "");
+        var confirm = new ConfirmDialogViewModel(
+            _l, _l["Quarantine.Requarantine.Title"], _l.Format("Quarantine.Requarantine.Message", row.Name, what),
+            _l["Quarantine.Action.Requarantine"], isDanger: true, severity: DialogSeverity.Warning, logger: _log);
+        if (await _dialogs.ShowAsync(confirm, ct) is null)
+        {
+            return;
+        }
+
+        var request = new RequarantineRequest(row.Record.OperationId, [.. targets.Select(t => new RestoreId(t.ManifestPath, t.Number))]);
+        var progress = new Progress<RestoreProgress>(p =>
+        {
+            ProgressText = _l.Format("Quarantine.Progress.Requarantine", p.Completed, p.Total);
+            ProgressValue = p.Total == 0 ? 0 : 100.0 * p.Completed / p.Total;
+        });
+        var summary = await _requarantine.RunAsync(request, progress, ct);
+        if (_closing)
+        {
+            return;
+        }
+
+        var dialog = RequarantineResultDialog(summary, targets);
+        await _dialogs.ShowAsync(dialog, CancellationToken.None);
+        if (!summary.Cancelled && summary.FailureCode is null && summary.Items.Count > 0
+            && summary.Items.All(r => r.Status == RemovalStatus.Quarantined))
+        {
+            _notices?.Show(row.Name + ": " + dialog.Message);
+        }
+    });
+
+    private QuarantineResultDialogViewModel RequarantineResultDialog(RequarantineSummary summary, IReadOnlyList<QuarantineItem> targets)
+    {
+        var known = targets.ToDictionary(i => new RestoreId(i.ManifestPath, i.Number));
+        var moved = summary.Items.Count(r => r.Status == RemovalStatus.Quarantined);
+        var kept = summary.Items.Count - moved;
+        List<string> counters = [];
+        if (moved > 0)
+        {
+            counters.Add(_l.Format("Quarantine.Result.Counter", _l["Quarantine.Result.Moved"], moved));
+        }
+
+        if (kept > 0)
+        {
+            counters.Add(_l.Format("Quarantine.Result.Counter", _l["Quarantine.Result.LeftInPlace"], kept));
+        }
+
+        var message = (summary.Cancelled ? _l["Quarantine.Result.Cancelled"] + " " : "")
+            + (counters.Count == 0 ? _l["Quarantine.Result.None"] : string.Join(" · ", counters));
+        if (summary.FailureCode is { Length: > 0 } failure)
+        {
+            message += Environment.NewLine + ReasonTexts.Of(_l, failure);
+        }
+
+        var lines = summary.Items.Where(r => r.Status != RemovalStatus.Quarantined).Select(r => new DialogDetail(
+            known.TryGetValue(r.Id, out var item) ? new QuarantineItemRow(item, false, _l).SourceText : r.Id.ManifestPath,
+            ReasonTexts.Of(_l, r.Reason ?? r.Status.ToString()))).ToList();
+        var bad = lines.Count > 0 || summary.Cancelled || summary.FailureCode is not null;
+        return new QuarantineResultDialogViewModel(
+            _l["Quarantine.Result.RequarantineTitle"], message, bad ? DialogSeverity.Warning : DialogSeverity.Info, Capped(lines), _l["Dialog.Close"]);
+    }
 
     [RelayCommand(CanExecute = nameof(IsBusy))]
     private void Cancel() => _actionCts?.Cancel();

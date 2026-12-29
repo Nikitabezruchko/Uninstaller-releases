@@ -1361,7 +1361,7 @@
     <value>Очистити</value>
   </data>
   <data name="Quarantine.Action.RemoveRecord" xml:space="preserve">
-    <value>Прибрати запис</value>
+    <value>Прибрати зі списку</value>
   </data>
   <data name="Quarantine.Action.Cancel" xml:space="preserve">
     <value>Зупинити</value>
@@ -1388,16 +1388,16 @@
     <value>Очистити назавжди</value>
   </data>
   <data name="Quarantine.RemoveRecord.Title" xml:space="preserve">
-    <value>Прибрати запис?</value>
+    <value>Прибрати зі списку?</value>
   </data>
   <data name="Quarantine.RemoveRecord.Message" xml:space="preserve">
-    <value>Усе з «{0}» уже відновлено або очищено. Порожній запис буде прибрано назавжди.</value>
+    <value>У записі «{0}» нічого не залишилося. Його буде прибрано зі списку.</value>
   </data>
   <data name="Quarantine.RemoveRecord.Confirm" xml:space="preserve">
-    <value>Прибрати запис</value>
+    <value>Прибрати зі списку</value>
   </data>
   <data name="Quarantine.RemoveRecord.Failed" xml:space="preserve">
-    <value>Запис не прибрано: у ньому щось залишилося або він використовується.</value>
+    <value>Не вдалося прибрати зі списку: запис зараз використовується або його не вдається прочитати.</value>
   </data>
   <data name="Quarantine.ActionFailed" xml:space="preserve">
     <value>Дія не вдалася. Подробиці — у журналі застосунку.</value>
@@ -2152,4 +2152,178 @@
   <data name="Report.Error.TooMany" xml:space="preserve"><value>Забагато звітів. Спробуйте пізніше або збережіть звіт на робочий стіл.</value></data>
   <data name="Report.Error.Refused" xml:space="preserve"><value>Звіт не прийнято. Спробуйте пізніше або збережіть його на робочий стіл.</value></data>
   <data name="Report.Error.Unavailable" xml:space="preserve"><value>У цій збірці надсилання не налаштоване. Звіт можна зберегти у файл.</value></data>
+  <data name="Quarantine.RemoveRecord.RestoredMessage" xml:space="preserve">
+    <value>«{0}» зникне зі списку відновлених. Відновлені файли й налаштування залишаться на місці.</value>
+  </data>
+  <data name="Quarantine.Group.Held" xml:space="preserve">
+    <value>Карантин</value>
+  </data>
+  <data name="Quarantine.Group.Restored" xml:space="preserve">
+    <value>Відновлені</value>
+  </data>
+  <data name="Quarantine.Action.Requarantine" xml:space="preserve">
+    <value>Видалити знову</value>
+  </data>
+  <data name="Quarantine.Requarantine.Title" xml:space="preserve">
+    <value>Видалити знову?</value>
+  </data>
+  <data name="Quarantine.Requarantine.Message" xml:space="preserve">
+    <value>«{0}»: {1} повернуться в карантин. Звідти їх можна буде відновити.</value>
+  </data>
+  <data name="Quarantine.Progress.Requarantine" xml:space="preserve">
+    <value>Видалення: {0} з {1}</value>
+  </data>
+  <data name="Quarantine.Result.RequarantineTitle" xml:space="preserve">
+    <value>Видалення відновленого</value>
+  </data>
+  <data name="Quarantine.Result.Moved" xml:space="preserve">
+    <value>У карантині</value>
+  </data>
+  <data name="Quarantine.Result.LeftInPlace" xml:space="preserve">
+    <value>Не перенесено</value>
+  </data>
+  <data name="Quarantine.ItemState.Dismissed" xml:space="preserve">
+    <value>прибрано зі списку</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Dismissed" xml:space="preserve">
+    <value>Прибрано зі списку</value>
+  </data>
+  <data name="Quarantine.Reason.NotRestored" xml:space="preserve">
+    <value>Цей об’єкт не відновлено.</value>
+  </data>
+  <data name="Quarantine.Reason.NothingRestored" xml:space="preserve">
+    <value>Відновлених об’єктів не залишилося.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgramInstalledAgain" xml:space="preserve">
+    <value>Програму знову встановлено: її об’єкти не чіпаємо.</value>
+  </data>
+  <data name="Quarantine.Reason.ManifestWriteFailed" xml:space="preserve">
+    <value>Не вдалося записати відомості для відновлення, дію зупинено.</value>
+  </data>
+  <data name="Quarantine.Reason.Cancelled" xml:space="preserve">
+    <value>Зупинено.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidMetadata" xml:space="preserve">
+    <value>Запис про об’єкт неповний або пошкоджений.</value>
+  </data>
+  <data name="Quarantine.Reason.NoBackup" xml:space="preserve">
+    <value>Немає копії, з якою можна звірити об’єкт.</value>
+  </data>
+  <data name="Quarantine.Reason.NoRestoreProof" xml:space="preserve">
+    <value>Не можна перевірити, чи це той самий файл, який відновили.</value>
+  </data>
+  <data name="Quarantine.Reason.ObjectChanged" xml:space="preserve">
+    <value>Об’єкт змінився після відновлення.</value>
+  </data>
+  <data name="Quarantine.Reason.UnsupportedKind" xml:space="preserve">
+    <value>Цей вид об’єкта так видалити не можна.</value>
+  </data>
+  <data name="Quarantine.Reason.UnsupportedVolume" xml:space="preserve">
+    <value>На цьому диску карантин не підтримується.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidCommand" xml:space="preserve">
+    <value>Команду або шлях об’єкта не вдалося розібрати.</value>
+  </data>
+  <data name="Quarantine.Reason.SourceKept" xml:space="preserve">
+    <value>Спочатку має піти пов’язаний з ним об’єкт.</value>
+  </data>
+  <data name="Quarantine.Reason.BindingRemains" xml:space="preserve">
+    <value>На цей ключ досі посилаються.</value>
+  </data>
+  <data name="Quarantine.Reason.PartiallyDeleted" xml:space="preserve">
+    <value>Видалено не повністю.</value>
+  </data>
+  <data name="Quarantine.Reason.AlreadyAbsent" xml:space="preserve">
+    <value>Цього об’єкта вже немає.</value>
+  </data>
+  <data name="Quarantine.Reason.S-03" xml:space="preserve">
+    <value>Належить до Windows.</value>
+  </data>
+  <data name="Quarantine.Reason.S-04" xml:space="preserve">
+    <value>Захищене місце або посилання: не чіпаємо.</value>
+  </data>
+  <data name="Quarantine.Reason.S-05" xml:space="preserve">
+    <value>Належить іншій встановленій програмі.</value>
+  </data>
+  <data name="Quarantine.Reason.S-06" xml:space="preserve">
+    <value>Схоже, цим користується інша програма.</value>
+  </data>
+  <data name="Quarantine.Reason.S-09" xml:space="preserve">
+    <value>Спільний об’єкт: ним користуються інші.</value>
+  </data>
+  <data name="Quarantine.Reason.S-13" xml:space="preserve">
+    <value>Веде за посиланням в інше місце: не чіпаємо.</value>
+  </data>
+  <data name="Quarantine.Reason.S-16" xml:space="preserve">
+    <value>Прив’язка до типу файлів використовується іншими.</value>
+  </data>
+  <data name="Quarantine.Reason.S-19" xml:space="preserve">
+    <value>Правила безпеки не дозволяють це видалити.</value>
+  </data>
+  <data name="Quarantine.Reason.Busy" xml:space="preserve">
+    <value>Файл або об’єкт зайнятий іншою програмою.</value>
+  </data>
+  <data name="Quarantine.Reason.AccessDenied" xml:space="preserve">
+    <value>Немає доступу.</value>
+  </data>
+  <data name="Quarantine.Reason.NotFound" xml:space="preserve">
+    <value>Об’єкт не знайдено.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidPath" xml:space="preserve">
+    <value>Неправильний шлях.</value>
+  </data>
+  <data name="Quarantine.Reason.AlreadyExists" xml:space="preserve">
+    <value>На цьому місці вже щось є.</value>
+  </data>
+  <data name="Quarantine.Reason.DirectoryNotEmpty" xml:space="preserve">
+    <value>Папка не порожня.</value>
+  </data>
+  <data name="Quarantine.Reason.CrossVolume" xml:space="preserve">
+    <value>Об’єкт опинився на іншому диску.</value>
+  </data>
+  <data name="Quarantine.Reason.LinkInPath" xml:space="preserve">
+    <value>Шлях веде через посилання: не чіпаємо.</value>
+  </data>
+  <data name="Quarantine.Reason.DiskFull" xml:space="preserve">
+    <value>На диску немає місця.</value>
+  </data>
+  <data name="Quarantine.Reason.ReadFailed" xml:space="preserve">
+    <value>Не вдалося прочитати об’єкт повністю.</value>
+  </data>
+  <data name="Quarantine.Reason.UnrepresentableName" xml:space="preserve">
+    <value>Назву не можна зберегти без втрат.</value>
+  </data>
+  <data name="Quarantine.Reason.QuarantineUnavailable" xml:space="preserve">
+    <value>Карантин зараз недоступний.</value>
+  </data>
+  <data name="Quarantine.Reason.BackupWriteFailed" xml:space="preserve">
+    <value>Не вдалося зберегти копію, об’єкт не зачеплено.</value>
+  </data>
+  <data name="Quarantine.Reason.BackupVerificationFailed" xml:space="preserve">
+    <value>Копія не пройшла перевірку, об’єкт не зачеплено.</value>
+  </data>
+  <data name="Quarantine.Reason.DeleteFailed" xml:space="preserve">
+    <value>Не вдалося видалити.</value>
+  </data>
+  <data name="Quarantine.Reason.StopRefused" xml:space="preserve">
+    <value>Служба не дає себе зупинити.</value>
+  </data>
+  <data name="Quarantine.Reason.StopTimeout" xml:space="preserve">
+    <value>Служба не зупинилася вчасно.</value>
+  </data>
+  <data name="Quarantine.Reason.HasDependents" xml:space="preserve">
+    <value>Від служби залежать інші служби.</value>
+  </data>
+  <data name="Quarantine.Reason.MarkedForDeletion" xml:space="preserve">
+    <value>Службу буде видалено після перезавантаження.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgIdChanged" xml:space="preserve">
+    <value>Прив’язка до типу файлів змінилася.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgIdMissing" xml:space="preserve">
+    <value>Немає запису, до якого прив’язаний тип файлів.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgramStillListed" xml:space="preserve">
+    <value>Програма є в списку встановлених, і не можна перевірити, що це лише її залишки.</value>
+  </data>
 </root>

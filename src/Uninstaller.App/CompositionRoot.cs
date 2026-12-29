@@ -109,6 +109,7 @@ public static class CompositionRoot
         services.AddSingleton<IQuarantineStore>(sp => sp.GetRequiredService<QuarantineStore>());
         services.AddSingleton<QuarantinePurgeScheduler>(); // F-041 FR-1: age purge after the reconciliation, then every 24 h
         services.AddSingleton<IRestoreExecutor, RestoreExecutor>();
+        services.AddSingleton<IRequarantineExecutor, RequarantineExecutor>();
         services.AddSingleton<IRemovalHandler, FileRemovalHandler>();
         services.AddSingleton<IRemovalHandler, RegistryRemovalHandler>();
         services.AddSingleton<IRemovalHandler, ServiceRemovalHandler>(); // F-050

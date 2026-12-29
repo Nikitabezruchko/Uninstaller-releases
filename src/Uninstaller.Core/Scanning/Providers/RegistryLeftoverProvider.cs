@@ -15,6 +15,8 @@ namespace Uninstaller.Core.Scanning.Providers;
 /// </summary>
 public sealed class RegistryLeftoverProvider(
     IRegistry registry,
+    IFileSystem fileSystem,
+    ISystemEnvironment environment,
     PathNormalizer normalizer,
     RegistryValuePathReader values,
     ILogger<RegistryLeftoverProvider> log) : IFindingProvider
@@ -23,7 +25,7 @@ public sealed class RegistryLeftoverProvider(
         ["Microsoft", "Classes", "Policies", "WOW6432Node", "RegisteredApplications"],
         StringComparer.OrdinalIgnoreCase);
 
-    private static readonly (RegistryHive Hive, RegistryView View, string SubKey)[] Roots =
+    internal static readonly (RegistryHive Hive, RegistryView View, string SubKey)[] Roots =
     [
         (RegistryHive.CurrentUser, RegistryView.Registry64, "Software"),
         (RegistryHive.CurrentUser, RegistryView.Registry64, @"Software\WOW6432Node"),
@@ -126,6 +128,7 @@ public sealed class RegistryLeftoverProvider(
 
                 // A publisher or a shared key: the second level.
                 var inner = new List<Candidate>();
+                var refused = false; // S-10: a subkey of the target's name that may be shared - the key never carries it away
                 foreach (var childName in (children ??= SubKeys(hive, view, subKey)) ?? [])
                 {
                     ct.ThrowIfCancellationRequested();
@@ -140,10 +143,17 @@ public sealed class RegistryLeftoverProvider(
                         inner.Add(childCoded);
                     }
 
-                    if (target.Anchors.Name.Assess(childName, NameSubject.RegistryKey, isStandardLocation: true) is { } childFound
-                        && childFound.Match.Kind != NameMatchKind.ExactPublisherName
-                        && !partial.MayBeShared(target, childFound, childName, folder: null, () => SubKeys(hive, view, childSubKey))
-                        && (!shared || PartialNameRule.IsFullName(target, childName)))
+                    if (target.Anchors.Name.Assess(childName, NameSubject.RegistryKey, isStandardLocation: true) is not { } childFound
+                        || childFound.Match.Kind == NameMatchKind.ExactPublisherName)
+                    {
+                        continue;
+                    }
+
+                    if (partial.MayBeShared(target, childFound, childName, folder: null, () => SubKeys(hive, view, childSubKey)))
+                    {
+                        refused = true;
+                    }
+                    else if (!shared || PartialNameRule.IsFullName(target, childName))
                     {
                         inner.Add(NameCandidate(target, hive, view, childSubKey, childKey, childName,
                             shared ? childFound with { Confidence = Confidence.Low } : childFound, index));
@@ -152,6 +162,13 @@ public sealed class RegistryLeftoverProvider(
 
                 if (inner.Count == 0)
                 {
+                    // P-93: the same rule as for folders.
+                    if (!shared && !refused && partial.PublisherIsAlone(target, folder: null,
+                        PublisherPlaces.Children(target.Anchors.Name, environment, fileSystem, registry, normalizer, log)))
+                    {
+                        result.Add(FileLeftoverProvider.PublisherAlone(target, new RegistryKeyTarget(key), FindingGroup.Registry, name));
+                    }
+
                     continue;
                 }
 

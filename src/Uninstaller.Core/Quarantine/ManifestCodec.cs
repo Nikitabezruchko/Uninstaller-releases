@@ -25,7 +25,10 @@ internal sealed record PlannedLine(
     string? Slot,
     IReadOnlyDictionary<string, string> Data) : ManifestLine;
 
-internal sealed record OutcomeLine(int Item, QuarantineOutcome Outcome, string? Reason, string? ActualPath = null) : ManifestLine;
+internal sealed record OutcomeLine(int Item, QuarantineOutcome Outcome, string? Reason, string? ActualPath = null) : ManifestLine
+{
+    public string? Proof { get; init; }
+}
 
 internal sealed record UntrustedLine(string Root) : ManifestLine;
 
@@ -115,7 +118,8 @@ internal static class ManifestCodec
     /// <param name="remaining">PartiallyDeleted of a registry key: the remaining keys; the first <see cref="MaxRemaining"/> are
     /// written as "remaining", the count as "remainingCount".</param>
     public static string EncodeOutcome(
-        DateTimeOffset timestampUtc, int item, QuarantineOutcome outcome, string? reason, IReadOnlyList<string>? remaining = null, string? actualPath = null) => JsonLines.Write(writer =>
+        DateTimeOffset timestampUtc, int item, QuarantineOutcome outcome, string? reason, IReadOnlyList<string>? remaining = null, string? actualPath = null,
+        string? proof = null) => JsonLines.Write(writer =>
     {
         writer.WriteStartObject();
         writer.WriteString("t", outcome.ToString());
@@ -123,6 +127,7 @@ internal static class ManifestCodec
         writer.WriteNumber("i", item);
         WriteOptional(writer, "reason", reason is null ? null : JsonLines.Clean(reason));
         WriteOptional(writer, "actualPath", actualPath);
+        WriteOptional(writer, "proof", proof);
         if (remaining is not null)
         {
             writer.WriteStartArray("remaining");
@@ -181,6 +186,7 @@ internal static class ManifestCodec
                 _ when Outcomes.TryGetValue(type, out var outcome) => TryInt(root, "i", out var item) && item > 0
                     ? new OutcomeLine(item, outcome, TryString(root, "reason", out var reason) ? reason : null,
                         TryString(root, "actualPath", out var actual) ? actual : null)
+                    { Proof = TryString(root, "proof", out var proof) ? proof : null }
                     : null,
                 _ => new UnknownLine(type),
             };

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Uninstaller.App.Screens.Quarantine;
 using Uninstaller.App.Localization;
 using Uninstaller.App.Screens.Inspector;
+using Uninstaller.Core.Findings;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Removal;
 using Uninstaller.Core.Uninstall;
@@ -22,6 +23,7 @@ public sealed class UninstallSummaryViewModel : ObservableObject
         var removal = summary.Removal;
         var errors = Lines(removal, RemovalStatus.Failed, l);
         var skipped = Lines(removal, RemovalStatus.Skipped, l);
+        skipped.AddRange(KeptInKeys(removal, l));
         Errors = errors;
         Skipped = skipped;
 
@@ -168,6 +170,31 @@ public sealed class UninstallSummaryViewModel : ObservableObject
             ? []
             : [.. removal.Items.Where(i => i.Status == status)
                 .Select(i => new SummaryLine(FindingText.Name(i.Finding.Target, l), FindingText.RemovalReason(i.ReasonCode, l)))];
+
+    /// <summary>A key of the removed program itself: found by more than the publisher's name, and not a shared one.</summary>
+    private static bool IsOwnKey(Finding finding) => finding.Target is RegistryKeyTarget
+        && finding.Evidence.Any(e => e.Kind is not (EvidenceKind.ExactPublisherName or EvidenceKind.CommonPublisherName))
+        && !finding.Evidence.Any(e => e.Data.ContainsKey(EvidenceDataKeys.SharedFolder));
+
+    /// <summary>P-93: what the search itself left inside a key of the program (S-06, a protected or unreadable element) is not an item
+    /// of the removal, yet the user must see it (S-06: user's decision of 2026-12-29 - the program's own keys only, whatever the
+    /// setting about other programs says). Only for keys the run actually reached; an element with its own item is listed there.</summary>
+    private static IEnumerable<SummaryLine> KeptInKeys(RemovalSummary? removal, ILocalizer l)
+    {
+        if (removal is null)
+        {
+            return [];
+        }
+
+        var own = removal.Items.Select(i => i.Finding.Target).ToHashSet();
+        return removal.Items
+            .Where(i => IsOwnKey(i.Finding) && i.Status is not (RemovalStatus.NotExecuted or RemovalStatus.AlreadyAbsent)
+                && (i.Status != RemovalStatus.Skipped || i.ReasonCode == "NotEmpty"))
+            .SelectMany(i => i.Finding.Contents?.Excluded ?? [])
+            .Where(e => !own.Contains(e.Target))
+            .DistinctBy(e => e.Target)
+            .Select(e => new SummaryLine(FindingText.Name(e.Target, l), l[$"Results.Exclusion.{e.Reason}"]));
+    }
 
     private static string TitleKey(UninstallSummary summary, bool hasErrors)
     {

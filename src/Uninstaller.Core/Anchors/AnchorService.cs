@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Findings;
+using Uninstaller.Core.Launchers.Steam;
 using Uninstaller.Core.Paths;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Programs.Msi;
@@ -250,6 +251,14 @@ public sealed class AnchorService(
             excluded.Add(target.Program);
             excluded.UnionWith(target.Anchors.RelatedPrograms);
         }
+
+        // P-93: Steam leaves the game's own Uninstall key behind, emptied; the launcher source then reports the same game anew, under
+        // another id and without a folder. It is the target itself, told by that very key — not a neighbour owning it (S-06).
+        var ownKeys = targets.All.SelectMany(t => t.Anchors.UninstallKeys).Select(k => k.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        excluded.UnionWith(snapshot.Programs
+            .Where(p => p.Data is { LauncherId: SteamProvider.LauncherId, LauncherGameId: { } game, InstallLocation: null }
+                && p.Id == ProgramIds.Game(SteamProvider.LauncherId, game) && ownKeys.Contains(SteamProvider.UninstallKeyNameOf(game)))
+            .Select(p => p.Id));
 
         var publisherCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var program in snapshot.Programs)

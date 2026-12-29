@@ -263,9 +263,9 @@ public sealed class QuarantineStore : IQuarantineStore
         QuarantineItem item, QuarantineOutcome outcome, string? reasonCode, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (outcome is not (QuarantineOutcome.Restored or QuarantineOutcome.Purged))
+        if (outcome is not (QuarantineOutcome.Restored or QuarantineOutcome.Purged or QuarantineOutcome.Dismissed))
         {
-            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Only Restored and Purged are appended to an existing record.");
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Only Restored, Purged and Dismissed are appended to an existing record.");
         }
 
         return Task.Run(() => Append(item, outcome, reasonCode), cancellationToken);
@@ -311,6 +311,9 @@ public sealed class QuarantineStore : IQuarantineStore
 
     public Task<bool> RemoveFinishedRecordAsync(Guid operationId, CancellationToken cancellationToken = default) =>
         _purger.RemoveFinishedRecordAsync(operationId, cancellationToken);
+
+    public Task<bool> DismissRestoredAsync(Guid operationId, CancellationToken cancellationToken = default) =>
+        _purger.DismissRestoredAsync(operationId, cancellationToken);
 
     public Task<QuarantinePurgeReport> PurgeAfterRebootAsync(CancellationToken cancellationToken = default) =>
         _purger.RunAfterRebootAsync(cancellationToken);
@@ -577,7 +580,7 @@ public sealed class QuarantineStore : IQuarantineStore
         }
     }
 
-    internal bool TryAppendOutcome(string manifest, int number, QuarantineOutcome outcome, string? reason, ref bool terminated, string? actualPath = null)
+    internal bool TryAppendOutcome(string manifest, int number, QuarantineOutcome outcome, string? reason, ref bool terminated, string? actualPath = null, string? proof = null)
     {
         lock (_appendGate)
         {
@@ -589,7 +592,7 @@ public sealed class QuarantineStore : IQuarantineStore
                     terminated = true;
                 }
 
-                Files.AppendLine(manifest, ManifestCodec.EncodeOutcome(Time.GetUtcNow(), number, outcome, reason, actualPath: actualPath));
+                Files.AppendLine(manifest, ManifestCodec.EncodeOutcome(Time.GetUtcNow(), number, outcome, reason, actualPath: actualPath, proof: proof));
                 return true;
             }
             catch (Exception e) when (e is SystemIoException or ArgumentException)
@@ -691,6 +694,13 @@ public sealed class QuarantineStore : IQuarantineStore
                 // S1-1: Purged ends the life of an item that is still "in quarantine" at this very moment, never of a restored one.
                 if (outcome == QuarantineOutcome.Purged
                     && read.Part.Items.First(i => i.Number == item.Number).State != QuarantineItemState.InQuarantine)
+                {
+                    return new QuarantineFailure(QuarantineFailureKind.NotAppendable, item.ManifestPath);
+                }
+
+                // P-94: Dismissed only ever takes a restored item out of the list.
+                if (outcome == QuarantineOutcome.Dismissed
+                    && read.Part.Items.First(i => i.Number == item.Number).State != QuarantineItemState.Restored)
                 {
                     return new QuarantineFailure(QuarantineFailureKind.NotAppendable, item.ManifestPath);
                 }

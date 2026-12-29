@@ -43,7 +43,7 @@ public sealed class UninstallFlowTests : IDisposable
         QuarantineRequest? asked = null;
         _rig.Coordinator.QuarantineRequested += request => asked = request;
         var quarantine = new QuarantineRig();
-        var screen = new QuarantineScreenViewModel(quarantine.Store, quarantine.Restore, quarantine.Catalog, quarantine.Dialogs,
+        var screen = new QuarantineScreenViewModel(quarantine.Store, quarantine.Restore, quarantine.Requarantine, quarantine.Catalog, quarantine.Dialogs,
             quarantine.L, NullLogger<QuarantineScreenViewModel>.Instance);
         using var categories = new ProgramCategoriesViewModel(Substitute.For<ISettingsStore>(), quarantine.L,
             new ImmediateDispatcher(), new ListLogger<ProgramCategoriesViewModel>());

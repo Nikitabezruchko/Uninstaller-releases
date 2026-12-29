@@ -36,6 +36,7 @@ internal enum ClassesRole
 internal static class AssociationLocations
 {
     private const string FileExts = @"\Microsoft\Windows\CurrentVersion\Explorer\FileExts";
+    private const string OpenWith = "OpenWithProgids";
 
     /// <summary>Structural children of Classes: never a ProgID of a program.</summary>
     private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
@@ -357,19 +358,22 @@ internal static class AssociationLocations
                     foreach (var name in SubKeys(registry, hive, container))
                     {
                         if (name.Length > 0 && name[0] == '.'
-                            && (Points(registry.GetValue(hive, RegistryView.Registry64, $@"{container}\{name}", string.Empty), progId)
-                                || WithProgId(registry, hive, $@"{container}\{name}\OpenWithProgids", progId)))
+                            && Points(registry.GetValue(hive, RegistryView.Registry64, $@"{container}\{name}", string.Empty), progId))
                         {
                             return true;
                         }
                     }
                 }
 
+                if (OpenWithLists(registry, hive).Any(list => WithProgId(registry, hive, list, progId)))
+                {
+                    return true;
+                }
+
                 var exts = FileExtsKey(hive);
                 foreach (var name in SubKeys(registry, hive, exts))
                 {
-                    if (WithProgId(registry, hive, $@"{exts}\{name}\OpenWithProgids", progId)
-                        || Points(registry.GetValue(hive, RegistryView.Registry64, $@"{exts}\{name}\UserChoice", "ProgId"), progId))
+                    if (Points(registry.GetValue(hive, RegistryView.Registry64, $@"{exts}\{name}\UserChoice", "ProgId"), progId))
                     {
                         return true;
                     }
@@ -382,6 +386,21 @@ internal static class AssociationLocations
         {
             return true;
         }
+    }
+
+    /// <summary>P-93: every "OpenWithProgids" list of a hive, existing or not — of an extension in both Classes containers and in
+    /// Explorer\FileExts. ONE enumeration for the search and for <see cref="BindingsRemain"/>. Reads may throw.</summary>
+    public static IEnumerable<string> OpenWithLists(IRegistry registry, RegistryHive hive) =>
+        Containers(hive).SelectMany(container => SubKeys(registry, hive, container).Where(n => n.Length > 0 && n[0] == '.')
+                .Select(n => $@"{container}\{n}\{OpenWith}"))
+            .Concat(SubKeys(registry, hive, FileExtsKey(hive)).Select(n => $@"{FileExtsKey(hive)}\{n}\{OpenWith}"));
+
+    /// <summary>The key is the "OpenWithProgids" list of an extension in one of the places of <see cref="OpenWithLists"/>.</summary>
+    public static bool IsOpenWithList(RegistryPath key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return key.Name.Equals(OpenWith, StringComparison.OrdinalIgnoreCase) && key.Parent is { } extension
+            && extension.Name.Length > 0 && extension.Name[0] == '.' && (IsClassesExtension(extension) || IsFileExtsExtension(extension));
     }
 
     private static bool Points(RegistryValue? value, string progId) =>

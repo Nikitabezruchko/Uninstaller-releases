@@ -113,7 +113,7 @@ public sealed class RegistryLeftoverProviderTests
             .AddValue(Lm, V64, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", "Zorbix", RegistryValue.String(@"C:\z.exe"))
             .AddKey(Cu, V64, @"Software\Xeno\Yaml\Zorbix");
         var recording = new RecordingRegistry(registry);
-        var provider = new RegistryLeftoverProvider(recording, world.Anchors.Normalizer, new RegistryValuePathReader(world.Anchors.Normalizer), world.RegistryLog);
+        var provider = new RegistryLeftoverProvider(recording, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, new RegistryValuePathReader(world.Anchors.Normalizer), world.RegistryLog);
 
         var windowsTools = await world.ScanAsync(await world.CaptureAsync("wt"), provider);
         var zorbix = await world.ScanAsync(await world.CaptureAsync("z"), provider);
@@ -174,7 +174,7 @@ public sealed class RegistryLeftoverProviderTests
         world.Anchors.Add("z", "Zorbix");
         world.Anchors.System.Registry.AddLink(Cu, V64, @"Software\Zorbix", @"\REGISTRY\MACHINE\SOFTWARE\Microsoft");
         var recording = new RecordingRegistry(world.Anchors.System.Registry);
-        var provider = new RegistryLeftoverProvider(recording, world.Anchors.Normalizer, new RegistryValuePathReader(world.Anchors.Normalizer), world.RegistryLog);
+        var provider = new RegistryLeftoverProvider(recording, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, new RegistryValuePathReader(world.Anchors.Normalizer), world.RegistryLog);
 
         var result = await world.ScanAsync(await world.CaptureAsync("z"), provider);
 
@@ -225,7 +225,7 @@ public sealed class RegistryLeftoverProviderTests
 
         world.Anchors.System.Registry.AddKey(Cu, V64, @"Software\Zorbix\Sub");
         var recording = new RecordingRegistry(world.Anchors.System.Registry);
-        var provider = new RegistryLeftoverProvider(recording, world.Anchors.Normalizer, new RegistryValuePathReader(world.Anchors.Normalizer), world.RegistryLog);
+        var provider = new RegistryLeftoverProvider(recording, world.Anchors.System.FileSystem, world.Anchors.System.Environment, world.Anchors.Normalizer, new RegistryValuePathReader(world.Anchors.Normalizer), world.RegistryLog);
         var targets = await world.CaptureAsync("z");
 
         var result = await world.ScanAsync(targets, provider);

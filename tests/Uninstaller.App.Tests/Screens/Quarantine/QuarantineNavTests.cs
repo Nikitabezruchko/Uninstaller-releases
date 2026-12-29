@@ -37,7 +37,7 @@ public sealed class QuarantineNavTests : IDisposable
         var ui = new ImmediateDispatcher();
         _shell = new ShellViewModel(_navigation, ui, new DialogHostViewModel());
         _categories = new ProgramCategoriesViewModel(settings, _rig.L, ui, new ListLogger<ProgramCategoriesViewModel>());
-        _screen = new QuarantineScreenViewModel(_rig.Store, _rig.Restore, _rig.Catalog, _rig.Dialogs, _rig.L, NullLogger<QuarantineScreenViewModel>.Instance);
+        _screen = new QuarantineScreenViewModel(_rig.Store, _rig.Restore, _rig.Requarantine, _rig.Catalog, _rig.Dialogs, _rig.L, NullLogger<QuarantineScreenViewModel>.Instance);
         _nav = new QuarantineNavViewModel(_navigation, _shell, _screen, new QuarantineInspectorViewModel(_screen), _categories, _rig.L);
         _navigation.NavigateTo(new Programs(), addToHistory: false);
         _shell.InspectorContent = _programsInspector;
@@ -132,7 +132,14 @@ public sealed class QuarantineNavTests : IDisposable
         Assert.True(nav.IsAvailable);
         nav.OpenCommand.Execute(null);
 
+        // P-94: what was restored keeps the item too, but is not counted as held.
         _rig.Records[0] = Stored(QuarantineItemState.Restored);
+        await _screen.LoadAsync();
+        Assert.True(nav.IsAvailable);
+        Assert.Equal(0, nav.Count);
+        Assert.Null(nav.HeldText);
+
+        _rig.Records[0] = Stored(QuarantineItemState.Dismissed);
         await _screen.LoadAsync();
 
         Assert.False(nav.IsAvailable);

@@ -1,3 +1,5 @@
+using Uninstaller.Core.Paths;
+using Uninstaller.Testing;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Quarantine;
@@ -24,11 +26,14 @@ internal sealed class RestoreFixture
     internal Guid Id => Session.OperationId;
     internal static RegistrySnapshotValue Value => new("v", new RegistryValueBytes(0x55, [9, 0, 5]));
 
-    internal RestoreFixture()
+    internal RestoreFixture(bool sharedFileRule = false)
     {
         Store = new(World.Fs, Registry, World.System.Environment, World.Settings,
             new Core.Safety.SafetyGuard(new(World.System.Environment, Fs), World.System.Environment, Fs, Registry,
-                World.Settings, [new Core.Safety.Rules.ForeignRootRule()], World.GuardLog),
+                World.Settings, sharedFileRule
+                    ? [new Core.Safety.Rules.ForeignRootRule(), new Core.Safety.Rules.SharedFileRule(Registry,
+                        new PathNormalizer(World.System.Environment, Fs), new ListLogger<Core.Safety.Rules.SharedFileRule>())]
+                    : [new Core.Safety.Rules.ForeignRootRule()], World.GuardLog),
             World.Journal, World.Clock, [], World.Log);
         Session = Store.OpenSession(QuarantineWorld.Info());
     }

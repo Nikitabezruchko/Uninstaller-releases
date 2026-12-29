@@ -1361,7 +1361,7 @@
     <value>Supprimer</value>
   </data>
   <data name="Quarantine.Action.RemoveRecord" xml:space="preserve">
-    <value>Retirer l'enregistrement</value>
+    <value>Retirer de la liste</value>
   </data>
   <data name="Quarantine.Action.Cancel" xml:space="preserve">
     <value>Arrêter</value>
@@ -1388,16 +1388,16 @@
     <value>Supprimer définitivement</value>
   </data>
   <data name="Quarantine.RemoveRecord.Title" xml:space="preserve">
-    <value>Retirer l'enregistrement ?</value>
+    <value>Retirer de la liste ?</value>
   </data>
   <data name="Quarantine.RemoveRecord.Message" xml:space="preserve">
-    <value>Tout ce que contenait « {0} » est déjà restauré ou supprimé. L'enregistrement vide sera retiré définitivement.</value>
+    <value>Il ne reste rien dans « {0} ». L’entrée sera retirée de la liste.</value>
   </data>
   <data name="Quarantine.RemoveRecord.Confirm" xml:space="preserve">
-    <value>Retirer l'enregistrement</value>
+    <value>Retirer de la liste</value>
   </data>
   <data name="Quarantine.RemoveRecord.Failed" xml:space="preserve">
-    <value>L'enregistrement n'a pas été retiré : il contient encore quelque chose ou il est utilisé.</value>
+    <value>Impossible de retirer de la liste : l’entrée est utilisée ou illisible.</value>
   </data>
   <data name="Quarantine.ActionFailed" xml:space="preserve">
     <value>L'action a échoué. Les détails se trouvent dans le journal.</value>
@@ -2142,4 +2142,178 @@
   <data name="Report.Error.TooMany" xml:space="preserve"><value>Trop de rapports. Réessayez plus tard ou enregistrez le rapport sur le Bureau.</value></data>
   <data name="Report.Error.Refused" xml:space="preserve"><value>Le rapport n’a pas été accepté. Réessayez plus tard ou enregistrez-le sur le Bureau.</value></data>
   <data name="Report.Error.Unavailable" xml:space="preserve"><value>L’envoi n’est pas configuré dans cette version. Vous pouvez enregistrer le rapport dans un fichier.</value></data>
+  <data name="Quarantine.RemoveRecord.RestoredMessage" xml:space="preserve">
+    <value>« {0} » quittera la liste des éléments restaurés. Les fichiers et réglages restaurés restent en place.</value>
+  </data>
+  <data name="Quarantine.Group.Held" xml:space="preserve">
+    <value>Quarantaine</value>
+  </data>
+  <data name="Quarantine.Group.Restored" xml:space="preserve">
+    <value>Restaurés</value>
+  </data>
+  <data name="Quarantine.Action.Requarantine" xml:space="preserve">
+    <value>Supprimer à nouveau</value>
+  </data>
+  <data name="Quarantine.Requarantine.Title" xml:space="preserve">
+    <value>Supprimer à nouveau ?</value>
+  </data>
+  <data name="Quarantine.Requarantine.Message" xml:space="preserve">
+    <value>« {0} » : {1} retourneront en quarantaine. Vous pourrez les restaurer à nouveau.</value>
+  </data>
+  <data name="Quarantine.Progress.Requarantine" xml:space="preserve">
+    <value>Suppression : {0} sur {1}</value>
+  </data>
+  <data name="Quarantine.Result.RequarantineTitle" xml:space="preserve">
+    <value>Nouvelle suppression</value>
+  </data>
+  <data name="Quarantine.Result.Moved" xml:space="preserve">
+    <value>En quarantaine</value>
+  </data>
+  <data name="Quarantine.Result.LeftInPlace" xml:space="preserve">
+    <value>Non déplacés</value>
+  </data>
+  <data name="Quarantine.ItemState.Dismissed" xml:space="preserve">
+    <value>retiré de la liste</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Dismissed" xml:space="preserve">
+    <value>Retiré de la liste</value>
+  </data>
+  <data name="Quarantine.Reason.NotRestored" xml:space="preserve">
+    <value>Cet élément n’est pas restauré.</value>
+  </data>
+  <data name="Quarantine.Reason.NothingRestored" xml:space="preserve">
+    <value>Il ne reste aucun élément restauré.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgramInstalledAgain" xml:space="preserve">
+    <value>Le programme est de nouveau installé : ses éléments ne sont pas touchés.</value>
+  </data>
+  <data name="Quarantine.Reason.ManifestWriteFailed" xml:space="preserve">
+    <value>Les informations de restauration n’ont pas pu être écrites ; l’opération a été arrêtée.</value>
+  </data>
+  <data name="Quarantine.Reason.Cancelled" xml:space="preserve">
+    <value>Arrêté.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidMetadata" xml:space="preserve">
+    <value>L’enregistrement de cet élément est incomplet ou endommagé.</value>
+  </data>
+  <data name="Quarantine.Reason.NoBackup" xml:space="preserve">
+    <value>Aucune copie ne permet de comparer l’élément.</value>
+  </data>
+  <data name="Quarantine.Reason.NoRestoreProof" xml:space="preserve">
+    <value>Impossible de vérifier qu’il s’agit bien du fichier restauré.</value>
+  </data>
+  <data name="Quarantine.Reason.ObjectChanged" xml:space="preserve">
+    <value>L’élément a changé depuis sa restauration.</value>
+  </data>
+  <data name="Quarantine.Reason.UnsupportedKind" xml:space="preserve">
+    <value>Ce type d’élément ne peut pas être supprimé ainsi.</value>
+  </data>
+  <data name="Quarantine.Reason.UnsupportedVolume" xml:space="preserve">
+    <value>La quarantaine n’est pas prise en charge sur ce disque.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidCommand" xml:space="preserve">
+    <value>La commande ou le chemin de l’élément n’a pas pu être lu.</value>
+  </data>
+  <data name="Quarantine.Reason.SourceKept" xml:space="preserve">
+    <value>L’élément associé doit d’abord être supprimé.</value>
+  </data>
+  <data name="Quarantine.Reason.BindingRemains" xml:space="preserve">
+    <value>Cette clé est encore référencée.</value>
+  </data>
+  <data name="Quarantine.Reason.PartiallyDeleted" xml:space="preserve">
+    <value>Supprimé seulement en partie.</value>
+  </data>
+  <data name="Quarantine.Reason.AlreadyAbsent" xml:space="preserve">
+    <value>L’élément n’existe plus.</value>
+  </data>
+  <data name="Quarantine.Reason.S-03" xml:space="preserve">
+    <value>Appartient à Windows.</value>
+  </data>
+  <data name="Quarantine.Reason.S-04" xml:space="preserve">
+    <value>Emplacement protégé ou lien : non touché.</value>
+  </data>
+  <data name="Quarantine.Reason.S-05" xml:space="preserve">
+    <value>Appartient à un autre programme installé.</value>
+  </data>
+  <data name="Quarantine.Reason.S-06" xml:space="preserve">
+    <value>Un autre programme semble l’utiliser.</value>
+  </data>
+  <data name="Quarantine.Reason.S-09" xml:space="preserve">
+    <value>Partagé : d’autres l’utilisent.</value>
+  </data>
+  <data name="Quarantine.Reason.S-13" xml:space="preserve">
+    <value>Mène ailleurs par un lien : non touché.</value>
+  </data>
+  <data name="Quarantine.Reason.S-16" xml:space="preserve">
+    <value>L’association de fichiers est utilisée par d’autres.</value>
+  </data>
+  <data name="Quarantine.Reason.S-19" xml:space="preserve">
+    <value>Les règles de sécurité interdisent de le supprimer.</value>
+  </data>
+  <data name="Quarantine.Reason.Busy" xml:space="preserve">
+    <value>Le fichier ou l’élément est utilisé par un autre programme.</value>
+  </data>
+  <data name="Quarantine.Reason.AccessDenied" xml:space="preserve">
+    <value>Accès refusé.</value>
+  </data>
+  <data name="Quarantine.Reason.NotFound" xml:space="preserve">
+    <value>Élément introuvable.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidPath" xml:space="preserve">
+    <value>Chemin non valide.</value>
+  </data>
+  <data name="Quarantine.Reason.AlreadyExists" xml:space="preserve">
+    <value>Un élément existe déjà à cet emplacement.</value>
+  </data>
+  <data name="Quarantine.Reason.DirectoryNotEmpty" xml:space="preserve">
+    <value>Le dossier n’est pas vide.</value>
+  </data>
+  <data name="Quarantine.Reason.CrossVolume" xml:space="preserve">
+    <value>L’élément se trouve sur un autre disque.</value>
+  </data>
+  <data name="Quarantine.Reason.LinkInPath" xml:space="preserve">
+    <value>Le chemin passe par un lien : non touché.</value>
+  </data>
+  <data name="Quarantine.Reason.DiskFull" xml:space="preserve">
+    <value>Le disque est plein.</value>
+  </data>
+  <data name="Quarantine.Reason.ReadFailed" xml:space="preserve">
+    <value>L’élément n’a pas pu être lu en entier.</value>
+  </data>
+  <data name="Quarantine.Reason.UnrepresentableName" xml:space="preserve">
+    <value>Le nom ne peut pas être enregistré sans perte.</value>
+  </data>
+  <data name="Quarantine.Reason.QuarantineUnavailable" xml:space="preserve">
+    <value>La quarantaine n’est pas disponible.</value>
+  </data>
+  <data name="Quarantine.Reason.BackupWriteFailed" xml:space="preserve">
+    <value>La copie n’a pas pu être enregistrée ; l’élément n’a pas été touché.</value>
+  </data>
+  <data name="Quarantine.Reason.BackupVerificationFailed" xml:space="preserve">
+    <value>La copie n’a pas passé la vérification ; l’élément n’a pas été touché.</value>
+  </data>
+  <data name="Quarantine.Reason.DeleteFailed" xml:space="preserve">
+    <value>La suppression a échoué.</value>
+  </data>
+  <data name="Quarantine.Reason.StopRefused" xml:space="preserve">
+    <value>Le service refuse de s’arrêter.</value>
+  </data>
+  <data name="Quarantine.Reason.StopTimeout" xml:space="preserve">
+    <value>Le service ne s’est pas arrêté à temps.</value>
+  </data>
+  <data name="Quarantine.Reason.HasDependents" xml:space="preserve">
+    <value>D’autres services dépendent de ce service.</value>
+  </data>
+  <data name="Quarantine.Reason.MarkedForDeletion" xml:space="preserve">
+    <value>Le service sera supprimé après un redémarrage.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgIdChanged" xml:space="preserve">
+    <value>L’association de fichiers a changé.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgIdMissing" xml:space="preserve">
+    <value>L’entrée liée au type de fichier est absente.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgramStillListed" xml:space="preserve">
+    <value>Le programme figure dans la liste des programmes installés, et il est impossible de vérifier qu’il ne s’agit que de ses restes.</value>
+  </data>
 </root>

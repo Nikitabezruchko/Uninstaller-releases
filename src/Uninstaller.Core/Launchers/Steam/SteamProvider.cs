@@ -318,7 +318,7 @@ public sealed partial class SteamProvider(IRegistry registry, IFileSystem files,
 
     // ---- FR-4 ----
 
-    private static string UninstallKeyNameOf(string id) => "Steam App " + id;
+    internal static string UninstallKeyNameOf(string id) => "Steam App " + id;
 
     /// <summary>Uninstall entries "Steam App N" without a manifest stay games (without a folder): their presence mark is absent.</summary>
     private void AddLegacyEntries(string steamExe, Dictionary<string, LauncherGame> games, HashSet<string> seen, CancellationToken ct)

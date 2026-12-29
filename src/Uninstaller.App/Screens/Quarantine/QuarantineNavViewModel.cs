@@ -19,8 +19,8 @@ public sealed class QuarantineInspectorViewModel(QuarantineScreenViewModel scree
 /// <summary>
 /// F-043 FR-1: the "Quarantine" item of the side panel (with the number of records) and the way to the screen through the navigation
 /// service (F-013 FR-11). Opening swaps the inspector of the shell; leaving the screen (any category, also the selected one) restores it.
-/// The item is not in the panel only when the file quarantine is switched off AND the list was read and holds nothing to restore or
-/// erase; the summaries lead to the screen either way.
+/// The item is not in the panel only when the file quarantine is switched off AND the list was read and neither block holds anything
+/// to act on; the summaries lead to the screen either way.
 /// </summary>
 public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposable
 {
@@ -95,7 +95,7 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
     public string CounterText => Count.ToString(_l.Culture);
 
     /// <summary>How much the quarantine holds; null when nothing.</summary>
-    public string? HeldText => _screen.Rows.Sum(r => r.Record.TotalBytes) is > 0 and var held ? _l.Format("Quarantine.Held", _l.FormatSize(held)) : null;
+    public string? HeldText => _screen.Rows.Where(r => !r.IsRestored).Sum(r => r.Record.TotalBytes) is > 0 and var held ? _l.Format("Quarantine.Held", _l.FormatSize(held)) : null;
 
     public bool IsOpen => ReferenceEquals(_navigation.CurrentScreen, _screen);
 
@@ -229,7 +229,7 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
 
     private void UpdateAvailability()
     {
-        var available = _quarantineOn || !_listRead || _screen.Rows.Any(r => !r.NothingLeft);
+        var available = _quarantineOn || !_listRead || _screen.Rows.Count > 0;
         if (available == IsAvailable)
         {
             return;
@@ -257,7 +257,7 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
     {
         _listRead = !_screen.IsIncomplete;
         UpdateAvailability();
-        Count = _screen.Rows.Count;
+        Count = _screen.Rows.Count(r => !r.IsRestored); // P-94: what is held, not what was restored
         OnPropertyChanged(nameof(CounterText));
         OnPropertyChanged(nameof(HeldText));
     }

@@ -1353,7 +1353,7 @@
     <value>Очистить</value>
   </data>
   <data name="Quarantine.Action.RemoveRecord" xml:space="preserve">
-    <value>Убрать запись</value>
+    <value>Убрать из списка</value>
   </data>
   <data name="Quarantine.Action.Cancel" xml:space="preserve">
     <value>Остановить</value>
@@ -1380,16 +1380,16 @@
     <value>Очистить безвозвратно</value>
   </data>
   <data name="Quarantine.RemoveRecord.Title" xml:space="preserve">
-    <value>Убрать запись?</value>
+    <value>Убрать из списка?</value>
   </data>
   <data name="Quarantine.RemoveRecord.Message" xml:space="preserve">
-    <value>Всё из «{0}» уже восстановлено или очищено. Пустая запись будет убрана безвозвратно.</value>
+    <value>В записи «{0}» ничего не осталось. Она будет убрана из списка.</value>
   </data>
   <data name="Quarantine.RemoveRecord.Confirm" xml:space="preserve">
-    <value>Убрать запись</value>
+    <value>Убрать из списка</value>
   </data>
   <data name="Quarantine.RemoveRecord.Failed" xml:space="preserve">
-    <value>Запись не убрана: в ней что-то осталось или она используется.</value>
+    <value>Не получилось убрать из списка: запись сейчас используется или её не удаётся прочитать.</value>
   </data>
   <data name="Quarantine.ActionFailed" xml:space="preserve">
     <value>Действие не удалось. Подробности — в журнале приложения.</value>
@@ -1850,4 +1850,178 @@
   <data name="Report.Error.TooMany" xml:space="preserve"><value>Слишком много отчётов. Повторите позже или сохраните отчёт на рабочий стол.</value></data>
   <data name="Report.Error.Refused" xml:space="preserve"><value>Отчёт не принят. Повторите позже или сохраните его на рабочий стол.</value></data>
   <data name="Report.Error.Unavailable" xml:space="preserve"><value>В этой сборке отправка не настроена. Отчёт можно сохранить в файл.</value></data>
+  <data name="Quarantine.RemoveRecord.RestoredMessage" xml:space="preserve">
+    <value>«{0}» уберётся из списка восстановленных. Восстановленные файлы и настройки останутся на месте.</value>
+  </data>
+  <data name="Quarantine.Group.Held" xml:space="preserve">
+    <value>Карантин</value>
+  </data>
+  <data name="Quarantine.Group.Restored" xml:space="preserve">
+    <value>Восстановленные</value>
+  </data>
+  <data name="Quarantine.Action.Requarantine" xml:space="preserve">
+    <value>Удалить снова</value>
+  </data>
+  <data name="Quarantine.Requarantine.Title" xml:space="preserve">
+    <value>Удалить снова?</value>
+  </data>
+  <data name="Quarantine.Requarantine.Message" xml:space="preserve">
+    <value>«{0}»: {1} вернутся в карантин. Оттуда их можно будет восстановить.</value>
+  </data>
+  <data name="Quarantine.Progress.Requarantine" xml:space="preserve">
+    <value>Удаление: {0} из {1}</value>
+  </data>
+  <data name="Quarantine.Result.RequarantineTitle" xml:space="preserve">
+    <value>Удаление восстановленного</value>
+  </data>
+  <data name="Quarantine.Result.Moved" xml:space="preserve">
+    <value>В карантине</value>
+  </data>
+  <data name="Quarantine.Result.LeftInPlace" xml:space="preserve">
+    <value>Не перенесено</value>
+  </data>
+  <data name="Quarantine.ItemState.Dismissed" xml:space="preserve">
+    <value>убрано из списка</value>
+  </data>
+  <data name="Enum.QuarantineItemState.Dismissed" xml:space="preserve">
+    <value>Убрано из списка</value>
+  </data>
+  <data name="Quarantine.Reason.NotRestored" xml:space="preserve">
+    <value>Этот объект не восстановлен.</value>
+  </data>
+  <data name="Quarantine.Reason.NothingRestored" xml:space="preserve">
+    <value>Восстановленных объектов не осталось.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgramInstalledAgain" xml:space="preserve">
+    <value>Программа снова установлена: её объекты не трогаем.</value>
+  </data>
+  <data name="Quarantine.Reason.ManifestWriteFailed" xml:space="preserve">
+    <value>Не получилось записать сведения для восстановления, действие остановлено.</value>
+  </data>
+  <data name="Quarantine.Reason.Cancelled" xml:space="preserve">
+    <value>Остановлено.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidMetadata" xml:space="preserve">
+    <value>Запись об объекте неполная или повреждена.</value>
+  </data>
+  <data name="Quarantine.Reason.NoBackup" xml:space="preserve">
+    <value>Нет копии, с которой можно сверить объект.</value>
+  </data>
+  <data name="Quarantine.Reason.NoRestoreProof" xml:space="preserve">
+    <value>Нельзя проверить, тот ли это файл, что был восстановлен.</value>
+  </data>
+  <data name="Quarantine.Reason.ObjectChanged" xml:space="preserve">
+    <value>Объект изменился после восстановления.</value>
+  </data>
+  <data name="Quarantine.Reason.UnsupportedKind" xml:space="preserve">
+    <value>Этот вид объекта так удалить нельзя.</value>
+  </data>
+  <data name="Quarantine.Reason.UnsupportedVolume" xml:space="preserve">
+    <value>На этом диске карантин не поддерживается.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidCommand" xml:space="preserve">
+    <value>Команду или путь объекта не удалось разобрать.</value>
+  </data>
+  <data name="Quarantine.Reason.SourceKept" xml:space="preserve">
+    <value>Сначала должен уйти связанный с ним объект.</value>
+  </data>
+  <data name="Quarantine.Reason.BindingRemains" xml:space="preserve">
+    <value>На этот ключ всё ещё ссылаются.</value>
+  </data>
+  <data name="Quarantine.Reason.PartiallyDeleted" xml:space="preserve">
+    <value>Удалено не полностью.</value>
+  </data>
+  <data name="Quarantine.Reason.AlreadyAbsent" xml:space="preserve">
+    <value>Этого объекта уже нет.</value>
+  </data>
+  <data name="Quarantine.Reason.S-03" xml:space="preserve">
+    <value>Относится к Windows.</value>
+  </data>
+  <data name="Quarantine.Reason.S-04" xml:space="preserve">
+    <value>Защищённое место или ссылка: не трогаем.</value>
+  </data>
+  <data name="Quarantine.Reason.S-05" xml:space="preserve">
+    <value>Принадлежит другой установленной программе.</value>
+  </data>
+  <data name="Quarantine.Reason.S-06" xml:space="preserve">
+    <value>Похоже, этим пользуется другая программа.</value>
+  </data>
+  <data name="Quarantine.Reason.S-09" xml:space="preserve">
+    <value>Общий объект: им пользуются другие.</value>
+  </data>
+  <data name="Quarantine.Reason.S-13" xml:space="preserve">
+    <value>Ведёт по ссылке в другое место: не трогаем.</value>
+  </data>
+  <data name="Quarantine.Reason.S-16" xml:space="preserve">
+    <value>Привязка к типу файлов используется другими.</value>
+  </data>
+  <data name="Quarantine.Reason.S-19" xml:space="preserve">
+    <value>Правила безопасности не разрешают это удалить.</value>
+  </data>
+  <data name="Quarantine.Reason.Busy" xml:space="preserve">
+    <value>Файл или объект занят другой программой.</value>
+  </data>
+  <data name="Quarantine.Reason.AccessDenied" xml:space="preserve">
+    <value>Нет доступа.</value>
+  </data>
+  <data name="Quarantine.Reason.NotFound" xml:space="preserve">
+    <value>Объект не найден.</value>
+  </data>
+  <data name="Quarantine.Reason.InvalidPath" xml:space="preserve">
+    <value>Неверный путь.</value>
+  </data>
+  <data name="Quarantine.Reason.AlreadyExists" xml:space="preserve">
+    <value>На этом месте уже что-то есть.</value>
+  </data>
+  <data name="Quarantine.Reason.DirectoryNotEmpty" xml:space="preserve">
+    <value>Папка не пуста.</value>
+  </data>
+  <data name="Quarantine.Reason.CrossVolume" xml:space="preserve">
+    <value>Объект оказался на другом диске.</value>
+  </data>
+  <data name="Quarantine.Reason.LinkInPath" xml:space="preserve">
+    <value>Путь ведёт через ссылку: не трогаем.</value>
+  </data>
+  <data name="Quarantine.Reason.DiskFull" xml:space="preserve">
+    <value>На диске нет места.</value>
+  </data>
+  <data name="Quarantine.Reason.ReadFailed" xml:space="preserve">
+    <value>Не удалось прочитать объект целиком.</value>
+  </data>
+  <data name="Quarantine.Reason.UnrepresentableName" xml:space="preserve">
+    <value>Имя нельзя сохранить без потерь.</value>
+  </data>
+  <data name="Quarantine.Reason.QuarantineUnavailable" xml:space="preserve">
+    <value>Карантин сейчас недоступен.</value>
+  </data>
+  <data name="Quarantine.Reason.BackupWriteFailed" xml:space="preserve">
+    <value>Не удалось сохранить копию, объект не тронут.</value>
+  </data>
+  <data name="Quarantine.Reason.BackupVerificationFailed" xml:space="preserve">
+    <value>Копия не прошла проверку, объект не тронут.</value>
+  </data>
+  <data name="Quarantine.Reason.DeleteFailed" xml:space="preserve">
+    <value>Не получилось удалить.</value>
+  </data>
+  <data name="Quarantine.Reason.StopRefused" xml:space="preserve">
+    <value>Служба не даёт себя остановить.</value>
+  </data>
+  <data name="Quarantine.Reason.StopTimeout" xml:space="preserve">
+    <value>Служба не остановилась вовремя.</value>
+  </data>
+  <data name="Quarantine.Reason.HasDependents" xml:space="preserve">
+    <value>От службы зависят другие службы.</value>
+  </data>
+  <data name="Quarantine.Reason.MarkedForDeletion" xml:space="preserve">
+    <value>Служба будет удалена после перезагрузки.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgIdChanged" xml:space="preserve">
+    <value>Привязка к типу файлов изменилась.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgIdMissing" xml:space="preserve">
+    <value>Нет записи, к которой привязан тип файлов.</value>
+  </data>
+  <data name="Quarantine.Reason.ProgramStillListed" xml:space="preserve">
+    <value>Программа есть в списке установленных, и нельзя проверить, что это только её остатки.</value>
+  </data>
 </root>

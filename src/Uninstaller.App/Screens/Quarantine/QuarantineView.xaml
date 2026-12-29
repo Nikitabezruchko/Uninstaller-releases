@@ -21,7 +21,7 @@
         </Style>
 
         <!-- A row of the list (DESIGN.md "list row"): name and version, date, badges, number of items, size. -->
-        <DataTemplate x:Key="Quarantine.Row" DataType="{x:Type q:QuarantineRecordRow}">
+        <DataTemplate DataType="{x:Type q:QuarantineRecordRow}">
             <Grid MinHeight="40">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -57,6 +57,30 @@
             </Grid>
         </DataTemplate>
 
+        <!-- P-94: the headings of the two blocks. -->
+        <DataTemplate DataType="{x:Type q:QuarantineHeldHeading}">
+            <TextBlock Text="{l:Loc Quarantine.Group.Held}" Style="{DynamicResource Text.ColumnHeader}" />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type q:QuarantineRestoredHeading}">
+            <TextBlock Text="{l:Loc Quarantine.Group.Restored}" Style="{DynamicResource Text.ColumnHeader}" />
+        </DataTemplate>
+
+        <!-- A heading is a plain line: not selectable, the keyboard passes over it. -->
+        <Style x:Key="Quarantine.Entry" TargetType="ListBoxItem" BasedOn="{StaticResource ListItem.Row}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Converter={x:Static q:IsHeading.Instance}}" Value="True">
+                    <Setter Property="IsEnabled" Value="False" />
+                    <Setter Property="Focusable" Value="False" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <ContentPresenter Margin="4,8,0,4" />
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <Grid Margin="12,6,0,0">
@@ -89,7 +113,7 @@
 
         <Grid Grid.Row="2">
             <!-- Records: virtualized with recycling (ListBox.Rows). -->
-            <ListBox Style="{StaticResource ListBox.Rows}" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Quarantine.Row}"
+            <ListBox Style="{StaticResource ListBox.Rows}" ItemsSource="{Binding Entries}" ItemContainerStyle="{StaticResource Quarantine.Entry}"
                      SelectedItem="{Binding SelectedRow, Mode=TwoWay}" AutomationProperties.AutomationId="QuarantineList" x:Name="Records" />
             <Canvas x:Name="Departed" IsHitTestVisible="False" ClipToBounds="True" />
 

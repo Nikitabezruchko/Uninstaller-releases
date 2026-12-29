@@ -84,7 +84,7 @@ internal static class RegistryRestore
     }
 
     /// <summary>The copy of a reset holds exactly the default value of the extension key as a non-empty REG_SZ ProgID name.</summary>
-    private static (AssociationResetTarget? Target, RestoreOutcome? Rejection) ResetTarget(RegistrySnapshot copy, RegistryPath path)
+    internal static (AssociationResetTarget? Target, RestoreOutcome? Rejection) ResetTarget(RegistrySnapshot copy, RegistryPath path)
     {
         var bytes = copy.Keys is [{ Values: [{ Name.Length: 0 } only] }] ? only.Value : null;
         var progId = bytes is null ? null : RegistryValueCodec.Decode(bytes.TypeCode, bytes.Data.AsSpan()) is RegistryStringValue { Value: { } text } ? text.Trim() : null;
@@ -99,7 +99,7 @@ internal static class RegistryRestore
     /// the reset) and that no foreign program owns, and the other scope has no ProgID of that name. Without the program list, or on
     /// any doubt, nothing is written.
     /// </summary>
-    private static RestoreOutcome? ProgIdUnsafe(QuarantineStore store, RestoreAction action, AssociationResetTarget reset)
+    internal static RestoreOutcome? ProgIdUnsafe(QuarantineStore store, RestoreAction action, AssociationResetTarget reset)
     {
         if (action.Context.Index is not { } index || reset.ExtensionKey.Parent is not { } container)
         {

@@ -68,7 +68,9 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
         var run = new Run(files, _handlers, audit, content, plan, pending, permanent, log, Report, token);
         try
         {
-            var queue = Enumerable.Range(0, items.Length).OrderBy(n => Order(plan.Selected[n].Target)).ToList();
+            var queue = Enumerable.Range(0, items.Length).OrderBy(n => Order(plan.Selected[n].Target))
+                .ThenBy(n => EmptyOnlyDepth(plan.Selected[n]) is null ? 0 : 1)
+                .ThenByDescending(n => EmptyOnlyDepth(plan.Selected[n]) ?? 0).ToList();
             var services = queue.Count(n => plan.Selected[n].Target is ServiceTarget);
             var tries = new Dictionary<int, int>();
             for (var next = 0; next < queue.Count; next++)
@@ -137,7 +139,17 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
         };
     }
 
-    private static int Order(FindingTarget target) => target switch
+    /// <summary>P-93: a folder / key that goes only when empty is tried after everything else of its kind, the deepest first; otherwise
+    /// an outer one listed before its inner one stays behind empty. Null for every other finding: their order is not changed (a
+    /// whole folder must not come after a part of it).</summary>
+    private static int? EmptyOnlyDepth(Finding finding) => finding.Contents?.Mode != ContentMode.IfEmpty ? null : finding.Target switch
+    {
+        FileSystemTarget file => file.Path.Segments.Count,
+        RegistryKeyTarget key => key.Key.Segments.Count,
+        _ => null,
+    };
+
+    internal static int Order(FindingTarget target) => target switch
     {
         ServiceTarget => 0,
         ScheduledTaskTarget => 1,

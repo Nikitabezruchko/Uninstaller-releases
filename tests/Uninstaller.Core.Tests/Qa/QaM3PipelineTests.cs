@@ -348,8 +348,8 @@ public sealed class QaM3PipelineTests
                 [new ForeignRootRule(), new SharedFileRule(Registry, normalizer, new ListLogger<SharedFileRule>())], Q.GuardLog);
             var paths = new RegistryValuePathReader(normalizer);
             var scanner = new LeftoverScanner(
-                [new FileLeftoverProvider(Env, Fs, normalizer, new ListLogger<FileLeftoverProvider>()),
-                 new RegistryLeftoverProvider(Registry, normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
+                [new FileLeftoverProvider(Env, Fs, Registry, normalizer, new ListLogger<FileLeftoverProvider>()),
+                 new RegistryLeftoverProvider(Registry, Fs, Env, normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
                 guard, Q.Settings, new FolderConsolidator(Fs, Registry, Env, normalizer, paths, new ListLogger<FolderConsolidator>()),
                 new ScanOptions(2), Q.Clock, new ListLogger<LeftoverScanner>());
             var executor = new RemovalExecutor(Fs, Registry, Env, normalizer, guard, Q.CreateStore(), Journal,

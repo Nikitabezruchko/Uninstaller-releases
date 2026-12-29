@@ -194,6 +194,15 @@ internal abstract class ContentWalker(ConsolidationInput input, FindingLookup lo
                 return null;
             }
 
+            if (element.Kind == ElementKind.Container && !PlanBuilder.Covers(other)
+                && other.Evidence.Any(e => e.Data.ContainsKey(EvidenceDataKeys.SharedFolder)))
+            {
+                // S-10 (P-93): a shared folder / key never inherits the coverage of the one around it - only its own findings go,
+                // each planned on its own; what else lies there may be anybody's.
+                Exclude(ExclusionReason.SafetyRule, "S-10", []);
+                return null;
+            }
+
             if (element.Kind != ElementKind.Container)
             {
                 included.Add(element.Target);

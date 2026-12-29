@@ -102,7 +102,7 @@ public sealed class RestoreExecutor : IRestoreExecutor, IDisposable
                 }
 
                 // Fail-closed: anything but Restored (back in the registry) or Failed (never left it) counts as "not back".
-                if (!selected.Contains(id) && held.State is not (QuarantineItemState.Restored or QuarantineItemState.Failed)
+                if (!selected.Contains(id) && !IsBack(held) && held.State != QuarantineItemState.Failed
                     && StartupLocations.PairOf(held) is { IsMark: true } notBack)
                 {
                     markFailed.Add(notBack.Key);
@@ -120,7 +120,7 @@ public sealed class RestoreExecutor : IRestoreExecutor, IDisposable
                     : pair is { IsMark: false } source && markFailed.Contains(source.Key)
                         ? new RestoreOutcome(RestoreStatus.Rejected, "MarkNotRestored")
                         : await ProcessAsync(item, row.Handler, pair is { IsMark: false } own && markKeys.Contains(own.Key) ? FileConflictPolicy.Skip : request.Policy, context); // a source with a mark is never renamed (KeepBoth): a renamed entry would start without its mark
-                if (pair is { IsMark: true } mark && item?.State != QuarantineItemState.Restored && outcome.Status is not (RestoreStatus.Restored or RestoreStatus.Renamed))
+                if (pair is { IsMark: true } mark && (item is null || !IsBack(item)) && outcome.Status is not (RestoreStatus.Restored or RestoreStatus.Renamed))
                 {
                     markFailed.Add(mark.Key);
                 }
@@ -128,8 +128,11 @@ public sealed class RestoreExecutor : IRestoreExecutor, IDisposable
                 if (item is not null && outcome.Status is RestoreStatus.Restored or RestoreStatus.Renamed)
                 {
                     var ready = terminated.Contains(item.ManifestPath);
+                    // P-94: what was just put back is remembered, so that "remove again" can tell it is still the same.
+                    var proof = QuarantineLayout.IsFileSystemKind(item.Kind) && outcome.ActualPath is { } restored
+                        ? RestoreProof.Capture(_store.Files, restored) : null;
                     if (_store.TryAppendOutcome(item.ManifestPath, item.Number, QuarantineOutcome.Restored, null,
-                        ref ready, outcome.ActualPath))
+                        ref ready, outcome.ActualPath, proof))
                     {
                         terminated.Add(item.ManifestPath);
                     }
@@ -163,6 +166,10 @@ public sealed class RestoreExecutor : IRestoreExecutor, IDisposable
         RestoreSummary Summary(bool cancelled) =>
             new(results, results.CountBy(r => r.Outcome.Status).ToDictionary(), cancelled, auditFailed ? "JournalUnavailable" : error ?? notice);
     }
+
+    // P-94: a restored item that was only hidden from the list is still back where it was; one removed again is not.
+    private static bool IsBack(QuarantineItem item) => item.State == QuarantineItemState.Restored
+        || (item.State == QuarantineItemState.Dismissed && item.ReasonCode == DismissReasons.Hidden);
 
     private string? Unavailable(QuarantineRecord? record)
     {

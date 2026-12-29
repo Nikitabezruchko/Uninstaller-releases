@@ -341,13 +341,17 @@ public sealed class QuarantinePurgeTests
     public async Task RemoveFinishedRecord_AllDead_ShellRemoved_AliveOrForeignOrUnknown_Refused_F043()
     {
         var world = World();
-        var done = Record(world, CRoot, 1, [new Spec(1, QuarantineOutcome.Restored, CreateSlot: false), new Spec(2, QuarantineOutcome.Purged, CreateSlot: false)]);
-        var alive = Record(world, CRoot, 1, [new Spec(1, QuarantineOutcome.Restored, CreateSlot: false), new Spec(2)]);
-        var foreign = Record(world, CRoot, 1, [new Spec(1, QuarantineOutcome.Restored, CreateSlot: false)]);
+        var done = Record(world, CRoot, 1, [new Spec(1, QuarantineOutcome.Purged, CreateSlot: false), new Spec(2, QuarantineOutcome.Purged, CreateSlot: false)]);
+        // P-94: a restored item stays listed (it can be removed again), so it keeps its record until the user hides it.
+        var restored = Record(world, CRoot, 1, [new Spec(1, QuarantineOutcome.Restored, CreateSlot: false), new Spec(2, QuarantineOutcome.Purged, CreateSlot: false)]);
+        var alive = Record(world, CRoot, 1, [new Spec(1, QuarantineOutcome.Purged, CreateSlot: false), new Spec(2)]);
+        var foreign = Record(world, CRoot, 1, [new Spec(1, QuarantineOutcome.Purged, CreateSlot: false)]);
         world.Fs.AddFile(foreign.Folder + @"\notes.txt", "user");
         var store = world.CreateStore();
 
         Assert.False(await store.RemoveFinishedRecordAsync(alive.Op, Ct));
+        Assert.False(await store.RemoveFinishedRecordAsync(restored.Op, Ct));
+        Assert.True(world.Fs.Exists(restored.Manifest));
         Assert.False(await store.RemoveFinishedRecordAsync(foreign.Op, Ct));
         Assert.False(await store.RemoveFinishedRecordAsync(Guid.NewGuid(), Ct));
         Assert.True(world.Fs.Exists(alive.Manifest));

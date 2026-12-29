@@ -406,4 +406,77 @@ public sealed class AssociationRemovalTests
         Assert.Equal(change == "newHandler" ? RegistryValue.String("Other.Document") : null, _f.Registry.GetValue(Cu, View, $@"{Classes}\.foo", string.Empty));
         Assert.Equal(QuarantineItemState.InQuarantine, (await store.EnumerateAsync(Ct)).Single().Parts.Single().Items.Single().State);
     }
+
+    private const string FileExts = @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts";
+
+    private Finding Listed(string key, string progId = ProgIdName) =>
+        Make(new RegistryValueTarget(_f.World.Key($@"HKCU\{key}"), progId), Proof(progId));
+
+    private void ArrangeLists()
+    {
+        Arrange();
+        _f.Registry.AddValue(Cu, View, $@"{Classes}\.foo\OpenWithProgids", ProgIdName, RegistryValue.String(string.Empty))
+            .AddValue(Cu, View, $@"{Classes}\.foo\OpenWithProgids", "Other.Document", RegistryValue.String(string.Empty))
+            .AddValue(Cu, View, $@"{FileExts}\.foo\OpenWithProgids", ProgIdName, RegistryValue.None());
+    }
+
+    // P-93 item 3: the program's own entries of the "open with" lists go first, then the ProgID has no binding left.
+    [Fact]
+    public async Task OpenWithEntries_AreRemovedBeforeTheTree_NeighboursStay_AndComeBack()
+    {
+        ArrangeLists();
+
+        var summary = await Run(Tree(), Reset(), Listed($@"{Classes}\.foo\OpenWithProgids"), Listed($@"{FileExts}\.foo\OpenWithProgids"));
+
+        Assert.All(summary.Items, i => Assert.Equal(RemovalStatus.Quarantined, i.Status));
+        Assert.False(_f.Registry.KeyExists(Cu, View, $@"{Classes}\{ProgIdName}"));
+        Assert.False(Has($@"{Classes}\.foo\OpenWithProgids", ProgIdName));
+        Assert.False(Has($@"{FileExts}\.foo\OpenWithProgids", ProgIdName));
+        Assert.True(Has($@"{Classes}\.foo\OpenWithProgids", "Other.Document"));
+
+        var store = _f.World.CreateStore();
+        var operation = (await store.EnumerateAsync(Ct)).Single().OperationId;
+        using var restore = new RestoreExecutor(store, [new FileRemovalHandler(), new RegistryRemovalHandler()], _f.World.Journal,
+            (targets, _) => Task.FromResult<ForeignInstallIndex?>(new(targets, 1, [], PathTrie.Build([]), [])));
+        var restored = await restore.RestoreAsync(new(operation), cancellationToken: Ct);
+
+        Assert.All(restored.Items, i => Assert.Equal(RestoreStatus.Restored, i.Outcome.Status));
+        Assert.True(Has($@"{Classes}\.foo\OpenWithProgids", ProgIdName));
+        Assert.True(Has($@"{FileExts}\.foo\OpenWithProgids", ProgIdName));
+    }
+
+    [Fact]
+    public async Task OpenWithEntryNotSelected_TheProgIdStays()
+    {
+        ArrangeLists();
+
+        var summary = await Run(Tree(), Reset(), Listed($@"{Classes}\.foo\OpenWithProgids"));
+
+        Assert.Equal((RemovalStatus.Skipped, "BindingRemains"), At(summary, 0));
+        Assert.True(Has($@"{Classes}\{ProgIdName}\shell\open\command"));
+    }
+
+    [Theory]
+    [InlineData("command")]
+    [InlineData("foreignName")]
+    public async Task OpenWithEntry_ThatIsNotProvenOwnNow_Stays(string change)
+    {
+        ArrangeLists();
+        var list = $@"{Classes}\.foo\OpenWithProgids";
+        var finding = Listed(list);
+        if (change == "command")
+        {
+            _f.Registry.SetValue(Cu, View, $@"{Classes}\{ProgIdName}\shell\open\command", string.Empty, RegistryValue.String("\"C:\\Other\\o.exe\" \"%1\""));
+        }
+        else
+        {
+            finding = Make(new RegistryValueTarget(_f.World.Key($@"HKCU\{list}"), "Other.Document"), Proof(ProgIdName));
+        }
+
+        var before = _f.World.Mutations.All.Count;
+        var summary = await Run(finding);
+
+        Assert.Equal(RemovalStatus.Skipped, summary.Items[0].Status);
+        Assert.Equal(before, _f.World.Mutations.All.Count);
+    }
 }

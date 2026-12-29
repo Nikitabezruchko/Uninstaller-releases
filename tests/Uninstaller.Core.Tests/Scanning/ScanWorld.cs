@@ -59,10 +59,10 @@ internal sealed class ScanWorld : IDisposable
     public ListLogger<RegistryLeftoverProvider> RegistryLog { get; } = new();
 
     /// <summary>F-029 provider on the fakes of the world.</summary>
-    public FileLeftoverProvider FileProvider => new(Anchors.System.Environment, Anchors.System.FileSystem, Anchors.Normalizer, FileLog);
+    public FileLeftoverProvider FileProvider => new(Anchors.System.Environment, Anchors.System.FileSystem, Anchors.System.Registry, Anchors.Normalizer, FileLog);
 
     /// <summary>F-030 provider on the fakes of the world.</summary>
-    public RegistryLeftoverProvider RegistryProvider => new(Anchors.System.Registry, Anchors.Normalizer, new RegistryValuePathReader(Anchors.Normalizer), RegistryLog);
+    public RegistryLeftoverProvider RegistryProvider => new(Anchors.System.Registry, Anchors.System.FileSystem, Anchors.System.Environment, Anchors.Normalizer, new RegistryValuePathReader(Anchors.Normalizer), RegistryLog);
 
     /// <summary>A scan with the real file and registry providers.</summary>
     public Task<ScanResult> LeftoversAsync(RemovalTargets targets) => ScanAsync(targets, FileProvider, RegistryProvider);

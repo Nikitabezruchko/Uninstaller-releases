@@ -74,8 +74,8 @@ public sealed class RemovalSafetyTests
         var paths = new RegistryValuePathReader(normalizer);
         var walker = new FolderConsolidator(_f.Fs, _f.Registry, env, normalizer, paths, new ListLogger<FolderConsolidator>());
         var scanner = new LeftoverScanner(
-            [new FileLeftoverProvider(env, _f.Fs, normalizer, new ListLogger<FileLeftoverProvider>()),
-             new RegistryLeftoverProvider(_f.Registry, normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
+            [new FileLeftoverProvider(env, _f.Fs, _f.Registry, normalizer, new ListLogger<FileLeftoverProvider>()),
+             new RegistryLeftoverProvider(_f.Registry, _f.Fs, env, normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
             _f.Guard, _f.World.Settings, walker, new ScanOptions(2), _f.World.Clock, new ListLogger<LeftoverScanner>());
         var scan = await scanner.ScanAsync(new(_f.Targets, index, catalog.Snapshot()), null, Ct);
         var selected = ScanWorld.All(scan).Where(f => f.IsSelectable).ToArray();

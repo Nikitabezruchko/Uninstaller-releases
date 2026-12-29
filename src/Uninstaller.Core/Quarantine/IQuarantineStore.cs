@@ -51,4 +51,8 @@ public interface IQuarantineStore
     /// all restored, purged, deleted permanently or gone. Decided from freshly read data under the purge reservation; false — nothing
     /// removed (items alive, record in use or not trusted, foreign content). Never throws for a refusal.</summary>
     Task<bool> RemoveFinishedRecordAsync(Guid operationId, CancellationToken cancellationToken = default);
+
+    /// <summary>P-94 ("remove from the list"): marks every restored item of the record Dismissed; restored files and settings are not
+    /// touched. A record with nothing else left loses its folder. False - the record is in use, not trusted or cannot be written.</summary>
+    Task<bool> DismissRestoredAsync(Guid operationId, CancellationToken cancellationToken = default);
 }

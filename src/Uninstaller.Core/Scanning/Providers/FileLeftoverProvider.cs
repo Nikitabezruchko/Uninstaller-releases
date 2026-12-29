@@ -15,6 +15,7 @@ namespace Uninstaller.Core.Scanning.Providers;
 public sealed class FileLeftoverProvider(
     ISystemEnvironment environment,
     IFileSystem fileSystem,
+    IRegistry registry,
     PathNormalizer normalizer,
     ILogger<FileLeftoverProvider> log) : IFindingProvider
 {
@@ -316,12 +317,21 @@ public sealed class FileLeftoverProvider(
                 }
 
                 var inner = new List<Candidate>();
+                var refused = false; // S-10: a child of the target's name that may be shared - the folder never carries it away
                 foreach (var (child, childPath) in folders.Of(path) ?? [])
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (profile.Assess(child.Name, NameSubject.Directory, locations.IsStandardParent(path, profile)) is { } childFound
-                        && childFound.Match.Kind != NameMatchKind.ExactPublisherName && !Shared(childPath, child, childFound)
-                        && (!shared || PartialNameRule.IsFullName(target, child.Name)))
+                    if (profile.Assess(child.Name, NameSubject.Directory, locations.IsStandardParent(path, profile)) is not { } childFound
+                        || childFound.Match.Kind == NameMatchKind.ExactPublisherName)
+                    {
+                        continue;
+                    }
+
+                    if (Shared(childPath, child, childFound))
+                    {
+                        refused = true;
+                    }
+                    else if (!shared || PartialNameRule.IsFullName(target, child.Name))
                     {
                         inner.Add(NameCandidate(target, childPath, child.Name, shared ? childFound with { Confidence = Confidence.Low } : childFound));
                     }
@@ -329,7 +339,14 @@ public sealed class FileLeftoverProvider(
 
                 if (inner.Count == 0)
                 {
-                    continue; // a publisher folder without a finding of the target inside is not a candidate (FR-4)
+                    // P-93: nothing inside is named after the program, yet its data may be there — shown, never ticked.
+                    if (!shared && !refused && locations.Data.Contains(location)
+                        && partial.PublisherIsAlone(target, path, PublisherPlaces.Children(profile, environment, fileSystem, registry, normalizer, log)))
+                    {
+                        result.Add(PublisherAlone(target, new FileSystemTarget(path, IsDirectory: true), FindingGroup.Files, entry.Name));
+                    }
+
+                    continue;
                 }
 
                 result.AddRange(inner);
@@ -362,6 +379,11 @@ public sealed class FileLeftoverProvider(
         var evidence = new Evidence(found.EvidenceKind, found.Confidence, target.Program, path.Value, data, coversContents: !shared);
         return new Candidate(new FileSystemTarget(path, IsDirectory: true), FindingGroup.Files, [evidence]);
     }
+
+    /// <summary>P-93: the publisher's folder / key alone. Low (not ticked), covering: ticked by the user, it goes element by element.</summary>
+    internal static Candidate PublisherAlone(RemovalTarget target, FindingTarget found, FindingGroup group, string name) =>
+        new(found, group, [new Evidence(EvidenceKind.ExactPublisherName, Confidence.Low, target.Program,
+            FindingAssembler.Describe(found), [new(EvidenceDataKeys.Name, name)], coversContents: true)]);
 
     /// <summary>FR-4 last row + design decision 2: a not common publisher — Medium; common only because another installed program has
     /// it — Low (shown only as skipped, F-082 AC-2); built-in / not distinctive — not a candidate (AC-7). Never covers the contents.
