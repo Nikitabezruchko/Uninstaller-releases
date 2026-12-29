@@ -78,6 +78,15 @@ public static class ReportText
             Line(text, $"Uninstaller: {native.Outcome}; reason={native.Reason?.ToString() ?? "-"}; exit={native.ExitCode}; error={native.SystemError}; entry gone={native.EntryGone}; elapsed={native.Elapsed}");
         }
 
+        if (summary.Refusal is { } refusal)
+        {
+            Line(text, $"Uninstaller refused (code {refusal.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "-"}); removed by the application={refusal.Removal is not null}; no trusted folder={refusal.NothingRemovable}; files removed={refusal.FilesRemoved}; entry removed={refusal.EntryRemoved}");
+            if (refusal.Removal is { } automatic)
+            {
+                Removal(text, automatic);
+            }
+        }
+
         if (summary.Removal is { } removal)
         {
             Removal(text, removal);

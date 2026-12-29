@@ -2370,4 +2370,40 @@
   <data name="Quarantine.Reason.FirewallPartiallyRemoved" xml:space="preserve">
     <value>solo se eliminaron algunas de las reglas con este nombre; todas se pueden restaurar</value>
   </data>
+  <data name="Confirm.Warning.Refusal" xml:space="preserve">
+    <value>Si el desinstalador se niega a funcionar o no se abre, Uninstaller eliminará por sí mismo la carpeta del programa</value>
+  </data>
+  <data name="Confirm.Warning.RefusalPermanent" xml:space="preserve">
+    <value>Si el desinstalador se niega a funcionar o no se abre, Uninstaller eliminará por sí mismo la carpeta del programa; no se podrá recuperar</value>
+  </data>
+  <data name="Flow.AutoRemoving" xml:space="preserve">
+    <value>El desinstalador se negó (código {0}): Uninstaller está eliminando el programa por sí mismo</value>
+  </data>
+  <data name="Flow.AutoRemoving.NotStarted" xml:space="preserve">
+    <value>El desinstalador se negó: Uninstaller está eliminando el programa por sí mismo</value>
+  </data>
+  <data name="Summary.Title.FilesRemoved" xml:space="preserve">
+    <value>Los archivos de {0} se han eliminado; su entrada sigue en la lista</value>
+  </data>
+  <data name="Summary.Refusal" xml:space="preserve">
+    <value>El desinstalador se negó (código {0})</value>
+  </data>
+  <data name="Summary.Refusal.NotStarted" xml:space="preserve">
+    <value>El desinstalador se negó: no se inició</value>
+  </data>
+  <data name="Summary.Refusal.Nothing" xml:space="preserve">
+    <value>No se pudo eliminar el programa automáticamente: no hay una carpeta de instalación de confianza</value>
+  </data>
+  <data name="Summary.Refusal.HeldBy" xml:space="preserve">
+    <value>La carpeta la retiene: {0}</value>
+  </data>
+  <data name="Results.Skip.ProgramFilesRemain" xml:space="preserve">
+    <value>Los archivos del programa aún no se han eliminado</value>
+  </data>
+  <data name="Removal.Reason.ProgramFilesRemain" xml:space="preserve">
+    <value>Los archivos del programa aún no se han eliminado</value>
+  </data>
+  <data name="Summary.Refusal.Incomplete" xml:space="preserve">
+    <value>No se pudo eliminar el programa automáticamente: la búsqueda de restos no se completó</value>
+  </data>
 </root>

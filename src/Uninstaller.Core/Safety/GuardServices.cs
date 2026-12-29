@@ -55,9 +55,26 @@ internal sealed class GuardServices(
         return result;
     }
 
-    /// <summary>Directory listing: fresh in Recheck, scan-scoped in Evaluate (keyed ordinal).</summary>
-    public DirectoryListing Listing(SafetyCheck check, string directory, string childName) =>
-        check.IsRecheck
-            ? DirectoryListing.Load(FileSystem, directory, childName, check.Context.IsRestore)
-            : check.Context.Cache.GetListing(directory, d => DirectoryListing.Load(FileSystem, d));
+    /// <summary>Directory listing: fresh in Recheck, scan-scoped in Evaluate (keyed ordinal). Recheck reuses it only between the
+    /// elements of one subfolder which goes whole (S-14, P-108, <see cref="SafetyContext.ForSubtree"/>).</summary>
+    public DirectoryListing Listing(SafetyCheck check, string directory, string childName)
+    {
+        if (!check.IsRecheck)
+        {
+            return check.Context.Cache.GetListing(directory, d => DirectoryListing.Load(FileSystem, d));
+        }
+
+        if (check.Context is not { Listings: { } listings, IsRestore: false })
+        {
+            return DirectoryListing.Load(FileSystem, directory, childName, check.Context.IsRestore);
+        }
+
+        if (!listings.TryGetValue(directory, out var listing))
+        {
+            // The whole list, not one name of it: the next element asks for another child of the same folder.
+            listings[directory] = listing = DirectoryListing.Load(FileSystem, directory);
+        }
+
+        return listing;
+    }
 }

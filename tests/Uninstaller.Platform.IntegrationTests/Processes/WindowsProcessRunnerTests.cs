@@ -103,7 +103,8 @@ public sealed class WindowsProcessRunnerTests : SandboxTestBase, IProgress<Unins
             {
                 var result = await run;
                 var returned = DateTime.UtcNow;
-                Assert.Equal(new ProcessRunResult(ProcessRunState.Completed, 0), result);
+                // F-057 FR-5: the helper ends before its copy, and the result says so.
+                Assert.Equal(new ProcessRunResult(ProcessRunState.Completed, 0, ChildrenOutlivedRoot: true), result);
                 Assert.True(watch.Elapsed >= TimeSpan.FromSeconds(5));
                 Assert.True(copy.HasExited);
                 Assert.InRange(returned - copy.ExitTime.ToUniversalTime(), TimeSpan.Zero, TimeSpan.FromSeconds(1));

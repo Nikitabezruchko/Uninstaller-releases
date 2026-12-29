@@ -201,6 +201,11 @@ public sealed class CloseProcessesStep(IProcessManager manager, IFileSystem file
         }
 
         var targets = await anchors.CaptureTargetsAsync(fresh, context.Program.Id, [], ct).ConfigureAwait(false);
+        if (context.Targets.Primary.Anchors is { IsAfterRefusal: true } refused)
+        {
+            targets = targets.AfterRefusal(refused.ChromiumFolder); // F-057 FR-7: the same trust of the folder as in the search
+        }
+
         if (targets.Primary.Anchors.Traits.HasFlag(ProgramTraits.NoLeftoverSearch))
         {
             return "SystemComponent";

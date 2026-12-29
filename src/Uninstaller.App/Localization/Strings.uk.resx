@@ -2380,4 +2380,40 @@
   <data name="Quarantine.Reason.FirewallPartiallyRemoved" xml:space="preserve">
     <value>видалено не всі правила з цією назвою; відновити можна всі</value>
   </data>
+  <data name="Confirm.Warning.Refusal" xml:space="preserve">
+    <value>Якщо деінсталятор відмовиться працювати або не відкриється, Uninstaller сам видалить папку програми</value>
+  </data>
+  <data name="Confirm.Warning.RefusalPermanent" xml:space="preserve">
+    <value>Якщо деінсталятор відмовиться працювати або не відкриється, Uninstaller сам видалить папку програми — повернути її буде неможливо</value>
+  </data>
+  <data name="Flow.AutoRemoving" xml:space="preserve">
+    <value>Деінсталятор відмовив (код {0}) — Uninstaller видаляє програму сам</value>
+  </data>
+  <data name="Flow.AutoRemoving.NotStarted" xml:space="preserve">
+    <value>Деінсталятор відмовив — Uninstaller видаляє програму сам</value>
+  </data>
+  <data name="Summary.Title.FilesRemoved" xml:space="preserve">
+    <value>Файли {0} видалено, запис у списку залишився</value>
+  </data>
+  <data name="Summary.Refusal" xml:space="preserve">
+    <value>Деінсталятор відмовив (код {0})</value>
+  </data>
+  <data name="Summary.Refusal.NotStarted" xml:space="preserve">
+    <value>Деінсталятор відмовив: він не запустився</value>
+  </data>
+  <data name="Summary.Refusal.Nothing" xml:space="preserve">
+    <value>Автоматично видалити програму не вдалося: немає довіреної папки встановлення</value>
+  </data>
+  <data name="Summary.Refusal.HeldBy" xml:space="preserve">
+    <value>Папку утримує: {0}</value>
+  </data>
+  <data name="Results.Skip.ProgramFilesRemain" xml:space="preserve">
+    <value>Файли програми ще не видалено</value>
+  </data>
+  <data name="Removal.Reason.ProgramFilesRemain" xml:space="preserve">
+    <value>Файли програми ще не видалено</value>
+  </data>
+  <data name="Summary.Refusal.Incomplete" xml:space="preserve">
+    <value>Автоматично видалити програму не вдалося: пошук залишків не завершено</value>
+  </data>
 </root>

@@ -31,7 +31,9 @@ public sealed class MsiFolderAnchorContributor(
     private long _readAt;
     private IReadOnlyList<MsiComponentPath> _components = [];
 
-    public string Id => "msi-folder";
+    internal const string ContributorId = "msi-folder";
+
+    public string Id => ContributorId;
 
     public TargetContribution ContributeToTarget(InstalledProgram program, CatalogSnapshot snapshot)
     {

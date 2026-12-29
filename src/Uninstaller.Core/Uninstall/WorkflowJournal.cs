@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Uninstaller.Core.Journal;
 using Uninstaller.Core.Programs;
@@ -17,9 +18,17 @@ internal sealed class WorkflowJournal(IJournal journal, ILogger log)
                 : new Dictionary<string, string> { ["mode"] = "full" },
         }, log);
 
-    public Task<bool> FinishedAsync(Guid workflowId, InstalledProgram program, WorkflowEnd end, WorkflowStep? step, string? code, bool forced = false)
+    public Task<bool> FinishedAsync(Guid workflowId, InstalledProgram program, WorkflowEnd end, WorkflowStep? step, string? code, bool forced = false,
+        RefusalSummary? refusal = null)
     {
         var data = new Dictionary<string, string> { ["end"] = end.ToString() };
+        if (refusal is not null)
+        {
+            // S-18 / F-057 FR-11: the code of the refusal and that the application removed the program itself.
+            data["refusal"] = refusal.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "StartFailed";
+            data["removedByApplication"] = refusal.Removal is null ? "false" : "true";
+        }
+
         if (forced)
         {
             // S-18 / F-057 FR-4: the end of a forced run never reads as an ordinary successful uninstall.

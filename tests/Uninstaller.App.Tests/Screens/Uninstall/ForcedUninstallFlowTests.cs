@@ -121,6 +121,7 @@ public sealed class ForcedUninstallFlowTests : IDisposable
     {
         _rig.DiscordAndSteam();
         _rig.Runner.FailStart = true;
+        _rig.Runner.StartError = 1450; // not a refusal (FR-5): the next press goes without the uninstaller
         var first = await _rig.StartFlowAsync("Discord");
         await _rig.UntilAsync(() => first.IsSummary);
         Assert.True(first.Summary!.CanRetryWithoutUninstaller);
@@ -145,6 +146,7 @@ public sealed class ForcedUninstallFlowTests : IDisposable
     {
         _rig.DiscordAndSteam();
         _rig.Runner.FailStart = true;
+        _rig.Runner.StartError = 1450; // not a refusal (FR-5): the next press goes without the uninstaller
         var first = await _rig.StartFlowAsync("Discord");
         await _rig.UntilAsync(() => first.IsSummary);
         first.DoneCommand.Execute(null);

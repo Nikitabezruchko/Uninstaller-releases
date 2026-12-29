@@ -89,7 +89,8 @@ public sealed class SafetyGuard : ISafetyGuard
         return Run(target, context, isRecheck: false);
     }
 
-    /// <summary>Check right before removal (S-14, FR-3): every rule again, everything read afresh, no cache of the context.</summary>
+    /// <summary>Check right before removal (S-14, FR-3): every rule again, everything read afresh, no cache of the context
+    /// (only the folder lists of <see cref="SafetyContext.ForSubtree"/>, P-108).</summary>
     public SafetyVerdict Recheck(FindingTarget target, SafetyContext context) => Run(target, context, isRecheck: true);
 
     /// <summary>S-09 alone (see the interface): the first refusal of a whole check may be another one and would hide it.</summary>

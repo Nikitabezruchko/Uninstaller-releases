@@ -2370,4 +2370,40 @@
   <data name="Quarantine.Reason.FirewallPartiallyRemoved" xml:space="preserve">
     <value>nur ein Teil der Regeln mit diesem Namen wurde entfernt; alle können wiederhergestellt werden</value>
   </data>
+  <data name="Confirm.Warning.Refusal" xml:space="preserve">
+    <value>Wenn das Deinstallationsprogramm die Arbeit verweigert oder sich nicht öffnet, löscht Uninstaller den Programmordner selbst</value>
+  </data>
+  <data name="Confirm.Warning.RefusalPermanent" xml:space="preserve">
+    <value>Wenn das Deinstallationsprogramm die Arbeit verweigert oder sich nicht öffnet, löscht Uninstaller den Programmordner selbst — er lässt sich nicht wiederherstellen</value>
+  </data>
+  <data name="Flow.AutoRemoving" xml:space="preserve">
+    <value>Das Deinstallationsprogramm hat verweigert (Code {0}) — Uninstaller entfernt das Programm selbst</value>
+  </data>
+  <data name="Flow.AutoRemoving.NotStarted" xml:space="preserve">
+    <value>Das Deinstallationsprogramm hat verweigert — Uninstaller entfernt das Programm selbst</value>
+  </data>
+  <data name="Summary.Title.FilesRemoved" xml:space="preserve">
+    <value>Die Dateien von {0} sind gelöscht, der Eintrag steht noch in der Liste</value>
+  </data>
+  <data name="Summary.Refusal" xml:space="preserve">
+    <value>Das Deinstallationsprogramm hat verweigert (Code {0})</value>
+  </data>
+  <data name="Summary.Refusal.NotStarted" xml:space="preserve">
+    <value>Das Deinstallationsprogramm hat verweigert: Es ließ sich nicht starten</value>
+  </data>
+  <data name="Summary.Refusal.Nothing" xml:space="preserve">
+    <value>Das Programm konnte nicht automatisch entfernt werden: Es gibt keinen vertrauenswürdigen Installationsordner</value>
+  </data>
+  <data name="Summary.Refusal.HeldBy" xml:space="preserve">
+    <value>Der Ordner wird beansprucht von: {0}</value>
+  </data>
+  <data name="Results.Skip.ProgramFilesRemain" xml:space="preserve">
+    <value>Die Programmdateien sind noch nicht gelöscht</value>
+  </data>
+  <data name="Removal.Reason.ProgramFilesRemain" xml:space="preserve">
+    <value>Die Programmdateien sind noch nicht gelöscht</value>
+  </data>
+  <data name="Summary.Refusal.Incomplete" xml:space="preserve">
+    <value>Das Programm konnte nicht automatisch entfernt werden: Die Suche nach Resten wurde nicht abgeschlossen</value>
+  </data>
 </root>

@@ -30,4 +30,19 @@ public enum NativeReason
 }
 public sealed record NativeResult(Guid OperationId, InstalledProgram Program, NativeOutcome Outcome,
     TimeSpan Elapsed, bool? EntryGone = null, int? ExitCode = null,
-    NativeReason? Reason = null, int? SystemError = null);
+    NativeReason? Reason = null, int? SystemError = null)
+{
+    /// <summary>F-057 FR-5: the program's own uninstaller that was run; set only by the registry method, null when nothing of the
+    /// program was started (a command of a launcher or of a package manager, a Store removal).</summary>
+    public string? Executable { get; init; }
+
+    /// <summary>F-057 FR-5: <see cref="Executable"/> as a path; null - it cannot stand for the program (it lies in the Windows folder
+    /// or cannot be normalized).</summary>
+    public Paths.NormalizedPath? ExecutablePath { get; init; }
+
+    /// <summary>F-057 FR-5: the run was the system msiexec for the product of the program.</summary>
+    public bool IsMsiexec { get; init; }
+
+    /// <summary>F-057 FR-5: processes of the uninstaller were still running when its main process ended.</summary>
+    public bool ChildrenOutlivedRoot { get; init; }
+}

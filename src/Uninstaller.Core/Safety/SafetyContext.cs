@@ -6,7 +6,8 @@ using Uninstaller.Core.Settings;
 namespace Uninstaller.Core.Safety;
 
 /// <summary>
-/// Context of one scan or one removal run. Holds the Evaluate cache: create ONE per scan; Recheck never reads the cache.
+/// Context of one scan or one removal run. Holds the Evaluate cache: create ONE per scan; Recheck never reads that cache (the one
+/// exception to "everything afresh" is the folder lists of <see cref="ForSubtree"/>).
 /// <see cref="Index"/> (F-027) is required by S-05: without it every file target is rejected (fail-closed). For Recheck the caller
 /// passes a context with an index built from the CURRENT catalog snapshot (FR-16). Thread-safe.
 /// </summary>
@@ -23,11 +24,26 @@ public sealed class SafetyContext
     internal EvaluationCache Cache { get; } = new();
 
     private Lazy<SharedFileData>? _sharedFiles;
+    private SafetyContext? _run;
+
+    /// <summary>S-14 (P-108): the folder lists Recheck reads once while the elements of ONE subfolder which goes whole are
+    /// checked; null everywhere else. Key is ordinal. Only lists - every rule still judges every element.</summary>
+    internal Dictionary<string, DirectoryListing>? Listings { get; private init; }
+
+    /// <summary>A context for the element checks of one subfolder: the index and the S-09 data of this one, folder lists of its
+    /// own. Drop it before anything is moved. Not thread-safe.</summary>
+    internal SafetyContext ForSubtree() =>
+        new() { Index = Index, IsRestore = IsRestore, _run = this, Listings = new(StringComparer.Ordinal) };
 
     /// <summary>ADR-010 p.5 (ed. 2): S-09 data of the run, built once per context; read by Evaluate AND Recheck (the counters
     /// themselves are re-read by Recheck). A build failure is cached too: every file is then rejected (CheckFailed).</summary>
     internal SharedFileData GetSharedFileData(Func<SharedFileData> build)
     {
+        if (_run is not null)
+        {
+            return _run.GetSharedFileData(build);
+        }
+
         var lazy = Volatile.Read(ref _sharedFiles);
         if (lazy is null)
         {

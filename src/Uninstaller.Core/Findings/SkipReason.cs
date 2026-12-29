@@ -23,6 +23,9 @@ public enum SkipReasonKind
 
     /// <summary>F-070 FR-5: a kernel driver of the anti-cheat — shown, never removed automatically.</summary>
     AntiCheatDriver,
+
+    /// <summary>F-057 FR-10: the Uninstall record of a program whose uninstaller refused stays while the program's files are there.</summary>
+    ProgramFilesRemain,
 }
 
 /// <summary>A foreign program and the evidence in its favour (S-06). Immutable.</summary>

@@ -11,4 +11,6 @@ public interface IProcessRunner
 public readonly record struct UninstallerProgress(TimeSpan Elapsed, bool? HasWindow = null, bool ByHand = false);
 
 public enum ProcessRunState { Completed, StartFailed, WaitStopped, WaitFailed }
-public sealed record ProcessRunResult(ProcessRunState State, int? ExitCode = null, int? SystemError = null);
+/// <param name="ChildrenOutlivedRoot">F-057 FR-5: the started process ended while other processes of its job were still running - its
+/// exit code does not tell how the uninstall ended.</param>
+public sealed record ProcessRunResult(ProcessRunState State, int? ExitCode = null, int? SystemError = null, bool ChildrenOutlivedRoot = false);

@@ -160,6 +160,7 @@ public sealed partial class UninstallSession : IAsyncDisposable
         lock (_gate)
         {
             step = _stepCts;
+            _stopAsked |= _holdStop;
         }
 
         // Callbacks run on the pool, never on the caller's (UI) thread. Step sources are never disposed (see BeginStep).
@@ -265,6 +266,10 @@ public sealed partial class UninstallSession : IAsyncDisposable
         lock (_gate)
         {
             _stepCts = cts;
+            if (_stopAsked)
+            {
+                cts.Cancel(); // F-057 FR-5: "stop" came between two steps
+            }
         }
 
         SetState(step, StepState.Running);
@@ -341,6 +346,12 @@ public sealed partial class UninstallSession : IAsyncDisposable
 
         var endStep = end == WorkflowEnd.Completed ? null : step;
         var native = _native;
+        var refusal = BuildRefusal();
+        if (refusal?.Removal is not null && _states[Steps.IndexOf(_removal)] is StepState.Pending or StepState.Skipped)
+        {
+            _states[Steps.IndexOf(_removal)] = StepState.Done; // the removal did run, although nothing was chosen afterwards
+        }
+
         var summary = new UninstallSummary(
             Id,
             Program,
@@ -354,11 +365,12 @@ public sealed partial class UninstallSession : IAsyncDisposable
             endStep,
             code,
             _request.Forced || _request.IsLost,
-            BuildLibrary());
+            BuildLibrary(),
+            refusal);
         if (_request.Leftovers is null || _request.IsLost)
         {
             // F-076: the common search belongs to the batch, not to one program; its removal journals itself per program (S-18).
-            await _journal.FinishedAsync(Id, Program, end, endStep, code, _request.Forced || _request.IsLost).ConfigureAwait(false);
+            await _journal.FinishedAsync(Id, Program, end, endStep, code, _request.Forced || _request.IsLost, refusal).ConfigureAwait(false);
         }
 
         _log.LogInformation("Uninstall workflow {Id} for {Program} ended: {End} at {Step} ({Code}).", Id, Program.Id, end, endStep?.Id, code);

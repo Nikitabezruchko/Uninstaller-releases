@@ -18,6 +18,7 @@ internal sealed class WholeSubfolders
     private readonly HashSet<FindingTarget> _excluded = [];
     private readonly HashSet<FindingTarget> _failedMoves = [];
     private readonly HashSet<FindingTarget> _oneByOne = [];
+    private readonly HashSet<FindingTarget> _diverged = [];
     private readonly HashSet<FindingTarget> _planned;
     private readonly FileSystemTarget _root;
 
@@ -65,11 +66,22 @@ internal sealed class WholeSubfolders
         }
     }
 
+    /// <summary>A folder which was tried did not pass its checks.</summary>
+    public void CheckRefused(FileSystemTarget folder, IEnumerable<FindingTarget> refused)
+    {
+        _diverged.Add(folder);
+        Refused(refused);
+    }
+
+    /// <summary>S-14 (P-108): after a check or a move of a folder did not hold, nothing inside it is checked with reused lists.</summary>
+    public bool ReadsAfresh(FileSystemTarget folder) => RemovalContent.InsideAny(folder, _diverged);
+
     /// <summary>The move of a checked folder did not happen (something in use or changed): its direct subfolders are tried once;
     /// inside one of those which fails too everything goes element by element.</summary>
     public void MoveFailed(FileSystemTarget folder)
     {
         _excluded.Add(folder);
+        _diverged.Add(folder);
         if (FoldersAbove(folder).Any(_failedMoves.Contains))
         {
             _oneByOne.Add(folder);

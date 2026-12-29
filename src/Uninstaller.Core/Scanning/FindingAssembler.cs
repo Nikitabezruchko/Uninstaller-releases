@@ -65,7 +65,7 @@ internal static class FindingAssembler
             }
         }
 
-        InheritSkips(findings, log);
+        InheritSkips(findings, OwnFoldersAfterRefusal(findings, targets, index), log);
         return Nest(findings, targets);
     }
 
@@ -78,7 +78,9 @@ internal static class FindingAssembler
 
     /// <summary>F-082 AC-1, P-04 safety O-2: a finding below a skipped finding whose evidence covers the contents (any owner) is skipped
     /// with the same programs. A skipped publisher container (no covering evidence) does not infect its descendants (AC-2).</summary>
-    private static void InheritSkips(List<Finding> findings, ILogger log)
+    /// <param name="own">F-057 FR-14: inside these folders a skip of a folder above them which rests on a word alone is not
+    /// inherited.</param>
+    private static void InheritSkips(List<Finding> findings, List<NormalizedPath> own, ILogger log)
     {
         var folders = new Dictionary<NormalizedPath, Finding>();
         var keys = new Dictionary<RegistryPath, Finding>();
@@ -119,7 +121,11 @@ internal static class FindingAssembler
                 case FileSystemTarget file:
                     for (var p = file.Path.Parent; p is not null && ancestor is null; p = p.Parent)
                     {
-                        ancestor = folders.GetValueOrDefault(p);
+                        if (folders.GetValueOrDefault(p) is { } above
+                            && !(IsByWordOnly(above) && own.Any(r => r.IsDescendantOf(p) && file.Path.IsSameOrDescendantOf(r))))
+                        {
+                            ancestor = above;
+                        }
                     }
 
                     break;
@@ -147,6 +153,31 @@ internal static class FindingAssembler
             }
         }
     }
+
+    /// <summary>F-057 FR-14: after a refused uninstaller, the InstallLocation folder of the program confirmed by FR-12 which the search
+    /// proved (High, full trust, nothing foreign at or inside, no conflict of its own). Empty in every other search.</summary>
+    private static List<NormalizedPath> OwnFoldersAfterRefusal(List<Finding> findings, RemovalTargets targets, ForeignInstallIndex index)
+    {
+        var primary = targets.Primary;
+        if (!primary.Anchors.IsAfterRefusal)
+        {
+            return [];
+        }
+
+        var trusted = index.GetTargetRoots(primary).Where(r => r.Trust == RootTrust.Full).Select(r => r.Root.Path).ToHashSet();
+        var installed = primary.Anchors.OwnRoots.Where(r => r.Source == AnchorRootSource.InstallLocation).Select(r => r.Path).ToHashSet();
+        return [.. findings
+            .Where(f => ReferenceEquals(f.Owner, primary) && f is { SkipReason: null, Confidence: Confidence.High, Target: FileSystemTarget { IsDirectory: true } })
+            .Select(f => ((FileSystemTarget)f.Target).Path)
+            .Where(p => trusted.Contains(p) && installed.Contains(p) && AnchorService.IsChromiumFolder(primary.Anchors, p)
+                && !index.GetProgramsWithRootsBelow(p).Concat(index.GetOwners(p).Programs).Any(o => o.Target is null))];
+    }
+
+    private static bool IsByWordOnly(Finding skipped) =>
+        skipped.SkipReason is { Kind: SkipReasonKind.PossiblyOwnedByOtherProgram } reason && reason.Programs.All(IsByWordOnly);
+
+    /// <summary>Only a word of the name speaks for the program - no exact name or publisher, path, exe, product code or package.</summary>
+    internal static bool IsByWordOnly(ConflictingProgram program) => program.Evidence.All(e => e.Kind == EvidenceKind.NameToken);
 
     /// <summary>FR-7: one candidate per normalized target; evidence of all, in order; group — Saves if any says so, else the minimum.</summary>
     private static IEnumerable<Candidate> Merge(IReadOnlyList<AllowedCandidate> allowed)

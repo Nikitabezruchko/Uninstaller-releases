@@ -233,40 +233,49 @@ public sealed partial class UninstallSession
                 continue;
             }
 
-            var ct = BeginStep(step, abort);
-            StepOutcome? outcome;
-            try
+            if (await RunStepAsync(plugin, step, context, abort).ConfigureAwait(false) is { } ended)
             {
-                outcome = await plugin.RunAsync(context, ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return await FinishAsync(WorkflowEnd.Cancelled, step, StepState.Cancelled, null).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                _log.LogError(ex, "Uninstall workflow {Id}: step {Step} failed.", Id, step.Id);
-                return await FinishAsync(WorkflowEnd.Failed, step, StepState.Failed, "StepFailed").ConfigureAwait(false);
-            }
-
-            switch (outcome?.Kind)
-            {
-                case StepOutcomeKind.Continue:
-                    EndStep(step, StepState.Done);
-                    break;
-                case StepOutcomeKind.Skipped:
-                    EndStep(step, StepState.Skipped);
-                    break;
-                case StepOutcomeKind.Stop:
-                    return await FinishAsync(WorkflowEnd.StoppedByStep, step, StepState.Cancelled, outcome.ReasonCode).ConfigureAwait(false);
-                default:
-                    _log.LogError("Uninstall workflow {Id}: step {Step} returned no valid outcome.", Id, step.Id);
-                    return await FinishAsync(WorkflowEnd.Failed, step, StepState.Failed, "StepFailed").ConfigureAwait(false);
+                return ended;
             }
         }
 
         ApplyNotRemoved(context);
         return null;
+    }
+
+    /// <summary>One pluggable step; null — go on, else the run is over.</summary>
+    private async Task<UninstallSummary?> RunStepAsync(IUninstallStep plugin, WorkflowStep step, UninstallStepContext context, CancellationToken abort)
+    {
+        var ct = BeginStep(step, abort);
+        StepOutcome? outcome;
+        try
+        {
+            outcome = await plugin.RunAsync(context, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return await FinishAsync(WorkflowEnd.Cancelled, step, StepState.Cancelled, null).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Uninstall workflow {Id}: step {Step} failed.", Id, step.Id);
+            return await FinishAsync(WorkflowEnd.Failed, step, StepState.Failed, "StepFailed").ConfigureAwait(false);
+        }
+
+        switch (outcome?.Kind)
+        {
+            case StepOutcomeKind.Continue:
+                EndStep(step, StepState.Done);
+                return null;
+            case StepOutcomeKind.Skipped:
+                EndStep(step, StepState.Skipped);
+                return null;
+            case StepOutcomeKind.Stop:
+                return await FinishAsync(WorkflowEnd.StoppedByStep, step, StepState.Cancelled, outcome.ReasonCode).ConfigureAwait(false);
+            default:
+                _log.LogError("Uninstall workflow {Id}: step {Step} returned no valid outcome.", Id, step.Id);
+                return await FinishAsync(WorkflowEnd.Failed, step, StepState.Failed, "StepFailed").ConfigureAwait(false);
+        }
     }
 
     /// <summary>

@@ -22,7 +22,7 @@ internal sealed record Inspection(RemovalAction? Action, RemovalOutcome? Refusal
 internal sealed record SubtreeInspection(RemovalAction? Action, IReadOnlyList<FindingTarget> Refused);
 
 /// <summary>One run, one fresh index. No filesystem or registry observations are cached across findings, except the declarations of
-/// <see cref="UnityClaims"/> (read once per run).</summary>
+/// <see cref="UnityClaims"/> (read once per run). Folder lists are reused only inside one <see cref="InspectSubtree"/>.</summary>
 internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISystemEnvironment environment,
     PathNormalizer normalizer, ISafetyGuard guard, ForeignInstallIndex index, IEnumerable<Finding> selected, ILogger log)
 {
@@ -140,10 +140,12 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
     /// refuse, the order matters: the first refusal is the answer.
     /// </summary>
     /// <param name="subtree">A folder which goes with all its contents (<see cref="InspectSubtree"/>): it is not asked to be empty.</param>
-    public Inspection Inspect(Finding finding, FindingTarget target, bool child, FileObjectIdentity? expected = null, bool subtree = false)
+    /// <param name="context">The guard context of the element checks of one subtree; null - the context of the run, all read afresh.</param>
+    public Inspection Inspect(Finding finding, FindingTarget target, bool child, FileObjectIdentity? expected = null, bool subtree = false,
+        SafetyContext? context = null)
     {
         var before = Identity(target as FileSystemTarget, out var failed);
-        var verdict = guard.Recheck(target, _context);
+        var verdict = guard.Recheck(target, context ?? _context);
         if (!verdict.IsAllowed)
         {
             return RefusedByGuard(finding, target, child, verdict, before);
@@ -1103,10 +1105,12 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
     /// BUG-049-02: every object now inside <paramref name="folder"/> passes the very check of an element removed on its own and is one
     /// of <paramref name="planned"/>, and all <paramref name="under"/> are there: then one move of the folder removes the same set.
     /// Anything else (new, vanished, refused, unreadable) keeps the folder from going whole. Read-only; "Stop" ends it.
+    /// S-14 (P-108): with <paramref name="reuseListings"/> the guard reads each folder list once for all the elements; the folder
+    /// itself and the comparison of the tree read afresh.
     /// </summary>
     public SubtreeInspection InspectSubtree(Finding finding, FileSystemTarget folder, IReadOnlySet<FindingTarget> planned,
         IReadOnlyList<FindingTarget> under,
-        Func<string, FileObjectIdentity, bool> accepts, Action<int> inspected)
+        Func<string, FileObjectIdentity, bool> accepts, Action<int> inspected, bool reuseListings)
     {
         var (entries, refused) = ListSubtree(folder, planned, under);
         if (refused.Count > 0)
@@ -1117,12 +1121,14 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         var identities = new Dictionary<string, FileObjectIdentity>(StringComparer.OrdinalIgnoreCase);
         long size = 0;
         var checkedCount = 0;
+        var elements = reuseListings ? _context.ForSubtree() : _context; // a local: gone before anything moves
         foreach (var (child, target) in entries)
         {
             Stop.ThrowIfCancellationRequested();
             try
             {
-                var inspection = Inspect(finding, target, child: true, subtree: child is { IsDirectory: true, IsReparsePoint: false });
+                var inspection = Inspect(finding, target, child: true, subtree: child is { IsDirectory: true, IsReparsePoint: false },
+                    context: elements);
                 if (inspection is not { Refusal: null, Action.Identity: { } identity } || !accepts(child.Path, identity))
                 {
                     refused.Add(target);
@@ -1145,7 +1151,7 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
             return new(null, refused);
         }
 
-        // The folder itself last, right before its move.
+        // The folder itself last, right before its move, with the context of the run: every folder above it is read again.
         var own = Inspect(finding, folder, child: true, subtree: true);
         return own is { Refusal: null, Action: { Kind: QuarantineItemKind.Directory, Identity: { } id } action } && accepts(folder.Path.Value, id)
             ? new(action with

@@ -34,6 +34,7 @@ public sealed class WindowsProcessRunner(TimeProvider time) : IProcessRunner
         {
             var start = time.GetTimestamp();
             var nextReport = TimeSpan.Zero;
+            var childrenOutlivedRoot = false;
             try
             {
                 while (!ct.IsCancellationRequested)
@@ -54,6 +55,9 @@ public sealed class WindowsProcessRunner(TimeProvider time) : IProcessRunner
                         nextReport = elapsed + TimeSpan.FromMilliseconds(500);
                     }
 
+                    // Asked before the job. The job may still count a root that has just ended: then the flag is set for a lone process
+                    // too, which only leads to the question (F-057 FR-5).
+                    var rootEnded = GetExitCodeProcess(root, out var current) != 0 && current != StillActive;
                     if (QueryInformationJobObject(job, BasicAccountingInformation, out var info, Marshal.SizeOf<Accounting>(), 0) == 0)
                     {
                         return new(ProcessRunState.WaitFailed, SystemError: Marshal.GetLastPInvokeError());
@@ -62,10 +66,11 @@ public sealed class WindowsProcessRunner(TimeProvider time) : IProcessRunner
                     if (info.ActiveProcesses == 0)
                     {
                         return GetExitCodeProcess(root, out var exitCode) != 0
-                            ? new(ProcessRunState.Completed, exitCode)
+                            ? new(ProcessRunState.Completed, exitCode, ChildrenOutlivedRoot: childrenOutlivedRoot)
                             : new(ProcessRunState.WaitFailed, SystemError: Marshal.GetLastPInvokeError());
                     }
 
+                    childrenOutlivedRoot |= rootEnded;
                     await Task.Delay(TimeSpan.FromMilliseconds(100), time, ct).ConfigureAwait(false);
                 }
             }
@@ -77,6 +82,8 @@ public sealed class WindowsProcessRunner(TimeProvider time) : IProcessRunner
             return new(ProcessRunState.WaitStopped);
         }
     }
+
+    private const int StillActive = 259;
 
     private static unsafe SafeProcessHandle Start(SafeFileHandle job, string executable, string arguments, CancellationToken ct)
     {

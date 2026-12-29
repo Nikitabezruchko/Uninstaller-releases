@@ -51,6 +51,23 @@ public sealed record ScanProgressed(ScanProgress Progress) : WorkflowEvent;
 
 public sealed record RemovalProgressed(RemovalProgress Progress) : WorkflowEvent;
 
+/// <summary>F-057: the uninstaller refused and the application starts removing the program's folder itself.</summary>
+public sealed record AutoRemovalStarted(int? ExitCode) : WorkflowEvent;
+
+/// <summary>F-057 FR-7..FR-10: what happened after the uninstaller refused.</summary>
+/// <param name="ExitCode">null — the uninstaller did not start.</param>
+/// <param name="Removal">The removal without a selection; null — nothing was removed that way.</param>
+/// <param name="NothingRemovable">FR-9: there is no trusted install folder.</param>
+/// <param name="HeldBy">FR-9: the programs that hold the folder.</param>
+/// <param name="FilesRemoved">Nothing of the install folders is left on disk (saves aside).</param>
+/// <param name="EntryRemoved">The program's own Uninstall record is removed.</param>
+public sealed record RefusalSummary(int? ExitCode, RemovalSummary? Removal, bool NothingRemovable, string? HeldBy,
+    bool FilesRemoved, bool EntryRemoved)
+{
+    /// <summary>FR-9: the leftover search was not completed, so nothing was removed without a selection.</summary>
+    public bool SearchIncomplete { get; init; }
+}
+
 /// <summary>Uninstalling <paramref name="Program"/> of <paramref name="Snapshot"/>; questions go to
 /// <paramref name="Interaction"/>. <paramref name="Forced"/> (F-057): the program's own uninstaller is skipped, only its traces are searched.
 /// <paramref name="Batch"/> (F-076): the scope of the batch the run belongs to; steps shared by the batch read it.</summary>
@@ -195,4 +212,5 @@ public sealed record UninstallSummary(
     WorkflowStep? EndStep,
     string? Code,
     bool Forced = false,
-    LibrarySummary? Library = null);
+    LibrarySummary? Library = null,
+    RefusalSummary? Refusal = null);

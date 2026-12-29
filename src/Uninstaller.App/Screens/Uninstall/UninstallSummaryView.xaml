@@ -43,6 +43,7 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding NativeText}" />
+            <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding RefusalText}" />
             <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding ScanText}" />
             <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding FailureText}" />
             <TextBlock Style="{StaticResource Summary.Line}" Text="{Binding NoRemovalText}" />

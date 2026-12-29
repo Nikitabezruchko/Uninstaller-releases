@@ -95,7 +95,8 @@ public sealed class UninstallCoordinator(
             var snapshot = catalog.Current;
             var current = snapshot.Programs.FirstOrDefault(p => p.Id == program.Id) ?? program;
             var dialog = new UninstallConfirmViewModel(current, check, warnings, ui, localizer, log,
-                forcedGuard is null ? null : ct => forcedGuard.AssessAsync(program, snapshot, ct), StartFailedBefore(current));
+                forcedGuard is null ? null : ct => forcedGuard.AssessAsync(program, snapshot, ct), StartFailedBefore(current),
+                settings.Current.UseFileQuarantine);
             dialog.Content.Card.LoadIcon(current, icons, images, ui, log);
             var answer = dialogs.ShowAsync(dialog);
             var checking = dialog.CheckAsync();

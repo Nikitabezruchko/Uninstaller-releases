@@ -75,6 +75,7 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
     private Task _phase = Task.CompletedTask;
     private int _found;
     private bool _removalStarted; // the removal step of the session runs: only from then on "Stop" reaches it
+    private AutoRemovalStarted? _autoRemoval; // F-057: the removal without a selection, after a refused uninstaller
     private IReadOnlyList<InstalledProgram>? _batchPrograms; // F-076: the common leftovers of these programs, not one program
     private Action? _batchCancelStep; // F-076: in a batch the run drives the session, so "stop waiting" etc. go through it
     private readonly long _createdAt = Stopwatch.GetTimestamp();
@@ -195,7 +196,10 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
 
     public bool IsSummary => Stage == FlowStage.Summary;
 
-    public string RemovalHint => _l[IsStopping ? "Flow.Stopping" : "Flow.Removing"];
+    public string RemovalHint =>
+        IsStopping ? _l["Flow.Stopping"]
+        : _autoRemoval is null ? _l["Flow.Removing"]
+        : _autoRemoval.ExitCode is { } code ? _l.Format("Flow.AutoRemoving", code) : _l["Flow.AutoRemoving.NotStarted"];
 
     /// <summary>Starts the first phase. Once.</summary>
     public void Start(UninstallSession session)
@@ -492,6 +496,10 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
                 ScanDone = scan.Progress.CompletedProviders;
                 ScanText = _l.Format("Flow.Scanned", scan.Progress.CompletedProviders, scan.Progress.TotalProviders);
                 break;
+            case AutoRemovalStarted refused:
+                _autoRemoval = refused;
+                OnPropertyChanged(nameof(RemovalHint));
+                break;
             case RemovalProgressed removal:
                 RemovalTotal = Math.Max(1, removal.Progress.Total);
                 RemovalDone = removal.Progress.Current;
@@ -584,6 +592,20 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
         if (_abort.IsCancellationRequested)
         {
             return;
+        }
+
+        if (_autoRemoval is not null)
+        {
+            // F-057 FR-8: the automatic removal is over; the removal of the list starts from a clean screen.
+            _autoRemoval = null;
+            _removalStarted = false;
+            IsStopping = false;
+            RemovalDone = 0;
+            RemovalTotal = 1;
+            RemovalText = RemovalItem = RemovalFilesText = string.Empty;
+            RemovalItemFull = null;
+            StopRemovalCommand.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(RemovalHint));
         }
 
         _scan = scan;

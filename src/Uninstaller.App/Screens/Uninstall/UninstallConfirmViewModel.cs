@@ -71,6 +71,7 @@ public sealed class UninstallConfirmViewModel : DialogViewModel<DialogAck>
     private readonly InstalledProgram _program;
     private readonly Func<CancellationToken, Task<ForcedAssessment>>? _withoutUninstaller;
     private readonly bool _startFailedBefore;
+    private readonly bool _useFileQuarantine;
     private readonly IUninstallerCheck _check;
     private readonly IReadOnlyList<IUninstallWarningProvider> _providers;
     private readonly IUiDispatcher _ui;
@@ -83,12 +84,14 @@ public sealed class UninstallConfirmViewModel : DialogViewModel<DialogAck>
     public UninstallConfirmViewModel(
         InstalledProgram program, IUninstallerCheck check, IEnumerable<IUninstallWarningProvider> providers,
         IUiDispatcher ui, ILocalizer l, ILogger log,
-        Func<CancellationToken, Task<ForcedAssessment>>? withoutUninstaller = null, bool startFailedBefore = false)
+        Func<CancellationToken, Task<ForcedAssessment>>? withoutUninstaller = null, bool startFailedBefore = false,
+        bool useFileQuarantine = true)
         : base(Format(l, program), null, null, null, log)
     {
         _program = program;
         _withoutUninstaller = withoutUninstaller;
         _startFailedBefore = startFailedBefore;
+        _useFileQuarantine = useFileQuarantine;
         _check = check ?? throw new ArgumentNullException(nameof(check));
         _providers = [.. providers];
         _ui = ui ?? throw new ArgumentNullException(nameof(ui));
@@ -187,6 +190,12 @@ public sealed class UninstallConfirmViewModel : DialogViewModel<DialogAck>
         catch (Exception) when (ct.IsCancellationRequested)
         {
             return; // the dialog is closed
+        }
+
+        // F-057 FR-6 (P-109): said before the press - a refusing uninstaller is followed by a removal without a second question.
+        if (check is { Found: true } && !withoutUninstaller && UninstallRefusal.Covers(_program))
+        {
+            warnings.Add(new(_l[_useFileQuarantine ? "Confirm.Warning.Refusal" : "Confirm.Warning.RefusalPermanent"]));
         }
 
         _ui.Post(() =>

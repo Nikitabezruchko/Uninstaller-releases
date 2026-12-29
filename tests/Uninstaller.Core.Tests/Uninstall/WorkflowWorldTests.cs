@@ -27,7 +27,7 @@ namespace Uninstaller.Core.Tests.Uninstall;
 /// F-054 end-to-end on fakes (S-17): the real registry uninstall method over <see cref="FakeProcessRunner"/>, the real catalog over the
 /// fake registry, anchors, scanner with providers and guard, removal executor and quarantine.
 /// </summary>
-public sealed class WorkflowWorldTests
+public sealed partial class WorkflowWorldTests
 {
     private const string Roaming = @"C:\Users\u\AppData\Roaming";
     private const string Local = @"C:\Users\u\AppData\Local";
@@ -1173,11 +1173,20 @@ public sealed class WorkflowWorldTests
             var reader = new RegistryUninstallReader(Registry, TestClock.Create(), new ListLogger<RegistryUninstallReader>());
             var checker = new InstallPathChecker(Normalizer, Env, Fs, new ListLogger<InstallPathChecker>());
             Catalog = new ProgramCatalog(
-                [new RegistryProgramSource(reader), new StoreProgramSource(Packages, TestClock.Create(), new ListLogger<StoreProgramSource>())],
+                [new HolderSource(this), new RegistryProgramSource(reader), new StoreProgramSource(Packages, TestClock.Create(), new ListLogger<StoreProgramSource>())],
                 [new MsiEnricher(Msi, new ListLogger<MsiEnricher>())],
-                [new BuiltInProgramClassifier()], checker, TestClock.Create(),
+                [new BuiltInProgramClassifier(), new NamedLauncher()], checker, TestClock.Create(),
                 new ListLogger<ProgramCatalog>());
-            Anchors = new AnchorService(Normalizer, Env, Fs, Registry, Packages, Q.Settings, [], new ListLogger<AnchorService>());
+            var components = Substitute.For<IAnchorContributor>();
+            components.Id.Returns("msi-folder");
+            components.ContributeToTarget(Arg.Any<InstalledProgram>(), Arg.Any<CatalogSnapshot>())
+                .Returns(call => ComponentFolder is { } folder && call.Arg<InstalledProgram>().DisplayName == folder.Program
+                    ? new TargetContribution([], [folder.Path])
+                    : TargetContribution.None);
+            components.ContributeForeignRoots(Arg.Any<CatalogSnapshot>()).Returns(_ => Library is { } library
+                ? [new ForeignRootContribution(ProgramIds.LauncherRoots(library.Owner), library.Path)]
+                : []);
+            Anchors = new AnchorService(Normalizer, Env, Fs, Registry, Packages, Q.Settings, [components], new ListLogger<AnchorService>());
             var guard = new SafetyGuard(Normalizer, Env, Fs, Registry, Q.Settings,
                 [new ForeignRootRule(), new SharedFileRule(Registry, Normalizer, new ListLogger<SharedFileRule>())], Q.GuardLog);
             var paths = new RegistryValuePathReader(Normalizer);
@@ -1186,6 +1195,21 @@ public sealed class WorkflowWorldTests
             extra.Groups.Returns([FindingGroup.Files]);
             extra.ScanAsync(Arg.Any<ScanContext>(), Arg.Any<CancellationToken>()).Returns(call =>
             {
+                OnScan?.Invoke();
+                if (ProposedReference is { } reference)
+                {
+                    var above = new FileSystemTarget(Normalizer.Normalize(reference.Folder, PathInputKind.Literal).Value!, true);
+                    var token = new Evidence(EvidenceKind.NameToken, Confidence.Low, call.Arg<ScanContext>().Targets.Primary.Program, reference.Folder);
+                    return new[] { new Candidate(above, FindingGroup.Files, [token], [Normalizer.Normalize(reference.Path, PathInputKind.Literal).Value!]) };
+                }
+
+                if (ProposedSave is { } save)
+                {
+                    var saved = new FileSystemTarget(Normalizer.Normalize(save, PathInputKind.Literal).Value!, true);
+                    var proof = new Evidence(EvidenceKind.PathInsideInstallRoot, Confidence.High, call.Arg<ScanContext>().Targets.Primary.Program, save);
+                    return new[] { new Candidate(saved, FindingGroup.Saves, [proof]) };
+                }
+
                 if (ProposedFile is not { } path)
                 {
                     return Array.Empty<Candidate>();
@@ -1197,16 +1221,20 @@ public sealed class WorkflowWorldTests
             });
             var scanner = new LeftoverScanner(
                 [extra, new FileLeftoverProvider(Env, Fs, Registry, Normalizer, new ListLogger<FileLeftoverProvider>()),
-                 new RegistryLeftoverProvider(Registry, Fs, Env, Normalizer, paths, new ListLogger<RegistryLeftoverProvider>())],
+                 new RegistryLeftoverProvider(Registry, Fs, Env, Normalizer, paths, new ListLogger<RegistryLeftoverProvider>()),
+                 new ServiceLeftoverProvider(Services, Fs, Env, Normalizer, new ListLogger<ServiceLeftoverProvider>()),
+                 new TaskLeftoverProvider(Tasks, Fs, Env, Normalizer, new ListLogger<TaskLeftoverProvider>())],
                 guard, Q.Settings, new FolderConsolidator(Fs, Registry, Env, Normalizer, paths, new ListLogger<FolderConsolidator>()),
                 new ScanOptions(2), Q.Clock, new ListLogger<LeftoverScanner>());
             var executor = new RemovalExecutor(Fs, Registry, Env, Normalizer, guard, Q.CreateStore(), Journal,
                 [new FileRemovalHandler(), new RegistryRemovalHandler()], new ListLogger<RemovalExecutor>());
-            var method = new RegistryUninstallMethod(Fs, Env, Registry, Runner, Journal, _clock, new ListLogger<RegistryUninstallMethod>(), Q.Settings, Msi, Packages, Remover);
-            var refresh = new ProgramCatalogRefresh(Catalog, new ListLogger<ProgramCatalogRefresh>());
-            var step = new CloseProcessesStep(Processes, Fs, guard, refresh, Anchors, Journal, new ListLogger<CloseProcessesStep>());
-            Workflow = new UninstallWorkflow([method], [step], Anchors, refresh,
-                scanner, executor, Journal, TimeProvider.System, new ListLogger<UninstallWorkflow>());
+            var method = new RegistryUninstallMethod(Fs, Env, Registry, Runner, new HookJournal(Journal, this), _clock, new ListLogger<RegistryUninstallMethod>(), Q.Settings, Msi, Packages, Remover);
+            var refresh = new HookRefresh(new ProgramCatalogRefresh(Catalog, new ListLogger<ProgramCatalogRefresh>()), this);
+            var anchoring = new Anchoring(Anchors, this);
+            var step = new CloseProcessesStep(Processes, Fs, guard, refresh, anchoring, Journal, new ListLogger<CloseProcessesStep>());
+            Workflow = new UninstallWorkflow([method], [step], anchoring, refresh,
+                scanner, executor, Journal, TimeProvider.System, new ListLogger<UninstallWorkflow>(), Q.Settings, Fs,
+                new ForcedUninstallGuard(method));
             Interaction.AskAsync(Arg.Any<UninstallQuestion<UninstallerResultAnswer>>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Answers.Count > 0 ? Answers.Dequeue() : UninstallerResultAnswer.Finish);
         }
@@ -1242,6 +1270,18 @@ public sealed class WorkflowWorldTests
         public bool AskedAboutFailure { get; set; }
         public ProcessAnswer AfterFailure { get; set; }
         public string? ProposedFile { get; set; }
+        public string? ProposedSave { get; set; }
+        public (string Folder, string Path)? ProposedReference { get; set; }
+        public Action? OnIndex { get; set; }
+        public Action? OnScan { get; set; }
+        public bool FailIndex { get; set; }
+        public Action? OnRefresh { get; set; }
+        public Action? OnUninstallerFinished { get; set; }
+        public IProgress<WorkflowEvent>? Events { get; set; }
+        public (string Program, string Path)? ComponentFolder { get; set; }
+
+        /// <summary>A library of a launcher or the folder of a package manager: a hidden holder record with a foreign root.</summary>
+        public (string Owner, string Path)? Library { get; set; }
 
         public IUninstallInteraction Interaction { get; } = Substitute.For<IUninstallInteraction>();
 
@@ -1275,8 +1315,10 @@ public sealed class WorkflowWorldTests
         {
             await Catalog.LoadAsync(Ct);
             var snapshot = Catalog.Current;
-            var program = snapshot.Programs.Single(p => p.DisplayName == name);
-            return Workflow.TryStart(new UninstallRequest(program, snapshot, Interaction)) ?? throw new InvalidOperationException("busy");
+            // The registry entry: a Store package may carry the same name (F-057, "Microsoft Edge").
+            var named = snapshot.Programs.Where(p => p.DisplayName == name).ToList();
+            var program = named.Count == 1 ? named[0] : named.Single(p => p.SourceId == RegistryProgramSource.SourceId);
+            return Workflow.TryStart(new UninstallRequest(program, snapshot, Interaction, Events)) ?? throw new InvalidOperationException("busy");
         }
 
         public async Task<(UninstallSession Session, PhaseOneResult Result)> RunAsync(string name)
@@ -1284,6 +1326,67 @@ public sealed class WorkflowWorldTests
             var session = await StartAsync(name);
             return (session, await session.RunUntilScanAsync(Ct));
         }
+    }
+
+    private sealed class HolderSource(WorkflowWorld world) : IProgramSource
+    {
+        public string Id => "holders";
+
+        public Task<SourceReadResult> ReadAsync(CancellationToken ct)
+        {
+            IReadOnlyList<ProgramRecord> records = world.Library is { } library
+                ? [new ProgramRecord(ProgramIds.LauncherRoots(library.Owner), Id, null, 20,
+                    new ProgramData { LauncherId = library.Owner, LauncherRole = LauncherRole.RootsHolder }, [])]
+                : [];
+            return Task.FromResult(new SourceReadResult(records, new SourceStatus(SourceState.Loaded, null)));
+        }
+    }
+
+    private sealed class NamedLauncher : IProgramClassifier
+    {
+        public ProgramClassification Classify(InstalledProgram program, ClassificationContext context) =>
+            new(program.DisplayName == "Acme Launcher" ? ProgramTraits.Launcher : ProgramTraits.None);
+    }
+
+    private sealed class HookRefresh(ICatalogRefresh inner, WorkflowWorld world) : ICatalogRefresh
+    {
+        public Task<CatalogSnapshot> RefreshAsync(CancellationToken ct)
+        {
+            world.OnRefresh?.Invoke();
+            return inner.RefreshAsync(ct);
+        }
+    }
+
+    private sealed class HookJournal(IJournal inner, WorkflowWorld world) : IJournal
+    {
+        public Task<JournalWriteResult> WriteAsync(JournalEntry entry, CancellationToken cancellationToken = default)
+        {
+            if (entry.Kind == JournalActionKind.UninstallerFinished)
+            {
+                world.OnUninstallerFinished?.Invoke();
+            }
+
+            return inner.WriteAsync(entry, cancellationToken);
+        }
+
+        public Task<JournalReadResult> ReadAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default) =>
+            inner.ReadAsync(fromUtc, toUtc, cancellationToken);
+    }
+
+    /// <summary>The real anchors; the index can be made to fail.</summary>
+    private sealed class Anchoring(AnchorService inner, WorkflowWorld world) : IAnchorService
+    {
+        public Task<RemovalTargets> CaptureTargetsAsync(CatalogSnapshot snapshot, ProgramId primary, IReadOnlyList<ProgramId> additional,
+            CancellationToken ct) => inner.CaptureTargetsAsync(snapshot, primary, additional, ct);
+
+        public Task<ForeignInstallIndex> BuildIndexAsync(CatalogSnapshot snapshot, RemovalTargets targets, CancellationToken ct)
+        {
+            world.OnIndex?.Invoke();
+            return world.FailIndex ? throw new InvalidOperationException("index") : inner.BuildIndexAsync(snapshot, targets, ct);
+        }
+
+        public Task<ForeignInstallIndex> BuildForeignOnlyIndexAsync(CatalogSnapshot snapshot, CancellationToken ct) =>
+            inner.BuildForeignOnlyIndexAsync(snapshot, ct);
     }
 
     /// <summary>Delays of the uninstall-entry poll elapse at once.</summary>

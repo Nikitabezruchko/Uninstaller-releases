@@ -23,6 +23,12 @@ public sealed class FakeProcessRunner : IProcessRunner
     /// <summary>Nothing is started: StartFailed.</summary>
     public bool FailStart { get; set; }
 
+    /// <summary>The Win32 error of a failed start; "access denied" is a refusal of F-057 FR-5.</summary>
+    public int StartError { get; set; } = 5;
+
+    /// <summary>The main process ended while others of its job were still running (F-057 FR-5).</summary>
+    public bool ChildrenOutlivedRoot { get; set; }
+
     public IReadOnlyList<(string Executable, string Arguments)> Calls
     {
         get
@@ -49,12 +55,12 @@ public sealed class FakeProcessRunner : IProcessRunner
 
         if (FailStart)
         {
-            return new ProcessRunResult(ProcessRunState.StartFailed, SystemError: 5);
+            return new ProcessRunResult(ProcessRunState.StartFailed, SystemError: StartError);
         }
 
         if (!Hold)
         {
-            return new ProcessRunResult(ProcessRunState.Completed, OnRun(executable, arguments));
+            return new ProcessRunResult(ProcessRunState.Completed, OnRun(executable, arguments), ChildrenOutlivedRoot: ChildrenOutlivedRoot);
         }
 
         Interlocked.Increment(ref _alive);

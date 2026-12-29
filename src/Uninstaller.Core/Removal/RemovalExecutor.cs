@@ -553,7 +553,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                     try
                     {
                         subtree = content!.InspectSubtree(finding, folder, whole.Planned, whole.Inside(folder), Consented,
-                            done => Show(processed + done));
+                            done => Show(processed + done), !whole.ReadsAfresh(folder));
                     }
                     catch (OperationCanceledException) when (token.IsCancellationRequested)
                     {
@@ -562,13 +562,13 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                     catch (Exception e)
                     {
                         CheckFailed(e, folder);
-                        whole.Refused([folder]);
+                        whole.CheckRefused(folder, [folder]);
                         continue;
                     }
 
                     if (subtree.Action is not { } action)
                     {
-                        whole.Refused(subtree.Refused);
+                        whole.CheckRefused(folder, subtree.Refused);
                         continue;
                     }
 

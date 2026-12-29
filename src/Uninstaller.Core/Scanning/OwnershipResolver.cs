@@ -116,9 +116,20 @@ internal sealed class OwnershipResolver
             && proof?.FirstOrDefault(e => e.Kind is EvidenceKind.ElectronUpdaterCache or EvidenceKind.UserConfigFolder) is { } proven
             && _index.Targets.All.Any(t => t.Anchors.Program == proven.Program && HasOwnWord(t.Anchors.Name, name));
 
+        // S-06, F-057 FR-13: after a refused uninstaller a likeness of the name alone (a Store package "Microsoft Edge") does not
+        // take the program's OWN Uninstall key away. A path, a reference to an exe or a product code still does.
+        var ownKey = target is RegistryKeyTarget uninstall && _index.Targets.Primary.Anchors is { IsAfterRefusal: true } refused
+            && refused.OwnUninstallKeys.Contains(uninstall.Key);
+
         var conflicts = new List<(Subject Subject, List<Evidence> Evidence)>();
         foreach (var (subject, evidence) in found)
         {
+            if (ownKey && evidence.All(e => e.Kind is EvidenceKind.ExactProgramName or EvidenceKind.ExactPublisherName
+                or EvidenceKind.CommonPublisherName or EvidenceKind.NameToken))
+            {
+                continue;
+            }
+
             if (OnlyLauncherWords(evidence) || (own && SharesOnlyDesktop(subject.Name, evidence, name)))
             {
                 continue;

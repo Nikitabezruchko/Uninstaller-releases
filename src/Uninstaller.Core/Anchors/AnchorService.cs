@@ -138,6 +138,8 @@ public sealed class AnchorService(
     {
         var set = new AnchorSet();
         extractor.Extract(program, isTarget: true, set);
+        ImmutableArray<RegistryPath> ownKeys = [.. set.UninstallKeys];
+        ImmutableArray<AnchorRoot> ownRoots = [.. set.Roots];
         foreach (var record in related)
         {
             ct.ThrowIfCancellationRequested();
@@ -175,6 +177,12 @@ public sealed class AnchorService(
             foreach (var root in roots)
             {
                 set.AddRoot(root, AnchorRootSource.Contributor);
+            }
+
+            // F-057 FR-8: what the component list of Windows Installer names is an install folder of the program.
+            if (contributor.Id == MsiFolderAnchorContributor.ContributorId)
+            {
+                ownRoots = [.. ownRoots.Where(r => !roots.Contains(r.Path)), .. roots.Select(r => new AnchorRoot(r, AnchorRootSource.InstallLocation))];
             }
         }
 
@@ -216,6 +224,8 @@ public sealed class AnchorService(
             [.. related.Select(r => r.Id)])
         {
             DedicatedUninstallerFolders = [.. set.DedicatedUninstallerFolders],
+            OwnUninstallKeys = ownKeys,
+            OwnRoots = [.. ownRoots.Where(own => set.Roots.Any(r => r.Path == own.Path))],
             LauncherWords = [.. words],
         };
     }
@@ -581,6 +591,13 @@ public sealed class AnchorService(
             return RootTrust.Reduced;
         }
 
+        // F-057 FR-12: no known exe lies right in such a folder, its uninstaller under the version folder confirms it. Only after a
+        // refusal, and never past the checks above (shared folder, roots of other programs, a folder right below the volume).
+        if (IsChromiumFolder(anchors, root.Path))
+        {
+            return RootTrust.Full;
+        }
+
         if (root.Source is AnchorRootSource.ExecutableFolder or AnchorRootSource.PackageData
             || OwnExecutablesBelow(anchors, root, foreignTrie).Any(exe => IsConfirmedByExecutable(root.Path, exe)))
         {
@@ -589,6 +606,11 @@ public sealed class AnchorService(
 
         return IsNamedAfterProgram(anchors, root.Path) ? RootTrust.Full : RootTrust.Reduced;
     }
+
+    /// <summary>F-057 FR-12: "&lt;...&gt;\Application", whose uninstaller lies under its version folder; only after a refusal.</summary>
+    internal static bool IsChromiumFolder(ProgramAnchors anchors, NormalizedPath folder) =>
+        anchors.ChromiumFolder is { } chromium && folder.Value.Equals(chromium, StringComparison.OrdinalIgnoreCase)
+        && folder.Name.Equals("Application", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Subfolders in which ONE program keeps its own exe files. An exe deeper in any other subfolder ("D:\\Stuff\\zrb\\zrb.exe") says
     /// whose the subfolder is, not whose the folder above is.</summary>

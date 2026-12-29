@@ -37,6 +37,14 @@ public sealed partial class UninstallSession
             return await FinishAsync(WorkflowEnd.Cancelled, _uninstaller, StepState.Cancelled, null).ConfigureAwait(false);
         }
 
+        // F-057 FR-5: from before the run a "stop" is remembered, so none is lost between the end of the uninstaller and a removal
+        // without a selection.
+        var follows = CanFollowRefusal();
+        lock (_gate)
+        {
+            _holdStop = follows;
+        }
+
         try
         {
             result = await _method!.RunAsync(Program, waiting, ct).ConfigureAwait(false);
@@ -46,10 +54,34 @@ public sealed partial class UninstallSession
             return await FinishAsync(WorkflowEnd.Cancelled, _uninstaller, StepState.Cancelled, null).ConfigureAwait(false);
         }
 
+        // F-057 FR-7: a refusal takes the place of the question, once (a later "check again" never comes back here).
+        var refusal = follows && !abort.IsCancellationRequested && UninstallRefusal.IsRefusal(result);
+
         // From here on the step cannot be cancelled: "stop waiting" is over.
         lock (_gate)
         {
             _stepCts = null;
+        }
+
+        _native = result;
+        if (!refusal)
+        {
+            ReleaseStop(); // the ordinary way: a question or the list, nothing is removed by itself
+        }
+        else
+        {
+            if (ct.IsCancellationRequested || StopAsked)
+            {
+                return await CancelledByStopAsync(_uninstaller).ConfigureAwait(false);
+            }
+
+            var (handled, ended) = await AfterRefusalAsync(result, abort).ConfigureAwait(false);
+            if (handled)
+            {
+                return ended;
+            }
+
+            ReleaseStop();
         }
 
         while (true)
@@ -102,6 +134,12 @@ public sealed partial class UninstallSession
     /// <summary>F-057 FR-2: the guard against the given fresh catalog; null for the ordinary mode and when nothing is refused.</summary>
     private async Task<ForcedRefusal?> ReassessForcedAsync(Programs.CatalogSnapshot fresh, CancellationToken ct)
     {
+        if (_refused is not null)
+        {
+            // F-057 FR-11: the files of the uninstaller may be gone by now - that alone never refuses the list.
+            return fresh.Find(Program.Id) is { } current && IsSameAfterRefusal(current, Program) ? null : ForcedRefusal.Stale;
+        }
+
         if (!_request.Forced)
         {
             return null;
@@ -199,6 +237,17 @@ public sealed partial class UninstallSession
         }
 
         EndStep(_scanStep, StepState.Done);
+        if (_refused is not null)
+        {
+            var (list, ended) = await RemoveRefusedAsync(scan, index, fresh, abort).ConfigureAwait(false);
+            if (ended is not null)
+            {
+                return ended;
+            }
+
+            scan = list!;
+        }
+
         SetState(_selection, StepState.Running);
         lock (_gate)
         {

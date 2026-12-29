@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Journal;
 using Uninstaller.Core.Launchers;
+using Uninstaller.Core.Paths;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Programs.Registry;
 using Uninstaller.Core.Settings;
@@ -152,7 +153,12 @@ public sealed partial class RegistryUninstallMethod(IFileSystem files, ISystemEn
         {
             var process = await runner.RunAsync(command.Executable, command.Arguments, waiting, ct).ConfigureAwait(false);
             elapsed = time.GetElapsedTime(start);
-            var result = initial with { Elapsed = elapsed.Value, SystemError = process.SystemError };
+            var msi = IsMsi(program);
+            var result = initial with
+            {
+                Elapsed = elapsed.Value, SystemError = process.SystemError, Executable = command.Executable, IsMsiexec = msi,
+                ExecutablePath = OwnPath(command.Executable, msi), ChildrenOutlivedRoot = process.ChildrenOutlivedRoot,
+            };
             switch (process.State)
             {
                 case ProcessRunState.Completed when process.ExitCode is int code:
@@ -172,6 +178,21 @@ public sealed partial class RegistryUninstallMethod(IFileSystem files, ISystemEn
         }
 
         return initial with { Outcome = NativeOutcome.WaitStopped, Elapsed = elapsed ?? time.GetElapsedTime(start), EntryGone = launch.Gone() };
+    }
+
+    /// <summary>F-057 FR-5: something of Windows (rundll32, cmd) only runs what it is told to; msiexec for an MSI product is the
+    /// one exception. An unknown Windows folder or a path that cannot be normalized is "no".</summary>
+    private NormalizedPath? OwnPath(string executable, bool msi)
+    {
+        var normalizer = new PathNormalizer(environment, files);
+        if (environment.GetKnownFolder(KnownFolder.Windows) is not { } folder
+            || normalizer.Normalize(folder, PathInputKind.Literal).Value is not { } windows
+            || normalizer.Normalize(executable, PathInputKind.Literal).Value is not { } path)
+        {
+            return null;
+        }
+
+        return msi || !path.IsSameOrDescendantOf(windows) ? path : null;
     }
 
     public async Task<NativeResult> RecheckAsync(NativeResult previous, CancellationToken ct)

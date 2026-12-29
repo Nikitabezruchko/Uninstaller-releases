@@ -46,7 +46,7 @@ internal sealed class DirectoryListing
                 marker ??= entry;
             }
 
-            // Recheck never reuses a listing. Keep all twins of the requested segment, not a bucket for each sibling.
+            // A listing read for one name is never reused. Keep all twins of that segment, not a bucket for each sibling.
             if (childName is not null && !entry.Name.Equals(childName, StringComparison.OrdinalIgnoreCase))
             {
                 continue;

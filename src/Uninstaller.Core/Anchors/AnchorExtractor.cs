@@ -357,6 +357,9 @@ internal sealed class AnchorExtractor
         }
     }
 
+    /// <summary>The command only hands the removal over to a launcher ("steam://uninstall/1").</summary>
+    internal static bool IsUriDelegation(string command) => UriDelegation.IsMatch(command);
+
     /// <summary>A custom protocol in a command line; web and file addresses (feedback pages) do not count.</summary>
     private static readonly Regex UriDelegation = new(
         @"(?<![A-Za-z0-9+.\-])(?!(?:https?|file)://)[A-Za-z][A-Za-z0-9+.\-]*://",

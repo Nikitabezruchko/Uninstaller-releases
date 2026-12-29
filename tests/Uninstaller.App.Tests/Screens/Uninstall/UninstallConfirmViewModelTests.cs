@@ -45,7 +45,7 @@ public sealed class UninstallConfirmViewModelTests
         Assert.Equal("1.2 · Vendor", vm.Content.Card.Details);
         Assert.Equal(3, vm.Content.Actions.Count);
         Assert.EndsWith(@"unins000.exe", vm.Content.CommandText, StringComparison.Ordinal);
-        Assert.Empty(vm.Content.Warnings);
+        Assert.Contains("удалит папку программы", Assert.Single(vm.Content.Warnings).Text, StringComparison.Ordinal); // F-057 (P-109)
         Assert.True(CanRemove(vm));
         Assert.Equal(["Отмена", "Удалить"], vm.Buttons.Select(b => b.Label));
         Assert.Same(vm.Buttons[0], vm.DefaultButton); // focus and Enter: "Cancel"
@@ -241,7 +241,7 @@ public sealed class UninstallConfirmViewModelTests
         var vm = await Checked(Create(providers: provider));
 
         Assert.False(vm.Content.IsChecking);
-        Assert.Empty(vm.Content.Warnings);
+        Assert.Contains("удалит папку программы", Assert.Single(vm.Content.Warnings).Text, StringComparison.Ordinal); // F-057 (P-109)
         Assert.True(CanRemove(vm)); // the uninstaller check still ran and was found
     }
 

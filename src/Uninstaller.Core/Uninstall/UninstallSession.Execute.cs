@@ -61,69 +61,27 @@ public sealed partial class UninstallSession
     {
         EndStep(_selection, StepState.Done);
         var ct = BeginStep(_removal, abort);
-        var targets = _targets!;
         _gameFindings = selected.Count(f => f.Owner.IsAdditional); // F-069 FR-10
-        var plan = new RemovalPlan(targets, selected, QuarantineMode.Quarantine);
-        if (ConsentForErasing(selected, ct) is { } consent)
+
+        // F-057 FR-10: what came back since the list was shown keeps the record.
+        ImmutableArray<Finding> kept = [];
+        var (summary, ended) = await ExecutePlanAsync((_, _) =>
         {
-            plan = new RemovalPlan(targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = consent };
+            kept = _refused is null ? [] : RecordsToKeep(selected); // after the fresh catalog and index, right before the executor
+            return selected.RemoveRange(kept);
+        }, ct).ConfigureAwait(false);
+        if (ended is not null)
+        {
+            return ended;
         }
 
-        if (ct.IsCancellationRequested)
+        if (!kept.IsEmpty)
         {
-            // F-055 FR-2: a cancelled scenario is not "no answer": nothing is executed.
-            return await FinishAsync(WorkflowEnd.Cancelled, _removal, StepState.Cancelled, null).ConfigureAwait(false);
-        }
-
-        CatalogSnapshot fresh;
-        ForeignInstallIndex index;
-        var code = "CatalogRefreshFailed";
-        try
-        {
-            fresh = WithKept(await _workflow.Catalog.RefreshAsync(ct).ConfigureAwait(false));
-            if (await ReassessForcedAsync(fresh, ct).ConfigureAwait(false) is { } refusal)
-            {
-                // F-057 FR-2: the owner or the traits changed between the choice and the execution: nothing is executed.
-                return await RefusedAsync(refusal, _removal).ConfigureAwait(false);
-            }
-
-            if (_request.StillLost is { } stillLost)
-            {
-                code = "LostCheckFailed";
-                if (!await stillLost(fresh, ct).ConfigureAwait(false))
-                {
-                    _log.LogWarning("Uninstall workflow {Id}: {Program} has an owner now or is in use; nothing is removed.", Id, Program.Id);
-                    return await FinishAsync(WorkflowEnd.Failed, _removal, StepState.Failed, "LostHasOwner").ConfigureAwait(false);
-                }
-            }
-
-            code = "IndexBuildFailed";
-            index = await _workflow.Anchors.BuildIndexAsync(fresh, targets, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return await FinishAsync(WorkflowEnd.Cancelled, _removal, StepState.Cancelled, null).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            // S-14 fail-closed: no executor without a fresh index.
-            _log.LogError(ex, "Uninstall workflow {Id}: no fresh index before the removal ({Code}).", Id, code);
-            return await FinishAsync(WorkflowEnd.Failed, _removal, StepState.Failed, code).ConfigureAwait(false);
-        }
-
-        var progress = new Relay<RemovalProgress>(p => Emit(new RemovalProgressed(p)));
-        RemovalSummary summary;
-        try
-        {
-            summary = await _workflow.Executor.ExecuteAsync(plan, index, progress, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return await FinishAsync(WorkflowEnd.Cancelled, _removal, StepState.Cancelled, null).ConfigureAwait(false);
+            summary = WithKeptRecords(summary, kept);
         }
 
         _removalSummary = summary;
-        if (summary.Cancelled)
+        if (summary!.Cancelled)
         {
             return await FinishAsync(WorkflowEnd.Cancelled, _removal, StepState.Cancelled, null).ConfigureAwait(false);
         }
@@ -135,5 +93,82 @@ public sealed partial class UninstallSession
 
         EndStep(_removal, StepState.Done);
         return await FinishAsync(WorkflowEnd.Completed, null, null, null).ConfigureAwait(false);
+    }
+
+    /// <summary>A fresh catalog and index (S-14), then F-049; the set is chosen against that index. Both null — nothing was chosen;
+    /// Ended — the run is over and nothing was executed.</summary>
+    private async Task<(RemovalSummary? Summary, UninstallSummary? Ended)> ExecutePlanAsync(
+        Func<CatalogSnapshot, ForeignInstallIndex, ImmutableArray<Finding>> choose, CancellationToken ct)
+    {
+        var targets = _targets!;
+        if (ct.IsCancellationRequested)
+        {
+            // F-055 FR-2: a cancelled scenario is not "no answer": nothing is executed.
+            return (null, await FinishAsync(WorkflowEnd.Cancelled, _removal, StepState.Cancelled, null).ConfigureAwait(false));
+        }
+
+        CatalogSnapshot fresh;
+        ForeignInstallIndex index;
+        var code = "CatalogRefreshFailed";
+        try
+        {
+            fresh = WithKept(await _workflow.Catalog.RefreshAsync(ct).ConfigureAwait(false));
+            if (await ReassessForcedAsync(fresh, ct).ConfigureAwait(false) is { } refusal)
+            {
+                // F-057 FR-2: the owner or the traits changed between the choice and the execution: nothing is executed.
+                return (null, await RefusedAsync(refusal, _removal).ConfigureAwait(false));
+            }
+
+            if (_request.StillLost is { } stillLost)
+            {
+                code = "LostCheckFailed";
+                if (!await stillLost(fresh, ct).ConfigureAwait(false))
+                {
+                    _log.LogWarning("Uninstall workflow {Id}: {Program} has an owner now or is in use; nothing is removed.", Id, Program.Id);
+                    return (null, await FinishAsync(WorkflowEnd.Failed, _removal, StepState.Failed, "LostHasOwner").ConfigureAwait(false));
+                }
+            }
+
+            code = "IndexBuildFailed";
+            index = await _workflow.Anchors.BuildIndexAsync(fresh, targets, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return (null, await FinishAsync(WorkflowEnd.Cancelled, _removal, StepState.Cancelled, null).ConfigureAwait(false));
+        }
+        catch (Exception ex)
+        {
+            // S-14 fail-closed: no executor without a fresh index.
+            _log.LogError(ex, "Uninstall workflow {Id}: no fresh index before the removal ({Code}).", Id, code);
+            return (null, await FinishAsync(WorkflowEnd.Failed, _removal, StepState.Failed, code).ConfigureAwait(false));
+        }
+
+        var selected = choose(fresh, index);
+        if (selected.IsEmpty)
+        {
+            return (null, null);
+        }
+
+        var plan = new RemovalPlan(targets, selected, QuarantineMode.Quarantine);
+        if (ConsentForErasing(selected, ct) is { } consent)
+        {
+            plan = new RemovalPlan(targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = consent };
+        }
+
+        if (ct.IsCancellationRequested)
+        {
+            // F-055 FR-2: also a stop which came while the setting was read.
+            return (null, await FinishAsync(WorkflowEnd.Cancelled, _removal, StepState.Cancelled, null).ConfigureAwait(false));
+        }
+
+        var progress = new Relay<RemovalProgress>(p => Emit(new RemovalProgressed(p)));
+        try
+        {
+            return (await _workflow.Executor.ExecuteAsync(plan, index, progress, ct).ConfigureAwait(false), null);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return (null, await FinishAsync(WorkflowEnd.Cancelled, _removal, StepState.Cancelled, null).ConfigureAwait(false));
+        }
     }
 }
