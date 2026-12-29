@@ -20,4 +20,9 @@ public sealed record FileMoveResult(
     long MovedBytes,
     IReadOnlyList<FileMoveIssue> Remaining,
     QuarantineFailure? Failure,
-    bool StopOperation);
+    bool StopOperation)
+{
+    /// <summary>S-10: something appeared inside a folder while it was being moved and the folder could not be put back: it is
+    /// in quarantine with it.</summary>
+    public bool ChangedInQuarantine { get; init; }
+}

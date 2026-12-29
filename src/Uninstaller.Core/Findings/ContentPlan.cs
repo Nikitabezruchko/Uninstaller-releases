@@ -71,12 +71,21 @@ public sealed class ContentPlan
     internal ImmutableArray<FindingTarget> Included { get; private init; }
 
     internal ContentPlan WithIncluded(ImmutableArray<FindingTarget> included) =>
-        new(Mode, Excluded, WholeSubtrees, IsComplete) { Included = included };
+        new(Mode, Excluded, WholeSubtrees, IsComplete) { Included = included, TakesEverything = TakesEverything };
+
+    /// <summary>BUG-049-03: a folder of %TEMP% which goes with everything in it, names of other programs too. The screen says so, and
+    /// only such a plan is removed that way.</summary>
+    public bool TakesEverything { get; private init; }
+
+    internal ContentPlan AsTakingEverything() => Mode == ContentMode.Whole
+        ? new(Mode, Excluded, WholeSubtrees, IsComplete) { Included = Included, TakesEverything = true }
+        : throw new InvalidOperationException("Only a whole plan takes everything.");
 
     /// <summary>IfEmpty only: something that is not removed lies inside, so the folder / key itself would stay. For the list, not for the removal.</summary>
     public bool KeepsOthers { get; private init; }
 
-    internal ContentPlan WithOthers() => new(Mode, Excluded, WholeSubtrees, IsComplete) { Included = Included, KeepsOthers = true };
+    internal ContentPlan WithOthers() =>
+        new(Mode, Excluded, WholeSubtrees, IsComplete) { Included = Included, TakesEverything = TakesEverything, KeepsOthers = true };
 
     public ContentMode Mode { get; }
 

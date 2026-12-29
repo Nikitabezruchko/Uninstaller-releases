@@ -30,12 +30,14 @@ internal sealed class ProtectedPathSet
     /// <summary>Name of a required known folder that cannot be determined; null when the snapshot is usable.</summary>
     public string? MissingRequired { get; }
 
-    public static ProtectedPathSet Build(ISystemEnvironment environment, PathNormalizer normalizer)
+    /// <param name="include">The rows of the table to take; null — all (the guard).</param>
+    public static ProtectedPathSet Build(ISystemEnvironment environment, PathNormalizer normalizer,
+        Func<ProtectedLocation, bool>? include = null)
     {
         var paths = new List<(NormalizedPath, ProtectionScope)>();
         var patterns = new List<(string[], ProtectionScope)>();
         string? missing = null;
-        foreach (var location in ProtectedLocations.All)
+        foreach (var location in include is null ? ProtectedLocations.All : ProtectedLocations.All.Where(include))
         {
             if (location.Base is not { } folder)
             {

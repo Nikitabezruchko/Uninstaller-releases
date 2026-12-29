@@ -731,6 +731,33 @@
   <data name="Results.Empty" xml:space="preserve">
     <value>Остатков не найдено</value>
   </data>
+  <data name="Results.AllHidden.Title" xml:space="preserve">
+    <value>Уверенных остатков не найдено</value>
+  </data>
+  <data name="Results.AllHidden.Show" xml:space="preserve">
+    <value>Показать их</value>
+  </data>
+  <data name="Results.AllHidden.Keep" xml:space="preserve">
+    <value>Ничего не удалять</value>
+  </data>
+  <data name="Results.AllHidden.Text.One" xml:space="preserve">
+    <value>Есть ещё {0} находка низкой уверенности: похоже на эту программу, но не точно. Она скрыта настройкой.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Few" xml:space="preserve">
+    <value>Есть ещё {0} находки низкой уверенности: похоже на эту программу, но не точно. Они скрыты настройкой.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Many" xml:space="preserve">
+    <value>Есть ещё {0} находок низкой уверенности: похоже на эту программу, но не точно. Они скрыты настройкой.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.One" xml:space="preserve">
+    <value>Есть ещё {0} находка низкой уверенности: похоже на удалённые программы, но не точно. Она скрыта настройкой.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Few" xml:space="preserve">
+    <value>Есть ещё {0} находки низкой уверенности: похоже на удалённые программы, но не точно. Они скрыты настройкой.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Many" xml:space="preserve">
+    <value>Есть ещё {0} находок низкой уверенности: похоже на удалённые программы, но не точно. Они скрыты настройкой.</value>
+  </data>
   <data name="Results.GroupCount" xml:space="preserve">
     <value>выбрано {0} из {1}</value>
   </data>
@@ -775,6 +802,12 @@
   </data>
   <data name="Results.Note.HiddenInside" xml:space="preserve">
     <value>Внутри есть скрытые находки низкой уверенности: включите их показ, чтобы отметить</value>
+  </data>
+  <data name="Results.Note.WholeFolder" xml:space="preserve">
+    <value>Папка будет убрана целиком, со всем содержимым</value>
+  </data>
+  <data name="Results.Note.WholeFolderTip" xml:space="preserve">
+    <value>Всё, что внутри, уйдёт вместе с папкой, в том числе файлы с названиями других программ.</value>
   </data>
   <data name="Results.Note.PartKept" xml:space="preserve">
     <value>Часть содержимого будет сохранена</value>
@@ -993,6 +1026,9 @@
   </data>
   <data name="Removal.Reason.NotSelectable" xml:space="preserve">
     <value>Недоступно для удаления</value>
+  </data>
+  <data name="Removal.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Изменилось во время удаления: папка целиком в карантине</value>
   </data>
   <data name="Removal.Reason.ObjectChanged" xml:space="preserve">
     <value>Изменилось после поиска</value>
@@ -1430,6 +1466,9 @@
   <data name="Quarantine.Result.SavedAs" xml:space="preserve">
     <value>сохранён как {0}</value>
   </data>
+  <data name="Quarantine.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Изменилось во время удаления: папка целиком в карантине</value>
+  </data>
   <data name="Quarantine.Reason.Other" xml:space="preserve">
     <value>причина: {0}</value>
   </data>
@@ -1806,7 +1845,7 @@
     <value>Остановлено: убрана только часть, остальное на месте</value>
   </data>
   <data name="Flow.RemovalFiles" xml:space="preserve">
-    <value>В этой папке: {0} из {1}</value>
+    <value>Элементов в этой папке: {0} из {1}</value>
   </data>
   <data name="Flow.Process.Retry" xml:space="preserve">
     <value>Повторить</value>

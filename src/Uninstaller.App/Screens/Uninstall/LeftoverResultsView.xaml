@@ -54,6 +54,18 @@
                 </DockPanel>
             </DataTemplate>
 
+            <Style x:Key="Results.Card" TargetType="Border">
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="MaxWidth" Value="440" />
+                <Setter Property="Margin" Value="0,0,12,0" />
+                <Setter Property="Padding" Value="28,24" />
+                <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Edge}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{DynamicResource Radius.ModalGroup}" />
+            </Style>
+
             <!-- Confidence: one, two or three bars and the word. -->
             <Style x:Key="Results.Bar" TargetType="Rectangle">
                 <Setter Property="Width" Value="4" />
@@ -160,31 +172,81 @@
                     <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding IncompleteText}" TextWrapping="Wrap" />
                 </DockPanel>
             </Border>
-            <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding HiddenText}" />
-        </StackPanel>
-
-        <Grid Grid.Row="2">
-            <ListBox x:Name="List" Style="{StaticResource ListBox.Rows}" ItemsSource="{Binding Items}" PreviewKeyDown="OnListKeyDown" />
-            <TextBlock Text="{l:Loc Results.Empty}" Style="{DynamicResource Text.Body}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
-        </Grid>
-
-        <DockPanel Grid.Row="3" Margin="0,10,12,6">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
+            <TextBlock Text="{Binding HiddenText}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Subtitle}">
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                            <DataTrigger Binding="{Binding IsAllHidden}" Value="True">
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </StackPanel.Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
+
+        <Grid Grid.Row="2">
+            <ListBox x:Name="List" ItemsSource="{Binding Items}" PreviewKeyDown="OnListKeyDown">
+                <ListBox.Style>
+                    <Style TargetType="ListBox" BasedOn="{StaticResource ListBox.Rows}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsAllHidden}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListBox.Style>
+            </ListBox>
+
+            <!-- BUG-059-01: a screen with nothing in the list says why, and offers what can be done. -->
+            <Border Style="{StaticResource Results.Card}" Visibility="{Binding IsAllHidden, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <ContentControl Style="{DynamicResource Art}">
+                        <ui:SymbolIcon Symbol="EyeOff24" />
+                    </ContentControl>
+                    <TextBlock Style="{DynamicResource Text.SectionTitle}" Text="{l:Loc Results.AllHidden.Title}" TextWrapping="Wrap"
+                               TextAlignment="Center" />
+                    <TextBlock Style="{DynamicResource Text.Body}" Text="{Binding AllHiddenText}" TextWrapping="Wrap" TextAlignment="Center"
+                               Margin="0,8,0,16" />
+                    <WrapPanel HorizontalAlignment="Center">
+                        <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Results.AllHidden.Keep}" Command="{Binding DeclineCommand}"
+                                Margin="4" />
+                        <Button Style="{DynamicResource Button.Go}" Content="{l:Loc Results.AllHidden.Show}" Command="{Binding ShowHiddenCommand}"
+                                Margin="4" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Results.Card}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <ContentControl Style="{DynamicResource Art}">
+                        <ui:SymbolIcon Symbol="Search24" />
+                    </ContentControl>
+                    <TextBlock Style="{DynamicResource Text.SectionTitle}" Text="{l:Loc Results.Empty}" TextWrapping="Wrap" TextAlignment="Center"
+                               Margin="0,0,0,16" />
+                    <Button Style="{DynamicResource Button.Go}" Content="{l:Loc Flow.Done}" Command="{Binding DeclineCommand}" MinWidth="110"
+                            HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <DockPanel Grid.Row="3" Margin="0,10,12,6">
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsAllHidden}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Results.Keep}" Command="{Binding DeclineCommand}" Margin="0,0,8,0" />
                 <Button Style="{DynamicResource Button.Go}" Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" />
             </StackPanel>
-            <Button DockPanel.Dock="Right" Style="{DynamicResource Button.Go}" Content="{l:Loc Flow.Done}" Command="{Binding DeclineCommand}"
-                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" MinWidth="110" />
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding SelectionText}" />
                 <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding FreedNowText}" FontSize="12" />

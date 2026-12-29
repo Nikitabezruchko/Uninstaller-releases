@@ -731,6 +731,33 @@
   <data name="Results.Empty" xml:space="preserve">
     <value>No leftovers found</value>
   </data>
+  <data name="Results.AllHidden.Title" xml:space="preserve">
+    <value>No confident leftovers found</value>
+  </data>
+  <data name="Results.AllHidden.Show" xml:space="preserve">
+    <value>Show them</value>
+  </data>
+  <data name="Results.AllHidden.Keep" xml:space="preserve">
+    <value>Remove nothing</value>
+  </data>
+  <data name="Results.AllHidden.Text.One" xml:space="preserve">
+    <value>There is {0} more low-confidence finding: it looks like this program, but that is not certain. It is hidden by a setting.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Few" xml:space="preserve">
+    <value>There are {0} more low-confidence findings: they look like this program, but that is not certain. They are hidden by a setting.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Many" xml:space="preserve">
+    <value>There are {0} more low-confidence findings: they look like this program, but that is not certain. They are hidden by a setting.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.One" xml:space="preserve">
+    <value>There is {0} more low-confidence finding: it looks like the removed programs, but that is not certain. It is hidden by a setting.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Few" xml:space="preserve">
+    <value>There are {0} more low-confidence findings: they look like the removed programs, but that is not certain. They are hidden by a setting.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Many" xml:space="preserve">
+    <value>There are {0} more low-confidence findings: they look like the removed programs, but that is not certain. They are hidden by a setting.</value>
+  </data>
   <data name="Results.GroupCount" xml:space="preserve">
     <value>selected {0} of {1}</value>
   </data>
@@ -775,6 +802,12 @@
   </data>
   <data name="Results.Note.HiddenInside" xml:space="preserve">
     <value>Hidden low-confidence findings are inside: show them to select this item</value>
+  </data>
+  <data name="Results.Note.WholeFolder" xml:space="preserve">
+    <value>The whole folder will be removed, with all its contents</value>
+  </data>
+  <data name="Results.Note.WholeFolderTip" xml:space="preserve">
+    <value>Everything inside goes with the folder, including files named after other programs.</value>
   </data>
   <data name="Results.Note.PartKept" xml:space="preserve">
     <value>Part of the contents will be kept</value>
@@ -993,6 +1026,9 @@
   </data>
   <data name="Removal.Reason.NotSelectable" xml:space="preserve">
     <value>Not available for removal</value>
+  </data>
+  <data name="Removal.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Changed while being removed: the folder is in quarantine as a whole</value>
   </data>
   <data name="Removal.Reason.ObjectChanged" xml:space="preserve">
     <value>Changed after the search</value>
@@ -1430,6 +1466,9 @@
   <data name="Quarantine.Result.SavedAs" xml:space="preserve">
     <value>saved as {0}</value>
   </data>
+  <data name="Quarantine.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Changed while being removed: the folder is in quarantine as a whole</value>
+  </data>
   <data name="Quarantine.Reason.Other" xml:space="preserve">
     <value>reason: {0}</value>
   </data>
@@ -1806,7 +1845,7 @@
     <value>Stopped: only a part was removed, the rest is still in place</value>
   </data>
   <data name="Flow.RemovalFiles" xml:space="preserve">
-    <value>In this folder: {0} of {1}</value>
+    <value>Items in this folder: {0} of {1}</value>
   </data>
   <data name="Flow.Process.Retry" xml:space="preserve">
     <value>Retry</value>

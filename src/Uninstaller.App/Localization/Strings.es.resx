@@ -733,6 +733,33 @@
   <data name="Results.Empty" xml:space="preserve">
     <value>No se han encontrado restos</value>
   </data>
+  <data name="Results.AllHidden.Title" xml:space="preserve">
+    <value>No se han encontrado restos seguros</value>
+  </data>
+  <data name="Results.AllHidden.Show" xml:space="preserve">
+    <value>Mostrarlos</value>
+  </data>
+  <data name="Results.AllHidden.Keep" xml:space="preserve">
+    <value>No eliminar nada</value>
+  </data>
+  <data name="Results.AllHidden.Text.One" xml:space="preserve">
+    <value>Hay {0} hallazgo más de confianza baja: parece de este programa, pero no es seguro. Un ajuste lo oculta.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Few" xml:space="preserve">
+    <value>Hay {0} hallazgos más de confianza baja: parecen de este programa, pero no es seguro. Un ajuste los oculta.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Many" xml:space="preserve">
+    <value>Hay {0} hallazgos más de confianza baja: parecen de este programa, pero no es seguro. Un ajuste los oculta.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.One" xml:space="preserve">
+    <value>Hay {0} hallazgo más de confianza baja: parece de los programas desinstalados, pero no es seguro. Un ajuste lo oculta.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Few" xml:space="preserve">
+    <value>Hay {0} hallazgos más de confianza baja: parecen de los programas desinstalados, pero no es seguro. Un ajuste los oculta.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Many" xml:space="preserve">
+    <value>Hay {0} hallazgos más de confianza baja: parecen de los programas desinstalados, pero no es seguro. Un ajuste los oculta.</value>
+  </data>
   <data name="Results.GroupCount" xml:space="preserve">
     <value>seleccionados {0} de {1}</value>
   </data>
@@ -777,6 +804,12 @@
   </data>
   <data name="Results.Note.HiddenInside" xml:space="preserve">
     <value>Contiene hallazgos ocultos de confianza baja: muéstrelos para seleccionar este elemento</value>
+  </data>
+  <data name="Results.Note.WholeFolder" xml:space="preserve">
+    <value>Se eliminará toda la carpeta, con todo su contenido</value>
+  </data>
+  <data name="Results.Note.WholeFolderTip" xml:space="preserve">
+    <value>Todo lo que hay dentro se va con la carpeta, incluidos los archivos con nombres de otros programas.</value>
   </data>
   <data name="Results.Note.PartKept" xml:space="preserve">
     <value>Se conservará parte del contenido</value>
@@ -999,6 +1032,9 @@
   </data>
   <data name="Removal.Reason.NotSelectable" xml:space="preserve">
     <value>No se puede eliminar</value>
+  </data>
+  <data name="Removal.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Cambió durante la eliminación: la carpeta está entera en cuarentena</value>
   </data>
   <data name="Removal.Reason.ObjectChanged" xml:space="preserve">
     <value>Ha cambiado después de la búsqueda</value>
@@ -1437,6 +1473,9 @@
   </data>
   <data name="Quarantine.Result.SavedAs" xml:space="preserve">
     <value>guardado como {0}</value>
+  </data>
+  <data name="Quarantine.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Cambió durante la eliminación: la carpeta está entera en cuarentena</value>
   </data>
   <data name="Quarantine.Reason.Other" xml:space="preserve">
     <value>motivo: {0}</value>
@@ -2098,7 +2137,7 @@
     <value>Detenido: solo se eliminó una parte, el resto sigue en su sitio</value>
   </data>
   <data name="Flow.RemovalFiles" xml:space="preserve">
-    <value>En esta carpeta: {0} de {1}</value>
+    <value>Elementos en esta carpeta: {0} de {1}</value>
   </data>
   <data name="Flow.Process.Retry" xml:space="preserve">
     <value>Reintentar</value>

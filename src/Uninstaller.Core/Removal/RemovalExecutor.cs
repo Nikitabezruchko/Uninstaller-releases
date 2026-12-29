@@ -128,7 +128,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
         if (permanent is { Assessment.QuarantineDisabled: true })
         {
             (erasure, items) = await OwnRunErasure.RunAsync(files, quarantine, audit.Operations, permanent.Identities, items,
-                !cancelled && failure is null && !audit.Unavailable, log, token, progress);
+                !cancelled && failure is null && !audit.Unavailable, log, token, progress, run.KeptSources);
         }
 
         var byTarget = items.GroupBy(i => i.Finding.Owner).ToDictionary(g => g.Key, g => Totals(g));
@@ -200,6 +200,9 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
 
         /// <summary>"Stop" interrupted a finding: it was not finished (BUG-049-01).</summary>
         public bool Stopped { get; private set; }
+
+        /// <summary>S-10: folders which changed during their move and stayed in quarantine.</summary>
+        public HashSet<string> KeptSources { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The item was refused before any change and will be tried again.</summary>
         public void Forget(FindingTarget target) => _attempts.Remove(target);
@@ -302,7 +305,17 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                         return Skip("ObjectChanged");
                     }
 
+                    if (action.TempWhole && KeptInside(finding))
+                    {
+                        return Skip("ObjectChanged");
+                    }
+
                     result = await ActAsync(action, handler);
+                    if (action.TempWhole && CanSplit(result))
+                    {
+                        result = await TempPartsAsync(finding, action, handler);
+                    }
+
                     if (!child && action.Kind == QuarantineItemKind.Directory && !inspection.Children.IsDefaultOrEmpty
                         && result is { Status: RemovalStatus.Failed, ReasonCode: "Busy" or "AccessDenied", StopOperation: false }
                         && !audit.Unavailable)
@@ -335,8 +348,158 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
             return result;
         }
 
+        /// <summary>BUG-049-03: something inside the folder has to stay - another finding of the run, or one which did not go.</summary>
+        private bool KeptInside(Finding finding)
+        {
+            bool Inside(FindingTarget t) => RemovalContent.Inside(t, finding.Target);
+            return _blocked.Any(Inside)
+                || plan.Selected.Any(f => Inside(f.Target) && (f.Owner != finding.Owner || f.Group == FindingGroup.Saves))
+                || _attempts.Any(a => Inside(a.Key) && !Gone(a.Value.Status) && a.Value.Status != RemovalStatus.AlreadyAbsent);
+        }
+
+        private bool CanSplit(RemovalOutcome result) =>
+            result is { Status: RemovalStatus.Failed, ReasonCode: "Busy" or "AccessDenied", StopOperation: false } && !audit.Unavailable;
+
+        /// <summary>BUG-049-03: something inside a folder of %TEMP% is in use. Its subfolders and files are moved one by one, a
+        /// subfolder which cannot go is split the same way; a folder itself goes only when nothing is left in it.</summary>
+        private async Task<RemovalOutcome> TempPartsAsync(Finding finding, RemovalAction whole, IRemovalHandler handler)
+        {
+            var root = (FileSystemTarget)whole.Target;
+            var total = whole.Elements; // inside the folder, as counted right before; the numbers below are elements (BUG-049-01)
+            var moved = 0;
+            var remaining = 0;
+            var waiting = 0;
+            long bytes = 0;
+            var stopOperation = false;
+            RemovalOutcome? problem = null;
+            bool Halted() => stopOperation || audit.Unavailable || Stopped || (Stopped = token.IsCancellationRequested);
+
+            // Elements: what goes with this part when it goes.
+            async Task<(RemovalOutcome Outcome, int Elements)> Part(FileSystemTarget target, bool emptied)
+            {
+                try
+                {
+                    var inspection = content!.TempPart(finding, target, emptied);
+                    return inspection.Refusal is { } refusal ? (await Refused(target, refusal), 0)
+                        : (await ActAsync(inspection.Action!, handler), inspection.Action!.Elements + 1);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    Stopped = true;
+                    return (new(RemovalStatus.NotExecuted, "Cancelled"), 0);
+                }
+                catch (Exception e)
+                {
+                    return (await Refused(target, CheckFailed(e, target)), 0);
+                }
+            }
+
+            // S-18: a part refused before its move is recorded too, as in ChildrenAsync.
+            async Task<RemovalOutcome> Refused(FindingTarget target, RemovalOutcome outcome)
+            {
+                if (outcome.Status is RemovalStatus.Failed or RemovalStatus.Skipped && !audit.Unavailable)
+                {
+                    await audit.ItemAsync(JournalActionKind.RemovalActionResult, finding, target, 0, outcome);
+                }
+
+                return outcome;
+            }
+
+            void Count(FindingTarget target, RemovalOutcome outcome, int elements = 0)
+            {
+                stopOperation |= outcome.StopOperation;
+                moved += Gone(outcome.Status) ? elements : 0;
+                bytes += outcome.MovedBytes;
+                if (Gone(outcome.Status))
+                {
+                    _attempts[target] = outcome;
+                    _movedTrees.Add(target);
+                }
+                else if (outcome.Status == RemovalStatus.PendingReboot)
+                {
+                    waiting++;
+                }
+                else if (outcome.Status is RemovalStatus.Failed or RemovalStatus.Skipped)
+                {
+                    remaining++;
+                    problem ??= outcome;
+                }
+            }
+
+            async Task Contents(FileSystemTarget folder)
+            {
+                IReadOnlyList<FileSystemEntry> children;
+                try
+                {
+                    children = fs.ListQuarantineSource(folder.Path.Value);
+                }
+                catch (Exception e)
+                {
+                    Count(folder, await Refused(folder, CheckFailed(e, folder)));
+                    return;
+                }
+
+                foreach (var child in children)
+                {
+                    if (Halted())
+                    {
+                        return;
+                    }
+
+                    if (content!.Normalize(child.Path) is not { } path)
+                    {
+                        Count(folder, await Refused(folder, Skip("CheckFailed")));
+                        continue;
+                    }
+
+                    var target = new FileSystemTarget(path, child.IsDirectory);
+                    var (outcome, elements) = await Part(target, emptied: false);
+                    if (child is { IsDirectory: true, IsReparsePoint: false } && CanSplit(outcome))
+                    {
+                        var left = remaining + waiting;
+                        await Contents(target);
+                        if (left != remaining + waiting || Halted())
+                        {
+                            continue; // what stays inside is counted already; the folder stays with it
+                        }
+
+                        (outcome, elements) = await Part(target, emptied: true);
+                    }
+
+                    Count(target, outcome, elements);
+                    progress(finding.Target, Math.Min(moved, total), total);
+                }
+            }
+
+            await Contents(root);
+            if (!Halted() && remaining + waiting == 0)
+            {
+                var (outcome, elements) = await Part(root, emptied: true);
+                Count(root, outcome, elements);
+            }
+
+            if (Stopped)
+            {
+                var left = Math.Max(1, Math.Max(remaining + waiting, total - moved));
+                var outcome = moved > 0 || waiting > 0 ? new RemovalOutcome(RemovalStatus.Failed, RemovalItemResult.StoppedPartly, bytes, moved, left)
+                    : problem ?? new(RemovalStatus.NotExecuted, "Cancelled");
+                return outcome with { Interrupted = true, AwaitsReboot = waiting > 0, StopOperation = stopOperation };
+            }
+
+            if (remaining == 0 && !stopOperation && !audit.Unavailable)
+            {
+                return waiting > 0 ? new(RemovalStatus.PendingReboot, MovedBytes: bytes, Moved: moved, Remaining: waiting)
+                    : new(RemovalStatus.Quarantined, MovedBytes: bytes, Moved: moved);
+            }
+
+            return moved == 0 && problem is not null ? problem with { StopOperation = stopOperation }
+                : new(RemovalStatus.Failed, "Partial", bytes, moved, Math.Max(1, remaining), stopOperation);
+        }
+
         private async Task<RemovalOutcome> ChildrenAsync(Finding finding, Inspection inspection, IRemovalHandler handler)
         {
+            var processed = 0;
+            RemovalOutcome? changed = null; // S-10: a subfolder which stayed in quarantine with something new in it
             var moved = 0;
             var remaining = 0;
             long bytes = 0;
@@ -354,17 +517,113 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                 var outcome = moved > 0 || waiting > 0 ? new RemovalOutcome(RemovalStatus.Failed, RemovalItemResult.StoppedPartly, bytes, moved, left)
                     : problem is not null ? problem with { Remaining = left } // attempts were made: their reason is not lost
                     : new(RemovalStatus.NotExecuted, "Cancelled");
-                return outcome with { Interrupted = true, AwaitsReboot = waiting > 0 };
+                return outcome with
+                {
+                    Status = changed?.Status ?? outcome.Status,
+                    ReasonCode = changed?.ReasonCode ?? outcome.ReasonCode,
+                    Interrupted = true,
+                    AwaitsReboot = waiting > 0,
+                };
             }
 
-            for (var n = 0; n < eligible.Count; n++)
+            var shown = 0; // never runs back when a checked subfolder does not go after all
+            void Show(int done) => progress(finding.Target, shown = Math.Max(shown, done), eligible.Count);
+
+            // BUG-049-02: subfolders which lose everything go with one move each.
+            var whole = WholeSubfolders.Of(finding, eligible,
+                [.. excluded, .. inspection.Children.Except(eligible), .. _blocked, .. _attempts.Keys,
+                    .. plan.Selected.Where(f => !ReferenceEquals(f, finding)).Select(f => f.Target)]);
+            var gone = new HashSet<FindingTarget>();
+
+            foreach (var child in eligible)
             {
-                if (token.IsCancellationRequested)
+                if (gone.Contains(child))
                 {
-                    return Interrupted(eligible.Count - n);
+                    continue;
                 }
 
-                var child = eligible[n];
+                if (token.IsCancellationRequested)
+                {
+                    return Interrupted(eligible.Count - processed);
+                }
+
+                while (whole?.Next(child) is { } folder)
+                {
+                    SubtreeInspection subtree;
+                    try
+                    {
+                        subtree = content!.InspectSubtree(finding, folder, whole.Planned, whole.Inside(folder), Consented,
+                            done => Show(processed + done));
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        return Interrupted(eligible.Count - processed);
+                    }
+                    catch (Exception e)
+                    {
+                        CheckFailed(e, folder);
+                        whole.Refused([folder]);
+                        continue;
+                    }
+
+                    if (subtree.Action is not { } action)
+                    {
+                        whole.Refused(subtree.Refused);
+                        continue;
+                    }
+
+                    var one = await ActAsync(action, handler);
+                    var kept = one.ReasonCode == RemovalItemResult.ChangedDuringMove;
+                    if (kept)
+                    {
+                        changed ??= one;
+                        remaining++;
+                        problem ??= one;
+                    }
+
+                    if (Gone(one.Status) || kept)
+                    {
+                        var elements = whole.Elements(folder);
+                        foreach (var element in elements)
+                        {
+                            gone.Add(element);
+                            _attempts[element] = one;
+                        }
+
+                        _movedTrees.Add(folder);
+                        processed += elements.Count;
+                        moved += elements.Count;
+                        bytes += one.MovedBytes;
+                    }
+                    else
+                    {
+                        // The folder is judged again on its own later, as if it was never tried.
+                        _attemptedAction.Remove(folder);
+                        whole.MoveFailed(folder);
+                    }
+
+                    if (one.StopOperation || audit.Unavailable)
+                    {
+                        return new(RemovalStatus.Failed, changed?.ReasonCode ?? (moved > 0 ? "Partial" : one.ReasonCode), bytes, moved, remaining, true);
+                    }
+
+                    Show(processed);
+                    if (token.IsCancellationRequested && processed < eligible.Count)
+                    {
+                        return Interrupted(eligible.Count - processed);
+                    }
+
+                    if (gone.Contains(child))
+                    {
+                        break;
+                    }
+                }
+
+                if (gone.Contains(child))
+                {
+                    continue;
+                }
+
                 var id = child is FileSystemTarget file ? inspection.Identities?.GetValueOrDefault(file.Path.Value) : null;
                 var outcome = await AttemptAsync(finding, child, true, id);
                 moved += outcome.Moved;
@@ -393,7 +652,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                     return new(RemovalStatus.Failed, moved > 0 ? "Partial" : outcome.ReasonCode, bytes, moved, remaining, true);
                 }
 
-                progress(finding.Target, n + 1, eligible.Count);
+                Show(++processed);
             }
 
             if (token.IsCancellationRequested && problem is null && inspection.Action is not null)
@@ -426,7 +685,8 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
             if (problem is not null || parent.Status == RemovalStatus.Failed || incomplete)
             {
                 var error = problem ?? parent;
-                return moved == 0 ? error : new(RemovalStatus.Failed, "Partial", bytes, moved, Math.Max(1, remaining), error.StopOperation);
+                return moved == 0 ? error
+                    : new(RemovalStatus.Failed, changed?.ReasonCode ?? "Partial", bytes, moved, Math.Max(1, remaining), error.StopOperation);
             }
 
             return moved == 0 ? parent : new(RemovalStatus.Quarantined, MovedBytes: bytes,
@@ -440,6 +700,12 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                 && action.Kind is QuarantineItemKind.File or QuarantineItemKind.Link
                 && consent.Identities.TryGetValue(file.Path.Value, out var seen) && action.Identity != seen
                     ? Skip("ObjectChanged") : null;
+
+        /// <summary>P-77: with the quarantine switched off a folder goes whole only if the consent recorded every object in it — one
+        /// other object would keep the whole of it from being erased, not only itself.</summary>
+        private bool Consented(string path, FileObjectIdentity now) => consent is not { Assessment.QuarantineDisabled: true }
+            || (consent.Identities.TryGetValue(path, out var seen)
+                && now.VolumeSerialNumber == seen.VolumeSerialNumber && now.FileId == seen.FileId);
 
         /// <summary>P-77: only the very file recorded in the consent of a switched-off quarantine is marked for erasing after the reboot.</summary>
         private bool ErasedAfterReboot(RemovalAction action) => consent is { Assessment.QuarantineDisabled: true }
@@ -463,6 +729,17 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                 }
 
                 result = CheckIdentity(action) ?? ConsentGate(action) ?? await handler.RemoveAsync(action, session);
+                if (result.ReasonCode == RemovalItemResult.ChangedDuringMove && target is FileSystemTarget stuck)
+                {
+                    KeptSources.Add(stuck.Path.Value); // never erased by this run
+                }
+
+                if (content!.TakeValidationStopped() && !Gone(result.Status))
+                {
+                    Stopped = true; // "Stop" during the last look: nothing was moved
+                    result = new(RemovalStatus.NotExecuted, "Cancelled", StopOperation: result.StopOperation);
+                }
+
                 if (pending is not null && result is { Status: RemovalStatus.Failed, ReasonCode: "Busy", StopOperation: false }
                     && target is FileSystemTarget { IsDirectory: false } && action.Identity is not null && action.Kind == QuarantineItemKind.File)
                 {
@@ -484,7 +761,8 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
         {
             try
             {
-                var again = content!.Inspect(action.Finding, action.Target, child: true, action.Identity);
+                var again = action is { TempWhole: true, Target: FileSystemTarget file }
+                    ? content!.TempPart(action.Finding, file, expected: action.Identity) : content!.Inspect(action.Finding, action.Target, child: true, action.Identity);
                 if (again.Refusal is { } refusal)
                 {
                     return refusal;

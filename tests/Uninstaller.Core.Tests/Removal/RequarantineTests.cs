@@ -121,6 +121,139 @@ public sealed class RequarantineTests
         Assert.True(_f.Fs.Exists(saves + @"\slot.sav"));
     }
 
+    // BUG-049-02 (R3-2): what lies deep in a folder record is judged as an object of its own record - one shared word keeps it
+    [Fact]
+    public async Task OneSharedWordDeepInAFolderRecord_KeepsTheFolder()
+    {
+        _foreign.Add(new(new ProgramId("we"), "Wallpaper Engine", null, [], [], [], [],
+            NameProfile.Create("Wallpaper Engine", null, [])));
+        var folder = _f.File(Folder, QuarantineItemKind.Directory);
+        _f.Fs.AddFile(folder.SlotPath! + @"\deep\down\engine.dat", "s");
+        await RestoreAll();
+
+        var summary = await Run();
+
+        Assert.Equal((RemovalStatus.Skipped, "S-06"), (Assert.Single(summary.Items).Status, summary.Items[0].Reason));
+        Assert.True(_f.Fs.Exists(Folder + @"\deep\down\engine.dat"));
+    }
+
+    // BUG-049-02 (R3-2): a saves folder declared inside a folder record, also when the declaration cannot be read
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SavesDeclaredInsideAFolderRecord_KeepTheFolder(bool unreadable)
+    {
+        const string outer = @"C:\Users\u\AppData\LocalLow\Kelvor Works";
+        var folder = _f.File(outer, QuarantineItemKind.Directory);
+        _f.Fs.AddFile(folder.SlotPath! + @"\Zorbix Quest\slot.sav", "s");
+        await RestoreAll();
+        _f.Fs.AddFile(@"D:\Red Demo\Demo_Data\app.info", "Kelvor Works\nZorbix Quest");
+        if (unreadable)
+        {
+            _f.Fs.DenyAccess(@"D:\Red Demo\Demo_Data\app.info");
+        }
+
+        _foreign.Add(Program(_f, "demo", @"D:\Red Demo"));
+
+        var summary = await Run();
+
+        Assert.Equal((RemovalStatus.Skipped, "S-06"), (Assert.Single(summary.Items).Status, summary.Items[0].Reason));
+        Assert.True(_f.Fs.Exists(outer + @"\Zorbix Quest\slot.sav"));
+    }
+
+    // S-10 (BUG-049-02, S4-1): something appears in a restored folder at the very move - the folder goes back with it
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SomethingAppearingDuringTheMoveOfAFolder_PutsItBack(bool empty)
+    {
+        var folder = _f.File(Folder, QuarantineItemKind.Directory);
+        if (!empty)
+        {
+            _f.Fs.AddFile(folder.SlotPath! + @"\deep\keep.txt", "k");
+        }
+
+        await RestoreAll();
+        var added = false;
+        _f.Fs.OnOperation = (operation, path) =>
+        {
+            if (!added && operation == FakeFileSystemOperation.Move && path.Equals(Folder, StringComparison.OrdinalIgnoreCase))
+            {
+                added = true;
+                _f.Fs.AddFile(Folder + @"\late", "l");
+            }
+        };
+
+        var summary = await Run();
+
+        Assert.True(added);
+        Assert.Equal((RemovalStatus.Failed, "ObjectChanged"), (Assert.Single(summary.Items).Status, summary.Items[0].Reason));
+        Assert.True(_f.Fs.Exists(Folder + @"\late"));
+        Assert.Equal(!empty, _f.Fs.Exists(Folder + @"\deep\keep.txt"));
+    }
+
+    [Fact]
+    public async Task AFolderWhichCannotBePutBack_IsReportedAsChangedDuringTheMove()
+    {
+        _f.File(Folder, QuarantineItemKind.Directory);
+        await RestoreAll();
+        var moves = 0;
+        _f.Fs.OnOperation = (operation, path) =>
+        {
+            if (operation != FakeFileSystemOperation.Move || !(moves > 0 || path.Equals(Folder, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
+
+            if (++moves == 1)
+            {
+                _f.Fs.AddFile(Folder + @"\late", "l");
+            }
+            else if (moves == 2)
+            {
+                _f.Fs.AddDirectory(Folder); // the place is taken: nothing is replaced
+            }
+        };
+
+        var summary = await Run();
+
+        Assert.Equal((RemovalStatus.Failed, "ChangedDuringMove"), (Assert.Single(summary.Items).Status, summary.Items[0].Reason));
+        Assert.False(_f.Fs.Exists(Folder + @"\late"));
+        var fresh = (await Records()).Single(r => r.OperationId != _f.Id);
+        Assert.Equal(1, fresh.CountByState[QuarantineItemState.InQuarantine]);
+    }
+
+    [Fact]
+    public async Task SharedCounterWhichGrowsAfterTheContentsWereJudged_TheFolderStays()
+    {
+        _f = new(sharedFileRule: true);
+        var folder = _f.File(Folder, QuarantineItemKind.Directory);
+        _f.Fs.AddFile(folder.SlotPath! + @"\a.dll", "d");
+        await RestoreAll();
+        var listed = 0;
+        _f.Fs.OnOperation = (operation, path) =>
+        {
+            // The last listing before the move: the fingerprint, then the shared files.
+            if (operation == FakeFileSystemOperation.ListQuarantineSource && path.Equals(Folder, StringComparison.OrdinalIgnoreCase))
+            {
+                listed++;
+            }
+
+            if (operation == FakeFileSystemOperation.GetQuarantineSourceIdentity && listed >= 3)
+            {
+                listed = int.MinValue;
+                _f.Registry.AddValue(RegistryHive.LocalMachine, View, @"Software\Microsoft\Windows\CurrentVersion\SharedDLLs",
+                    Folder + @"\a.dll", RegistryValue.DWord(2));
+            }
+        };
+
+        var summary = await Run();
+
+        Assert.True(listed < 0);
+        Assert.Equal(RemovalStatus.Failed, Assert.Single(summary.Items).Status);
+        Assert.True(_f.Fs.Exists(Folder + @"\a.dll"));
+    }
+
     // P-104: the restored settings key of a game which an installed program declares as its own stays
     [Theory]
     [InlineData(false)]

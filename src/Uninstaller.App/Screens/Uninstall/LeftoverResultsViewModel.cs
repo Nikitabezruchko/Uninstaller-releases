@@ -166,6 +166,7 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
     private readonly ILocalizer _l;
     private readonly ResultRow[] _rows;
     private readonly bool _useQuarantine;
+    private readonly bool _isBatch;
     private readonly List<ResultSectionItem?> _sections = [];
     private readonly List<ResultGroupItem> _groups = [];
     private bool _showLowConfidence;
@@ -179,6 +180,13 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
     [ObservableProperty]
     private string? _hiddenText;
 
+    /// <summary>BUG-059-01: every finding is hidden as low-confidence; the screen shows a card instead of an empty list.</summary>
+    [ObservableProperty]
+    private bool _isAllHidden;
+
+    [ObservableProperty]
+    private string _allHiddenText = string.Empty;
+
     [ObservableProperty]
     private string _freedNowText = string.Empty;
 
@@ -187,7 +195,7 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
 
     /// <summary>True after a decision or when the workflow is over: the commands do nothing.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(DeclineCommand), nameof(ToggleCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(DeclineCommand), nameof(ToggleCommand), nameof(ShowHiddenCommand))]
     private bool _isClosed;
 
     /// <param name="batch">F-076 FR-5: the programs of a batch in the order of the queue; each gets its own header. null — one program.</param>
@@ -196,6 +204,7 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
         bool useFileQuarantine = true, bool showOtherPrograms = false, IReadOnlyList<ProgramId>? batch = null)
     {
         _useQuarantine = useFileQuarantine;
+        _isBatch = batch is not null;
         ArgumentNullException.ThrowIfNull(scan);
         ArgumentNullException.ThrowIfNull(nameOf);
         _l = l ?? throw new ArgumentNullException(nameof(l));
@@ -344,6 +353,12 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
         DeclineRequested?.Invoke();
     }
 
+    private bool CanShowHidden() => !IsClosed;
+
+    /// <summary>The card of the hidden findings: the switch of this screen, on. Nothing gets marked and no setting is saved.</summary>
+    [RelayCommand(CanExecute = nameof(CanShowHidden))]
+    private void ShowHidden() => ShowLowConfidence = true;
+
     private static bool IsChosen(ResultRow row) => row is { IsChecked: true, IsVisible: true, IsSelectable: true };
 
     /// <summary>The tree of the findings: parents and pre-order ranges. What is inside a hidden finding belongs to the nearest shown one.</summary>
@@ -441,6 +456,8 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
         }
 
         HiddenText = hidden == 0 ? null : _l.Format("Results.HiddenLow", hidden);
+        IsAllHidden = hidden > 0 && hidden == _rows.Length;
+        AllHiddenText = IsAllHidden ? _l.Plural(_isBatch ? "Results.AllHidden.TextBatch" : "Results.AllHidden.Text", hidden) : string.Empty;
 
         // Bottom-up: does a row have a hidden selectable finding below it?
         var hiddenBelow = new bool[_rows.Length];
@@ -480,6 +497,12 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
     /// element that could not be named or read) is "something inside it", never "the whole folder is excluded".</summary>
     private (string? Note, string? Tip) Kept(Finding finding)
     {
+        // BUG-049-03: nothing of it stays, whatever the names inside say.
+        if (finding.Contents is { TakesEverything: true })
+        {
+            return (_l["Results.Note.WholeFolder"], _l["Results.Note.WholeFolderTip"]);
+        }
+
         if (finding.SkipReason is not null || finding.Contents is not { Excluded.IsEmpty: false } plan)
         {
             return (null, null);

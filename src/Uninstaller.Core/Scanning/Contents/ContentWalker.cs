@@ -48,6 +48,9 @@ internal sealed class FindingLookup
         }
     }
 
+    /// <summary>The file findings strictly inside the folder.</summary>
+    public IEnumerable<Finding> Below(NormalizedPath folder) => _paths.Where(p => p.Key.IsDescendantOf(folder)).Select(p => p.Value);
+
     public Finding? Find(FindingTarget target) => target is FileSystemTarget file ? _paths.GetValueOrDefault(file.Path) : _others.GetValueOrDefault(target);
 }
 
@@ -91,7 +94,9 @@ internal abstract class ContentWalker(ConsolidationInput input, FindingLookup lo
     protected virtual ExcludedElement? OtherProgramRoot(Element element, RemovalTarget owner) => null;
 
     /// <summary>Walks the finding; nested holders of the same owner get their outcomes too. Never throws but for cancellation.</summary>
-    public void Walk(Finding root, CancellationToken ct)
+    /// <param name="kept">Elements which stay whatever else says, with the rule (BUG-049-03: what kept a folder of %TEMP% from
+    /// going whole).</param>
+    public void Walk(Finding root, CancellationToken ct, IReadOnlyDictionary<NormalizedPath, string>? kept = null)
     {
         var included = new List<FindingTarget>();
         var excluded = new List<ExcludedElement>();
@@ -117,7 +122,13 @@ internal abstract class ContentWalker(ConsolidationInput input, FindingLookup lo
             {
                 ct.ThrowIfCancellationRequested();
                 var element = frame.Elements[frame.Next++];
-                if (Visit(element, frame, root, excluded, maximal, included) is { } child)
+                if (kept is not null && element.Kind != ElementKind.Inaccessible && element.Target is FileSystemTarget named
+                    && kept.TryGetValue(named.Path, out var rule))
+                {
+                    excluded.Add(new ExcludedElement(element.Target, ExclusionReason.SafetyRule, rule, []));
+                    frame.IsClean = false;
+                }
+                else if (Visit(element, frame, root, excluded, maximal, included) is { } child)
                 {
                     stack.Push(child);
                 }

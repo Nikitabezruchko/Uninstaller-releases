@@ -18,10 +18,12 @@ public sealed class FileRemovalHandler : IRemovalHandler, IRestoreHandler
     {
         var file = (FileSystemTarget)action.Target;
         var identity = action.Identity ?? throw new ArgumentException("Source identity required.", nameof(action));
-        var result = session.MoveChecked(file.Path.Value, action.Kind, action.SizeBytes, identity, action.ValidateTree, action.ItemData);
+        var result = session.MoveChecked(file.Path.Value, action.Kind, action.SizeBytes, identity, action.ValidateTree, action.ItemData,
+            action.ValidateMoved);
         var error = result.Remaining.FirstOrDefault()?.Reason;
         RemovalOutcome outcome = result.Status switch
         {
+            _ when result.ChangedInQuarantine => new(RemovalStatus.Failed, RemovalItemResult.ChangedDuringMove, result.MovedBytes, result.Moved.Count),
             FileMoveStatus.Moved => new(RemovalStatus.Quarantined, MovedBytes: result.MovedBytes, Moved: result.Moved.Count),
             FileMoveStatus.Partial => new(RemovalStatus.Failed, "Partial", result.MovedBytes, result.Moved.Count, result.Remaining.Count),
             FileMoveStatus.UnsupportedVolume => new(RemovalStatus.Skipped, "UnsupportedVolume"),

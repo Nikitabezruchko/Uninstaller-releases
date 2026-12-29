@@ -17,6 +17,10 @@ namespace Uninstaller.Core.Removal;
 internal sealed record Inspection(RemovalAction? Action, RemovalOutcome? Refusal,
     ImmutableArray<FindingTarget> Children = default, Dictionary<string, FileObjectIdentity>? Identities = null);
 
+/// <summary>A subfolder of an element-wise folder, checked element by element: the one move of all of it (<paramref name="Action"/>),
+/// or the elements which keep it from going whole.</summary>
+internal sealed record SubtreeInspection(RemovalAction? Action, IReadOnlyList<FindingTarget> Refused);
+
 /// <summary>One run, one fresh index. No filesystem or registry observations are cached across findings, except the declarations of
 /// <see cref="UnityClaims"/> (read once per run).</summary>
 internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISystemEnvironment environment,
@@ -28,8 +32,18 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
     private readonly RegistryValuePathReader _paths = new(normalizer);
     private UnityClaims? _claims;
 
-    /// <summary>"Stop" of the run: only the walk of a whole folder or key looks at it - it changes nothing.</summary>
+    /// <summary>"Stop" of the run: only the walks of a whole folder or key look at it - they change nothing.</summary>
     public CancellationToken Stop { get; init; }
+
+    private bool _validationStopped;
+
+    /// <summary>True once after "Stop" cut short the last look at a folder right before its move: the folder was not moved.</summary>
+    public bool TakeValidationStopped()
+    {
+        var stopped = _validationStopped;
+        _validationStopped = false;
+        return stopped;
+    }
 
     internal static bool Inside(FindingTarget target, FindingTarget parent) => (target, parent) switch
     {
@@ -125,7 +139,8 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
     /// The last look before the change (S-14): the guard, the object as it is now, its owner and conflicts, its contents. Every step may
     /// refuse, the order matters: the first refusal is the answer.
     /// </summary>
-    public Inspection Inspect(Finding finding, FindingTarget target, bool child, FileObjectIdentity? expected = null)
+    /// <param name="subtree">A folder which goes with all its contents (<see cref="InspectSubtree"/>): it is not asked to be empty.</param>
+    public Inspection Inspect(Finding finding, FindingTarget target, bool child, FileObjectIdentity? expected = null, bool subtree = false)
     {
         var before = Identity(target as FileSystemTarget, out var failed);
         var verdict = guard.Recheck(target, _context);
@@ -163,7 +178,7 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         var mode = child ? ContentMode.IfEmpty : finding.Contents?.Mode;
         var (refusal, observed) = allowed switch
         {
-            FileSystemTarget file => FileCheck(finding, file, verdict, mode == ContentMode.Whole, before, expected),
+            FileSystemTarget file => FileCheck(finding, file, verdict, subtree || mode == ContentMode.Whole, before, expected),
             AssociationResetTarget reset => ResetCheck(finding, reset),
             RegistryKeyTarget key => KeyCheck(finding, key.Key, verdict, child),
             RegistryValueTarget value => ValueCheck(finding, value, verdict, child),
@@ -192,6 +207,11 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
                 _ => QuarantineItemKind.FirewallRule,
             };
             return new(action with { Kind = itemKind, Services = new(index, _resolver, IsShared), SizeBytes = finding.SizeBytes ?? 0 }, null);
+        }
+
+        if (subtree && observed.Kind == QuarantineItemKind.Directory)
+        {
+            return new(action, null);
         }
 
         return observed.Kind is QuarantineItemKind.Directory or QuarantineItemKind.RegistryKey
@@ -438,6 +458,12 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         }
 
         var whole = mode == ContentMode.Whole;
+        if (whole && !child && action.Target == finding.Target && finding.Contents!.TakesEverything
+            && TempFolder.Applies(finding, environment, normalizer))
+        {
+            return TempWhole(finding, action);
+        }
+
         if (!whole && !Empty(action.Target))
         {
             return Skip("NotEmpty");
@@ -466,6 +492,70 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
 
         return whole ? Whole(action) : new(action, null);
     }
+
+    /// <summary>BUG-049-03, S-14: the one look at a folder of %TEMP% before its one move - no element of it is judged on its own.</summary>
+    private Inspection TempWhole(Finding finding, RemovalAction action)
+    {
+        var check = CheckTemp(finding, ((FileSystemTarget)action.Target).Path);
+        return check.IsClean
+            ? new(action with { SizeBytes = check.Size, Elements = check.Elements, TempWhole = true, ValidateTree = NotStopped }, null, [])
+            : KeptBy(check);
+    }
+
+    private static Inspection KeptBy(TempCheck check) => Skip(check.Kept.Values.Order(StringComparer.Ordinal).First());
+
+    private TempCheck CheckTemp(Finding finding, NormalizedPath folder) => TempFolder.Check(folder, finding.Owner, index, guard, _context,
+        isRecheck: true, normalizer, registry, files, files.ListQuarantineSource, log, Stop);
+
+    /// <summary>
+    /// BUG-049-03: one part of a folder of %TEMP% which could not move as a whole (something in use). The same rule as for the
+    /// whole of it: a subfolder is checked as the folder was, a file or a link is only identified - the folder around it was
+    /// checked just now. <paramref name="emptied"/>: the folder itself after its parts; its move then takes it only when empty.
+    /// </summary>
+    public Inspection TempPart(Finding finding, FileSystemTarget target, bool emptied = false, FileObjectIdentity? expected = null)
+    {
+        var identity = Identity(target, out var failed);
+        var entry = failed ? null : files.GetQuarantineSource(target.Path.Value);
+        if (failed || (entry is null) != (identity is null))
+        {
+            return Skip("CheckFailed");
+        }
+
+        if (entry is null)
+        {
+            return Absent;
+        }
+
+        if (entry.IsDirectory != target.IsDirectory || (expected is not null && expected != identity))
+        {
+            return Skip("ObjectChanged");
+        }
+
+        var kind = entry.IsReparsePoint ? QuarantineItemKind.Link : entry.IsDirectory ? QuarantineItemKind.Directory : QuarantineItemKind.File;
+        var action = new RemovalAction(finding, target, identity, kind, kind == QuarantineItemKind.File ? entry.Length : 0) { TempWhole = true };
+        // S-09: the parts of a big folder take a while - a counter may have grown since it was checked.
+        if (kind == QuarantineItemKind.File && IsShared(target.Path))
+        {
+            return Skip("S-09");
+        }
+
+        if (kind != QuarantineItemKind.Directory || emptied)
+        {
+            return new(action, null);
+        }
+
+        var check = CheckTemp(finding, target.Path);
+        return check.IsClean ? new(action with { SizeBytes = check.Size, Elements = check.Elements, ValidateTree = NotStopped }, null) : KeptBy(check);
+    }
+
+    /// <summary>The last look before the move of a folder of %TEMP%: only "Stop" - the folder was checked right before.</summary>
+    private bool NotStopped()
+    {
+        _validationStopped = Stop.IsCancellationRequested;
+        return !_validationStopped;
+    }
+
+    public NormalizedPath? Normalize(string path) => normalizer.Normalize(path, PathInputKind.Literal).Value;
 
     /// <summary>P-93, S-14: a publisher folder / key taken with its contents for the publisher's name alone is judged again as the
     /// search judged it, on the fresh index — a program that appeared since keeps it. Every other finding: true.</summary>
@@ -998,10 +1088,121 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
 
         if (action.Target is FileSystemTarget root)
         {
-            action = action with { SizeBytes = result.Size ?? 0, ValidateTree = () => Unchanged(root, identities) };
+            action = action with
+            {
+                SizeBytes = result.Size ?? 0,
+                ValidateTree = () => Unchanged(root, identities),
+                ValidateMoved = slot => NothingNew(root, slot, identities),
+            };
         }
 
         return new(action, null, plan.Included, identities);
+    }
+
+    /// <summary>
+    /// BUG-049-02: every object now inside <paramref name="folder"/> passes the very check of an element removed on its own and is one
+    /// of <paramref name="planned"/>, and all <paramref name="under"/> are there: then one move of the folder removes the same set.
+    /// Anything else (new, vanished, refused, unreadable) keeps the folder from going whole. Read-only; "Stop" ends it.
+    /// </summary>
+    public SubtreeInspection InspectSubtree(Finding finding, FileSystemTarget folder, IReadOnlySet<FindingTarget> planned,
+        IReadOnlyList<FindingTarget> under,
+        Func<string, FileObjectIdentity, bool> accepts, Action<int> inspected)
+    {
+        var (entries, refused) = ListSubtree(folder, planned, under);
+        if (refused.Count > 0)
+        {
+            return new(null, refused); // something is new or gone: seen from the listings, before any element is judged
+        }
+
+        var identities = new Dictionary<string, FileObjectIdentity>(StringComparer.OrdinalIgnoreCase);
+        long size = 0;
+        var checkedCount = 0;
+        foreach (var (child, target) in entries)
+        {
+            Stop.ThrowIfCancellationRequested();
+            try
+            {
+                var inspection = Inspect(finding, target, child: true, subtree: child is { IsDirectory: true, IsReparsePoint: false });
+                if (inspection is not { Refusal: null, Action.Identity: { } identity } || !accepts(child.Path, identity))
+                {
+                    refused.Add(target);
+                    continue;
+                }
+
+                identities.Add(child.Path, identity);
+                size += inspection.Action.SizeBytes;
+                inspected(++checkedCount);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogInformation(e, "Removal: {Target} cannot be checked; its folder does not go whole.", target.Path);
+                refused.Add(target);
+            }
+        }
+
+        if (refused.Count > 0)
+        {
+            return new(null, refused);
+        }
+
+        // The folder itself last, right before its move.
+        var own = Inspect(finding, folder, child: true, subtree: true);
+        return own is { Refusal: null, Action: { Kind: QuarantineItemKind.Directory, Identity: { } id } action } && accepts(folder.Path.Value, id)
+            ? new(action with
+            {
+                SizeBytes = size,
+                ValidateTree = () => Unchanged(folder, identities),
+                ValidateMoved = slot => NothingNew(folder, slot, identities),
+            }, [])
+            : new(null, [folder]);
+    }
+
+    /// <summary>The listings alone, no element is judged: what lies inside <paramref name="folder"/> now, and what of it is not
+    /// planned or planned and gone. Every folder above a named one is then left out at once, not level by level.</summary>
+    private (List<(FileSystemEntry Entry, FileSystemTarget Target)> Entries, List<FindingTarget> Refused) ListSubtree(
+        FileSystemTarget folder, IReadOnlySet<FindingTarget> planned, IReadOnlyList<FindingTarget> under)
+    {
+        List<(FileSystemEntry, FileSystemTarget)> entries = [];
+        List<FindingTarget> refused = [];
+        var seen = new HashSet<FindingTarget>();
+        var pending = new Stack<FileSystemTarget>();
+        pending.Push(folder);
+        while (pending.TryPop(out var current))
+        {
+            try
+            {
+                foreach (var child in files.ListQuarantineSource(current.Path.Value))
+                {
+                    Stop.ThrowIfCancellationRequested();
+                    var path = normalizer.Normalize(child.Path, PathInputKind.Literal);
+                    var target = path.IsSuccess ? new FileSystemTarget(path.Value, child.IsDirectory) : null;
+                    if (target is null || !planned.Contains(target) || !seen.Add(target))
+                    {
+                        refused.Add(target ?? current);
+                        continue;
+                    }
+
+                    entries.Add((child, target));
+                    if (child is { IsDirectory: true, IsReparsePoint: false })
+                    {
+                        pending.Push(target);
+                    }
+                }
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogInformation(e, "Removal: the contents of {Folder} cannot be listed as a whole.", current.Path);
+                refused.Add(current);
+            }
+        }
+
+        if (seen.Count != under.Count)
+        {
+            var notListed = refused.ToHashSet();
+            refused.AddRange(under.Where(t => !seen.Contains(t) && !InsideAny(t, notListed)));
+        }
+
+        return (entries, refused);
     }
 
     private bool Unchanged(FileSystemTarget root, Dictionary<string, FileObjectIdentity> identities)
@@ -1013,7 +1214,19 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         {
             foreach (var child in files.ListQuarantineSource(folder))
             {
+                if (Stop.IsCancellationRequested)
+                {
+                    _validationStopped = true;
+                    return false;
+                }
+
                 if (!identities.TryGetValue(child.Path, out var id) || id != files.GetQuarantineSourceIdentity(child.Path))
+                {
+                    return false;
+                }
+
+                // S-09: the checks of the elements took a while - a counter may have grown since.
+                if (!child.IsDirectory && SharedNow(child.Path))
                 {
                     return false;
                 }
@@ -1027,6 +1240,35 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         }
 
         return count == identities.Count;
+    }
+
+    private bool SharedNow(string path) =>
+        normalizer.Normalize(path, PathInputKind.Literal) is not { IsSuccess: true } file || IsShared(file.Value);
+
+    /// <summary>S-10: every object in the moved folder is one checked before the move, at the same place (identities survive a
+    /// rename). Fewer is fine: what somebody deleted meanwhile is not ours to bring back. Not cut short by "Stop".</summary>
+    private bool NothingNew(FileSystemTarget root, string slot, Dictionary<string, FileObjectIdentity> identities)
+    {
+        var pending = new Stack<string>();
+        pending.Push(slot);
+        while (pending.TryPop(out var folder))
+        {
+            foreach (var child in files.ListQuarantineSource(folder))
+            {
+                if (!identities.TryGetValue(root.Path.Value + child.Path[slot.Length..], out var id)
+                    || id != files.GetQuarantineSourceIdentity(child.Path))
+                {
+                    return false;
+                }
+
+                if (child.IsDirectory && !child.IsReparsePoint)
+                {
+                    pending.Push(child.Path);
+                }
+            }
+        }
+
+        return true;
     }
 
     private static RegistryPath? KeyOf(FindingTarget target) => target switch

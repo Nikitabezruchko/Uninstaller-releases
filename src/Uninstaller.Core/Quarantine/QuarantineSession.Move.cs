@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Uninstaller.Core.Abstractions;
 
 namespace Uninstaller.Core.Quarantine;
@@ -22,12 +23,14 @@ public sealed partial class QuarantineSession
 
     // The executor owns fallback: only individually checked descendants can be attempted.
     internal FileMoveResult MoveChecked(string source, QuarantineItemKind kind, long sizeBytes,
-        FileObjectIdentity identity, Func<bool>? validate, IReadOnlyDictionary<string, string>? data = null) =>
-        MoveTree(new Work(source, kind, sizeBytes), identity, validate, data);
+        FileObjectIdentity identity, Func<bool>? validate, IReadOnlyDictionary<string, string>? data = null,
+        Func<string, bool>? validateMoved = null) =>
+        MoveTree(new Work(source, kind, sizeBytes), identity, validate, data, validateMoved);
 
     private FileMoveResult MoveTree(Work root, FileObjectIdentity? identity = null, Func<bool>? validate = null,
-        IReadOnlyDictionary<string, string>? data = null)
+        IReadOnlyDictionary<string, string>? data = null, Func<string, bool>? validateMoved = null)
     {
+        var changed = false;
         var pending = new Stack<Work>();
         pending.Push(root);
         List<QuarantineItemHandle> moved = [];
@@ -75,6 +78,19 @@ public sealed partial class QuarantineSession
 
             var attempted = error is null;
             error ??= TryMove(work.Path, item.SlotPath!, attributes, identity, validate);
+            // S-10: the set is compared again where nothing can be added to it; something new - the folder goes back.
+            if (error is null && validateMoved is not null && !AsChecked(validateMoved, item.SlotPath!))
+            {
+                if (PutBack(item.SlotPath!, work.Path, attributes, identity!))
+                {
+                    error = IoErrorKind.WrongEntryType;
+                }
+                else
+                {
+                    changed = true;
+                }
+            }
+
             if (error is null)
             {
                 moved.Add(item);
@@ -130,7 +146,35 @@ public sealed partial class QuarantineSession
         var status = moved.Count > 0 ? (remaining.Count == 0 ? FileMoveStatus.Moved : FileMoveStatus.Partial)
             : failure?.Kind == QuarantineFailureKind.VolumeNotSupported ? FileMoveStatus.UnsupportedVolume : FileMoveStatus.Failed;
         return new FileMoveResult(OperationId, status, moved, bytes, remaining, failure,
-            failure?.Kind == QuarantineFailureKind.ManifestWriteFailed);
+            failure?.Kind == QuarantineFailureKind.ManifestWriteFailed)
+        { ChangedInQuarantine = changed };
+    }
+
+    private static bool AsChecked(Func<string, bool> validate, string slot)
+    {
+        try
+        {
+            return validate(slot);
+        }
+        catch (Exception)
+        {
+            return false; // any doubt: the folder goes back
+        }
+    }
+
+    /// <summary>Never replaces: whatever took the place meanwhile keeps the folder in quarantine.</summary>
+    private bool PutBack(string slot, string source, FileAttributes attributes, FileObjectIdentity identity)
+    {
+        try
+        {
+            Files.MoveFromQuarantine(slot, source, attributes, identity);
+            return true;
+        }
+        catch (Exception e) when (e is SystemIoException or ArgumentException)
+        {
+            _store.Logger.LogError(e, "Quarantine: {Source} changed during its move and cannot be put back; it stays in quarantine.", source);
+            return false;
+        }
     }
 
     private static QuarantineItemKind KindOf(FileSystemEntry entry) => entry.IsReparsePoint ? QuarantineItemKind.Link

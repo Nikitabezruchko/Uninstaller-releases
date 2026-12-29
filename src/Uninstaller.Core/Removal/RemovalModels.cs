@@ -27,6 +27,9 @@ public sealed record RemovalItemResult(Finding Finding, RemovalStatus Status,
     /// <summary>BUG-049-01: "Stop" came inside this finding - a part of it was moved, the rest is untouched.</summary>
     public const string StoppedPartly = "StoppedPartly";
 
+    /// <summary>S-10: a folder changed during its move and could not be put back: all of it is in quarantine.</summary>
+    public const string ChangedDuringMove = "ChangedDuringMove";
+
     /// <summary>"Stop" came inside this finding, before it was finished.</summary>
     public bool Interrupted { get; init; }
 
@@ -80,6 +83,15 @@ public sealed record RemovalAction(Finding Finding, FindingTarget Target, FileOb
     QuarantineItemKind Kind, long SizeBytes)
 {
     internal Func<bool>? ValidateTree { get; init; }
+
+    /// <summary>BUG-049-03: a folder of %TEMP% (or a part of it) which goes as it is; if it cannot, its parts are tried.</summary>
+    internal bool TempWhole { get; init; }
+
+    /// <summary>BUG-049-03: the elements inside such a folder, for the progress and the numbers of a removal by parts.</summary>
+    internal int Elements { get; init; }
+
+    /// <summary>S-10: the same set once more after the move, by the path of the folder in quarantine.</summary>
+    internal Func<string, bool>? ValidateMoved { get; init; }
 
     /// <summary>P-96: data kept with the quarantine items of this target (<see cref="Scanning.AppUserModelFolder.Mark"/>).</summary>
     internal IReadOnlyDictionary<string, string>? ItemData { get; init; }

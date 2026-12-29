@@ -574,8 +574,17 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
         }
 
         var size = item.Kind == QuarantineItemKind.File ? entry.Length : link ? 0 : item.SizeBytes;
-        var result = session.MoveChecked(path, item.Kind, size, identity, () => RestoreProof.Capture(Files, path) == proof,
-            AppUserModelFolder.MarkOf(item.Data));
+        var folder = item.Kind == QuarantineItemKind.Directory;
+        var result = session.MoveChecked(path, item.Kind, size, identity,
+            () => RestoreProof.Capture(Files, path) == proof && !(folder && SharedInside(run, path)),
+            AppUserModelFolder.MarkOf(item.Data),
+            // S-10: the fingerprint once more where nothing can be added to the folder (its paths are relative).
+            folder ? slot => RestoreProof.Capture(Files, slot) == proof : null);
+        if (result.ChangedInQuarantine)
+        {
+            return new(RemovalStatus.Failed, RemovalItemResult.ChangedDuringMove, result.StopOperation);
+        }
+
         if (result.Status == FileMoveStatus.Moved)
         {
             return new(RemovalStatus.Quarantined, Stop: result.StopOperation);
@@ -586,6 +595,29 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
             : result.Remaining[0].Reason == IoErrorKind.WrongEntryType ? "ObjectChanged"
             : result.Remaining[0].Reason.ToString();
         return new(RemovalStatus.Failed, reason, result.StopOperation);
+    }
+
+    /// <summary>S-09 once more right before the move of a folder: a counter may have grown since its contents were judged.</summary>
+    private bool SharedInside(Run run, string folder)
+    {
+        var pending = new Stack<string>();
+        pending.Push(folder);
+        while (pending.TryPop(out var current))
+        {
+            foreach (var child in Files.ListQuarantineSource(current))
+            {
+                if (child is { IsDirectory: true, IsReparsePoint: false })
+                {
+                    pending.Push(child.Path);
+                }
+                else if (!child.IsDirectory && (PathNormalizer.RestorePath(child.Path) is not { } path || IsShared(run, path)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The target of a shortcut: a link into an installed program keeps the shortcut (S-05).</summary>
@@ -631,13 +663,19 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
                     return verdict.Rule?.ToCode() ?? "S-19";
                 }
 
+                // BUG-049-02: a subfolder of an element-wise folder is one record, so its contents get the claims check of an element.
+                if (run.Claims is { } claims && (claims.Claims(target) || claims.IsUnknown(target)))
+                {
+                    return "S-06";
+                }
+
                 var references = ShortcutReferences(path, child);
                 if (references.Prepend(path).Any(p => run.Index.GetOwners(p).Programs.Count > 0))
                 {
                     return "S-05";
                 }
 
-                var conflicts = run.Resolver.FindConflicts(target, Confidence.High, references);
+                var conflicts = run.Resolver.FindConflicts(target, Confidence.Low, references);
                 if (!conflicts.IsEmpty && !(own && SharedWordsOnly(path.Name, conflicts)))
                 {
                     return "S-06";

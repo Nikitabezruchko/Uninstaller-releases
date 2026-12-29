@@ -190,9 +190,28 @@ public sealed class AppUserModelFolderTests
         var summary = await RemoveAgainAsync(operation);
 
         Assert.All(summary.Items, i => Assert.Equal(RemovalStatus.Skipped, i.Status));
-        Assert.Equal(Contents.Length, summary.Items.Count(i => i.Reason == "S-06")); // the folders: no longer empty
+        // The folders are no longer empty; a subfolder which lost everything is one record (BUG-049-02).
+        Assert.Equal(3, summary.Items.Count(i => i.Reason == "S-06"));
 
         Assert.All(Contents, f => Assert.True(Exists(f)));
+    }
+
+    [Fact] // BUG-049-02: the file is deep in a subfolder which went to quarantine as one record
+    public async Task RemoveAgain_AProgramInstalledSince_ClaimsAFileDeepInside_ItStays()
+    {
+        const string Claimed = Data + @"\session\deep\Nimbus.dat";
+        _w.Fs.AddFile(Claimed);
+        Lnk(Shortcut, Exe);
+        var (targets, index, result) = await SearchAsync();
+        var operation = await RemoveAsync(targets, index, Found(result)!);
+        Assert.False(Exists(Claimed));
+        await RestoreAsync(operation);
+        Add("n", "Nimbus", @"C:\Program Files\Nimbus", null);
+        _w.Fs.AddDirectory(@"C:\Program Files\Nimbus");
+
+        await RemoveAgainAsync(operation);
+
+        Assert.True(Exists(Claimed));
     }
 
     [Fact]

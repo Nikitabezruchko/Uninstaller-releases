@@ -61,6 +61,19 @@ public sealed class LeftoverResultsViewModelTests
         Assert.Equal(["App"], Sent(vm));
     }
 
+    // BUG-049-03, R6-2: the screen says that such a folder goes with everything in it.
+    [Fact]
+    public void FolderWhichGoesWithEverythingInIt_SaysSo()
+    {
+        var folder = _f.Folder(@"C:\x\cache", Confidence.Low);
+        var scan = Findings.Scan([folder.WithContents(folder.Contents!.AsTakingEverything()), _f.Folder(@"C:\x\App")]);
+        var localizer = ProgramTestData.Localizer(AppLanguage.Ru);
+        var vm = new LeftoverResultsViewModel(scan, "Discord", id => id.Value, true, localizer);
+
+        Assert.Equal("Папка будет убрана целиком, со всем содержимым", Row(vm, "cache").Note);
+        Assert.Null(Row(vm, "App").Note);
+    }
+
     [Fact]
     public void AC01_02_09_GroupsDefaultsAndConflict()
     {
@@ -196,6 +209,79 @@ public sealed class LeftoverResultsViewModelTests
         vm.ShowLowConfidence = false;
 
         Assert.Equal(["A", "B", "high.dat", "medium.dat"], Sent(vm));
+    }
+
+    // BUG-059-01: everything is hidden - the screen says so instead of looking stuck.
+    [Fact]
+    public void AllHidden_ShowsTheCard_AndShowingThemMarksNothing()
+    {
+        var vm = Findings.Screen([_f.File(@"C:\x\l1", Confidence.Low), _f.File(@"C:\x\l2", Confidence.Low)], showLow: false);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.True(vm.IsAllHidden);
+        Assert.Equal(
+            "Есть ещё 2 находки низкой уверенности: похоже на эту программу, но не точно. Они скрыты настройкой.",
+            vm.AllHiddenText);
+
+        vm.ShowHiddenCommand.Execute(null);
+
+        Assert.True(vm.ShowLowConfidence);
+        Assert.False(vm.IsAllHidden);
+        Assert.Contains(nameof(vm.IsAllHidden), changed);
+        Assert.All(vm.Rows, r => Assert.Contains(r, vm.Items));
+        Assert.All(vm.Rows, r => Assert.False(r.IsChecked));
+        Assert.False(vm.RemoveCommand.CanExecute(null));
+
+        vm.ShowLowConfidence = false;
+        Assert.True(vm.IsAllHidden);
+    }
+
+    [Theory]
+    [InlineData(1, "Есть ещё 1 находка низкой уверенности: похоже на эту программу, но не точно. Она скрыта настройкой.")]
+    [InlineData(5, "Есть ещё 5 находок низкой уверенности: похоже на эту программу, но не точно. Они скрыты настройкой.")]
+    [InlineData(21, "Есть ещё 21 находка низкой уверенности: похоже на эту программу, но не точно. Она скрыта настройкой.")]
+    public void AllHidden_PluralForms(int count, string expected) => Assert.Equal(
+        expected,
+        Findings.Screen([.. Enumerable.Range(0, count).Select(i => _f.File($@"C:\x\l{i}", Confidence.Low))], showLow: false).AllHiddenText);
+
+    [Fact]
+    public void AllHidden_OnlyWhenNothingIsOnScreen()
+    {
+        var withHigh = Findings.Screen([_f.File(@"C:\x\a"), _f.File(@"C:\x\l", Confidence.Low)], showLow: false);
+        var withSkipped = Findings.Screen(
+            [_f.File(@"C:\x\dll", skip: Findings.Driver()), _f.File(@"C:\x\l", Confidence.Low)], showLow: false);
+        var nothingFound = Findings.Screen([], notChecked: FindingGroup.Registry); // the only way to an empty screen
+        var shown = Findings.Screen([_f.File(@"C:\x\l", Confidence.Low)]);
+
+        Assert.All([withHigh, withSkipped, nothingFound, shown], vm => Assert.False(vm.IsAllHidden));
+        Assert.True(nothingFound.IsEmpty);
+        Assert.NotNull(nothingFound.IncompleteText);
+
+        var incomplete = Findings.Screen([_f.File(@"C:\x\l", Confidence.Low)], showLow: false, notChecked: FindingGroup.Registry);
+        Assert.True(incomplete.IsAllHidden);
+        Assert.NotNull(incomplete.IncompleteText);
+    }
+
+    [Fact]
+    public void AllHidden_Batch_NoHeadersLeft_AndKeepingDeclinesOnce()
+    {
+        var scan = Findings.Scan(
+            [_f.File(@"C:\x\a", Confidence.Low), _f.File(@"C:\x\b", Confidence.Low, owner: _f.Extra)]);
+        var vm = new LeftoverResultsViewModel(scan, "2", id => id.Value, false, ProgramTestData.Localizer(AppLanguage.Ru),
+            batch: [_f.Main.Program, _f.Extra.Program]);
+        var declined = 0;
+        vm.DeclineRequested += () => declined++;
+
+        Assert.True(vm.IsAllHidden);
+        Assert.Empty(vm.Items);
+        Assert.Contains("на удалённые программы", vm.AllHiddenText, StringComparison.Ordinal);
+
+        vm.DeclineCommand.Execute(null);
+        vm.DeclineCommand.Execute(null);
+
+        Assert.Equal(1, declined);
+        Assert.False(vm.ShowHiddenCommand.CanExecute(null));
     }
 
     [Fact]

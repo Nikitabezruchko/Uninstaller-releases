@@ -104,6 +104,50 @@ public sealed class FileMoveTests : SandboxTestBase
         Assert.Equal(paths, (await store.EnumerateAsync(Ct)).Single().Parts.Single().Items.Select(i => i.Source));
     }
 
+    // S-10 (BUG-049-02): a folder which changed during its move goes back, checked against the identity taken before it
+    [Fact]
+    public async Task MovedFolderWithSomethingNew_IsPutBackOnTheRealFileSystem()
+    {
+        var inner = Path.Combine(App, "inner");
+        Directory.CreateDirectory(inner);
+        File.WriteAllText(Path.Combine(inner, "a"), "a");
+        var store = Store();
+        var session = Session(store);
+        var identity = Sandbox.FileSystem.GetQuarantineSourceIdentity(App)!;
+        string? moved = null;
+
+        var result = session.MoveChecked(App, QuarantineItemKind.Directory, 1, identity, () => true, validateMoved: slot =>
+        {
+            moved = slot;
+            File.WriteAllText(Path.Combine(slot, "inner", "late"), "late");
+            return false;
+        });
+
+        Assert.False(result.ChangedInQuarantine);
+        Assert.Empty(result.Moved);
+        Assert.Equal("a", File.ReadAllText(Path.Combine(inner, "a")));
+        Assert.Equal("late", File.ReadAllText(Path.Combine(inner, "late")));
+        Assert.False(Directory.Exists(moved));
+        var item = Assert.Single((await store.EnumerateAsync(Ct)).Single().Parts.Single().Items);
+        Assert.Equal(QuarantineItemState.Failed, item.State);
+    }
+
+    // S-10 (S4-1): "remove again" compares the fingerprint of a folder after its move
+    [Fact]
+    public void FolderFingerprint_IsTheSameAfterARealMove()
+    {
+        Directory.CreateDirectory(Root);
+        Directory.CreateDirectory(Path.Combine(App, "deep"));
+        File.WriteAllText(Path.Combine(App, "deep", "a"), "a");
+        var slot = Path.Combine(Root, "1");
+        var proof = RestoreProof.Capture(Sandbox.FileSystem, App, token: Ct);
+
+        Sandbox.FileSystem.MoveToQuarantine(App, slot, FileAttributes.Directory);
+
+        Assert.NotNull(proof);
+        Assert.Equal(proof, RestoreProof.Capture(Sandbox.FileSystem, slot, token: Ct));
+    }
+
     [Theory]
     [InlineData(10000, 100000, false, 1000)]
     // Tolerance x3 (was 5000) for slow disks/antivirus; verify the NFR on target hardware.

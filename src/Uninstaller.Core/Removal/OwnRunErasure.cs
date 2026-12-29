@@ -19,7 +19,7 @@ internal static class OwnRunErasure
     /// purge of its items; what is neither confirmed erased nor known to be kept counts as kept.</remarks>
     public static async Task<(IReadOnlyDictionary<RemovalTarget, ErasureTotals> Erasure, RemovalItemResult[] Items)> RunAsync(IFileSystem files, IQuarantineStore store,
         IReadOnlyDictionary<RemovalTarget, Guid> operations, IReadOnlyDictionary<string, FileObjectIdentity> consented,
-        RemovalItemResult[] results, bool erase, ILogger log, CancellationToken token, IProgress<RemovalProgress>? progress = null)
+        RemovalItemResult[] results, bool erase, ILogger log, CancellationToken token, IProgress<RemovalProgress>? progress = null, IReadOnlySet<string>? keep = null)
     {
         var erased = new List<string>();
         var kept = new List<string>();
@@ -47,7 +47,8 @@ internal static class OwnRunErasure
             {
                 var processed = 0;
                 await store.PurgeItemsAsync(eligible, QuarantinePurgeReasons.UserChoice,
-                    item => !QuarantineLayout.IsFileSystemKind(item.Kind) || Consented(files, item, consented, log, token),
+                    item => !QuarantineLayout.IsFileSystemKind(item.Kind)
+                        || (keep?.Contains(item.Source) != true && Consented(files, item, consented, log, token)),
                     (item, outcome) =>
                     {
                         stopped |= outcome.StopsRun;

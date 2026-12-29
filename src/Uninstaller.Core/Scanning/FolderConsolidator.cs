@@ -48,7 +48,7 @@ public sealed class FolderConsolidator(
             new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, input.MaxParallelism), CancellationToken = ct },
             (finding, token) =>
             {
-                Process(finding, files, keys, results, token);
+                Process(finding, input, lookup, files, keys, results, token);
                 return ValueTask.CompletedTask;
             }).ConfigureAwait(false);
 
@@ -65,7 +65,7 @@ public sealed class FolderConsolidator(
         return [.. rebuilt];
     }
 
-    private void Process(Finding finding, FileContentWalker files, RegistryContentWalker keys, ConcurrentDictionary<Finding, Outcome> results, CancellationToken ct)
+    private void Process(Finding finding, ConsolidationInput input, FindingLookup lookup, FileContentWalker files, RegistryContentWalker keys, ConcurrentDictionary<Finding, Outcome> results, CancellationToken ct)
     {
         var isContainer = finding.Target is FileSystemTarget { IsDirectory: true } or RegistryKeyTarget;
         if (isContainer && finding.SkipReason is null && !results.ContainsKey(finding))
@@ -74,7 +74,7 @@ public sealed class FolderConsolidator(
             {
                 if (PlanBuilder.Covers(finding))
                 {
-                    Walk(finding, files, keys, results, ct);
+                    Walk(finding, input, lookup, files, keys, results, ct);
                 }
                 else
                 {
@@ -95,7 +95,7 @@ public sealed class FolderConsolidator(
 
         foreach (var child in finding.Children)
         {
-            Process(child, files, keys, results, ct);
+            Process(child, input, lookup, files, keys, results, ct);
         }
     }
 
@@ -120,7 +120,7 @@ public sealed class FolderConsolidator(
         }
     }
 
-    private void Walk(Finding finding, FileContentWalker files, RegistryContentWalker keys, ConcurrentDictionary<Finding, Outcome> results, CancellationToken ct)
+    private void Walk(Finding finding, ConsolidationInput input, FindingLookup lookup, FileContentWalker files, RegistryContentWalker keys, ConcurrentDictionary<Finding, Outcome> results, CancellationToken ct)
     {
         if (finding.Target is RegistryKeyTarget { Key: var key })
         {
@@ -161,7 +161,29 @@ public sealed class FolderConsolidator(
             return;
         }
 
-        files.Walk(finding, ct);
+        // BUG-049-03: a folder of %TEMP% goes whole unless something real is inside; otherwise it is planned like any other.
+        var inside = !input.Containers.Contains(finding.Target) && TempFolder.Applies(finding, environment, normalizer)
+            ? lookup.Below(folder.Path).ToList() : null;
+        if (inside is null || inside.Any(f => !ReferenceEquals(f.Owner, finding.Owner) || f.SkipReason is not null
+            || f.Group == FindingGroup.Saves || f.Evidence.Any(e => e.Data.ContainsKey(EvidenceDataKeys.SharedFolder))))
+        {
+            files.Walk(finding, ct);
+            return;
+        }
+
+        var check = TempFolder.Check(folder.Path, finding.Owner, input.Index, input.Guard, input.Safety, isRecheck: false, normalizer,
+            registry, fileSystem, fileSystem.EnumerateDirectory, log, ct);
+        if (!check.IsClean)
+        {
+            files.Walk(finding, ct, check.Kept);
+            return;
+        }
+
+        results[finding] = new Outcome(ContentPlan.Create(ContentMode.Whole, [], [], isComplete: true).AsTakingEverything(), check.Size);
+        foreach (var file in inside.Where(f => f.Target is FileSystemTarget { IsDirectory: false }))
+        {
+            results[file] = new Outcome(null, fileSystem.GetEntry(((FileSystemTarget)file.Target).Path.Value)?.Length);
+        }
     }
 
     private static ContentPlan? PlanOf(Finding finding, Outcome outcome, List<Finding> children) =>

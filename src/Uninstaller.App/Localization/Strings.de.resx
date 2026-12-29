@@ -733,6 +733,33 @@
   <data name="Results.Empty" xml:space="preserve">
     <value>Keine Reste gefunden</value>
   </data>
+  <data name="Results.AllHidden.Title" xml:space="preserve">
+    <value>Keine sicheren Überreste gefunden</value>
+  </data>
+  <data name="Results.AllHidden.Show" xml:space="preserve">
+    <value>Anzeigen</value>
+  </data>
+  <data name="Results.AllHidden.Keep" xml:space="preserve">
+    <value>Nichts entfernen</value>
+  </data>
+  <data name="Results.AllHidden.Text.One" xml:space="preserve">
+    <value>Es gibt noch {0} Fund mit geringer Sicherheit: Er sieht nach diesem Programm aus, ist aber nicht sicher. Eine Einstellung blendet ihn aus.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Few" xml:space="preserve">
+    <value>Es gibt noch {0} Funde mit geringer Sicherheit: Sie sehen nach diesem Programm aus, sind aber nicht sicher. Eine Einstellung blendet sie aus.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Many" xml:space="preserve">
+    <value>Es gibt noch {0} Funde mit geringer Sicherheit: Sie sehen nach diesem Programm aus, sind aber nicht sicher. Eine Einstellung blendet sie aus.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.One" xml:space="preserve">
+    <value>Es gibt noch {0} Fund mit geringer Sicherheit: Er sieht nach den entfernten Programmen aus, ist aber nicht sicher. Eine Einstellung blendet ihn aus.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Few" xml:space="preserve">
+    <value>Es gibt noch {0} Funde mit geringer Sicherheit: Sie sehen nach den entfernten Programmen aus, sind aber nicht sicher. Eine Einstellung blendet sie aus.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Many" xml:space="preserve">
+    <value>Es gibt noch {0} Funde mit geringer Sicherheit: Sie sehen nach den entfernten Programmen aus, sind aber nicht sicher. Eine Einstellung blendet sie aus.</value>
+  </data>
   <data name="Results.GroupCount" xml:space="preserve">
     <value>{0} von {1} ausgewählt</value>
   </data>
@@ -777,6 +804,12 @@
   </data>
   <data name="Results.Note.HiddenInside" xml:space="preserve">
     <value>Enthält ausgeblendete Funde mit geringer Sicherheit: Blenden Sie sie ein, um dieses Element auszuwählen</value>
+  </data>
+  <data name="Results.Note.WholeFolder" xml:space="preserve">
+    <value>Der gesamte Ordner wird mit seinem ganzen Inhalt entfernt</value>
+  </data>
+  <data name="Results.Note.WholeFolderTip" xml:space="preserve">
+    <value>Alles darin wird mit dem Ordner entfernt, auch Dateien, die nach anderen Programmen benannt sind.</value>
   </data>
   <data name="Results.Note.PartKept" xml:space="preserve">
     <value>Ein Teil des Inhalts bleibt erhalten</value>
@@ -999,6 +1032,9 @@
   </data>
   <data name="Removal.Reason.NotSelectable" xml:space="preserve">
     <value>Kann nicht entfernt werden</value>
+  </data>
+  <data name="Removal.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Beim Entfernen geändert: der ganze Ordner ist in der Quarantäne</value>
   </data>
   <data name="Removal.Reason.ObjectChanged" xml:space="preserve">
     <value>Nach der Suche geändert</value>
@@ -1437,6 +1473,9 @@
   </data>
   <data name="Quarantine.Result.SavedAs" xml:space="preserve">
     <value>gespeichert als {0}</value>
+  </data>
+  <data name="Quarantine.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Beim Entfernen geändert: der ganze Ordner ist in der Quarantäne</value>
   </data>
   <data name="Quarantine.Reason.Other" xml:space="preserve">
     <value>Grund: {0}</value>
@@ -2098,7 +2137,7 @@
     <value>Angehalten: nur ein Teil wurde entfernt, der Rest ist noch da</value>
   </data>
   <data name="Flow.RemovalFiles" xml:space="preserve">
-    <value>In diesem Ordner: {0} von {1}</value>
+    <value>Elemente in diesem Ordner: {0} von {1}</value>
   </data>
   <data name="Flow.Process.Retry" xml:space="preserve">
     <value>Erneut versuchen</value>

@@ -733,6 +733,33 @@
   <data name="Results.Empty" xml:space="preserve">
     <value>Aucun reste trouvé</value>
   </data>
+  <data name="Results.AllHidden.Title" xml:space="preserve">
+    <value>Aucun reste certain trouvé</value>
+  </data>
+  <data name="Results.AllHidden.Show" xml:space="preserve">
+    <value>Les afficher</value>
+  </data>
+  <data name="Results.AllHidden.Keep" xml:space="preserve">
+    <value>Ne rien supprimer</value>
+  </data>
+  <data name="Results.AllHidden.Text.One" xml:space="preserve">
+    <value>Il reste {0} résultat de faible confiance : il semble lié à ce programme, sans certitude. Un réglage le masque.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Few" xml:space="preserve">
+    <value>Il reste {0} résultats de faible confiance : ils semblent liés à ce programme, sans certitude. Un réglage les masque.</value>
+  </data>
+  <data name="Results.AllHidden.Text.Many" xml:space="preserve">
+    <value>Il reste {0} résultats de faible confiance : ils semblent liés à ce programme, sans certitude. Un réglage les masque.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.One" xml:space="preserve">
+    <value>Il reste {0} résultat de faible confiance : il semble lié aux programmes désinstallés, sans certitude. Un réglage le masque.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Few" xml:space="preserve">
+    <value>Il reste {0} résultats de faible confiance : ils semblent liés aux programmes désinstallés, sans certitude. Un réglage les masque.</value>
+  </data>
+  <data name="Results.AllHidden.TextBatch.Many" xml:space="preserve">
+    <value>Il reste {0} résultats de faible confiance : ils semblent liés aux programmes désinstallés, sans certitude. Un réglage les masque.</value>
+  </data>
   <data name="Results.GroupCount" xml:space="preserve">
     <value>{0} sur {1} sélectionné(s)</value>
   </data>
@@ -777,6 +804,12 @@
   </data>
   <data name="Results.Note.HiddenInside" xml:space="preserve">
     <value>Contient des résultats masqués de faible confiance : affichez-les pour sélectionner cet élément</value>
+  </data>
+  <data name="Results.Note.WholeFolder" xml:space="preserve">
+    <value>Le dossier entier sera supprimé, avec tout son contenu</value>
+  </data>
+  <data name="Results.Note.WholeFolderTip" xml:space="preserve">
+    <value>Tout ce qu’il contient part avec le dossier, y compris les fichiers portant le nom d’autres programmes.</value>
   </data>
   <data name="Results.Note.PartKept" xml:space="preserve">
     <value>Une partie du contenu sera conservée</value>
@@ -999,6 +1032,9 @@
   </data>
   <data name="Removal.Reason.NotSelectable" xml:space="preserve">
     <value>Ne peut pas être supprimé</value>
+  </data>
+  <data name="Removal.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Modifié pendant la suppression : tout le dossier est en quarantaine</value>
   </data>
   <data name="Removal.Reason.ObjectChanged" xml:space="preserve">
     <value>Modifié après la recherche</value>
@@ -1437,6 +1473,9 @@
   </data>
   <data name="Quarantine.Result.SavedAs" xml:space="preserve">
     <value>enregistré sous {0}</value>
+  </data>
+  <data name="Quarantine.Reason.ChangedDuringMove" xml:space="preserve">
+    <value>Modifié pendant la suppression : tout le dossier est en quarantaine</value>
   </data>
   <data name="Quarantine.Reason.Other" xml:space="preserve">
     <value>raison : {0}</value>
@@ -2098,7 +2137,7 @@
     <value>Arrêté : seule une partie a été supprimée, le reste est toujours là</value>
   </data>
   <data name="Flow.RemovalFiles" xml:space="preserve">
-    <value>Dans ce dossier : {0} sur {1}</value>
+    <value>Éléments dans ce dossier : {0} sur {1}</value>
   </data>
   <data name="Flow.Process.Retry" xml:space="preserve">
     <value>Réessayer</value>
