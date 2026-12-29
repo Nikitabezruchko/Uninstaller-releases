@@ -94,4 +94,38 @@ public sealed class ProgramSizeRefreshTests
         await LoadAsync();
         Assert.Equal(1000L, Alpha.SizeBytes);
     }
+
+    [Fact]
+    public async Task ForgottenMeasurement_StaysVisible_UntilTheNewOneArrives()
+    {
+        _system.FileSystem.AddSizedFile(GameFolder + @"\part.bin", 100);
+        _registry.Records = [Entry()];
+        await LoadAsync();
+        _system.FileSystem.AddSizedFile(GameFolder + @"\rest.bin", 900);
+        _rig.Events.Clear();
+
+        _rig.Catalog.ForgetMeasurements();
+        await LoadAsync();
+
+        // P-103: a row without a size leaves "Large" for the time of the refresh.
+        var seen = _rig.Events.Select(e => e.Snapshot.Find(new ProgramId("reg:Alpha"))!.Data).ToList();
+        Assert.All(seen, d => Assert.True(d.SizeState != SizeState.Calculating && d.SizeBytes is not null));
+        Assert.Equal(1000L, Alpha.SizeBytes);
+    }
+
+    [Fact]
+    public async Task ForgottenMeasurement_OfAFolderThatIsNowEmpty_BecomesUnknown()
+    {
+        _system.FileSystem.AddSizedFile(GameFolder + @"\part.bin", 100);
+        _registry.Records = [Entry()];
+        await LoadAsync();
+        _system.FileSystem.RemoveByAnotherProcess(GameFolder + @"\part.bin");
+
+        _rig.Catalog.ForgetMeasurements();
+        await LoadAsync();
+        Assert.Equal(((long?)null, SizeState.None), (Alpha.SizeBytes, Alpha.SizeState));
+
+        await LoadAsync(); // the old size does not come back
+        Assert.Null(Alpha.SizeBytes);
+    }
 }

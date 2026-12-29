@@ -2027,4 +2027,7 @@
   <data name="Quarantine.Reason.ProgramStillListed" xml:space="preserve">
     <value>Программа есть в списке установленных, и нельзя проверить, что это только её остатки.</value>
   </data>
+  <data name="Programs.Drive.Tip" xml:space="preserve">
+    <value>Диск {0}:</value>
+  </data>
 </root>

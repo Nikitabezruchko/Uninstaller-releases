@@ -2319,4 +2319,7 @@
   <data name="Quarantine.Reason.ProgramStillListed" xml:space="preserve">
     <value>El programa está en la lista de programas instalados y no se puede comprobar que sean solo sus restos.</value>
   </data>
+  <data name="Programs.Drive.Tip" xml:space="preserve">
+    <value>Unidad {0}:</value>
+  </data>
 </root>

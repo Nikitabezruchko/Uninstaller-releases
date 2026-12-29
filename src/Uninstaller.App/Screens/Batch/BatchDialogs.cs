@@ -17,12 +17,13 @@ public sealed partial class BatchConfirmItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasWarnings))]
     private IReadOnlyList<UninstallWarning> _warnings = [];
 
-    public BatchConfirmItem(int number, InstalledProgram program, ILocalizer l)
+    public BatchConfirmItem(int number, InstalledProgram program, ILocalizer l, bool showDrive = false)
     {
         Program = program;
         Number = number;
         Name = program.DisplayName;
         Row = new ProgramRowViewModel(program, l);
+        Row.ShowDrive(showDrive);
 
         // The dialog keeps one snapshot: a size still being measured would stay "…" forever, so only a known one is shown.
         SizeText = program.Data.SizeState == SizeState.Calculating || Row.SizeText == RowFormatter.Unknown ? "" : Row.SizeText;
@@ -74,7 +75,7 @@ public sealed class BatchConfirmViewModel : DialogViewModel<DialogAck>
     private readonly CancellationTokenSource _cts = new();
 
     public BatchConfirmViewModel(IReadOnlyList<InstalledProgram> queue, IUninstallerCheck check, IEnumerable<IUninstallWarningProvider> providers,
-        IUiDispatcher ui, ILocalizer l, ILogger log)
+        IUiDispatcher ui, ILocalizer l, ILogger log, bool showDrives = false)
         : base(l.Format("Batch.Confirm.Title", queue.Count), null, null, null, log)
     {
         _check = check ?? throw new ArgumentNullException(nameof(check));
@@ -82,7 +83,7 @@ public sealed class BatchConfirmViewModel : DialogViewModel<DialogAck>
         _ui = ui ?? throw new ArgumentNullException(nameof(ui));
         _l = l;
         _log = log;
-        Content = new BatchConfirmBody(l["Batch.Confirm.Intro"], [.. queue.Select((p, i) => new BatchConfirmItem(i + 1, p, l))]);
+        Content = new BatchConfirmBody(l["Batch.Confirm.Intro"], [.. queue.Select((p, i) => new BatchConfirmItem(i + 1, p, l, showDrives))]);
         Body = Content;
         var cancel = CreateButton(l["Dialog.Cancel"], Cancel, isCancel: true);
         SetButtons(cancel, CreateButton(l.Format("Batch.Confirm.Remove", queue.Count), () => Complete(DialogAck.Instance), isPrimary: true));

@@ -34,12 +34,12 @@ public sealed class CategoryRulesTests
     }
 
     [Fact]
-    public void Large_IsOneGigabyteInclusive_NotWhileCalculating_AC5()
+    public void Large_IsFiveGigabytesInclusive_NotWhileCalculating_AC5()
     {
         var programs = new[]
         {
-            P("exact", "E", size: 1_073_741_824), P("below", "B", size: 1_073_741_823), P("unknown", "U"),
-            P("atleast", "L", size: 2L << 30, sizeState: SizeState.AtLeast), P("calc", "C", size: 5L << 30, sizeState: SizeState.Calculating),
+            P("exact", "E", size: 5_368_709_120), P("below", "B", size: 5_368_709_119), P("unknown", "U"),
+            P("atleast", "L", size: 6L << 30, sizeState: SizeState.AtLeast), P("calc", "C", size: 10L << 30, sizeState: SizeState.Calculating),
         };
 
         Assert.Equal(["atleast", "exact"], Members(programs, ProgramCategory.Large, Off));
@@ -171,8 +171,8 @@ public sealed class CategoryRulesTests
     {
         InstalledProgram[] programs =
         [
-            .. Four(), P("g", "G", traits: ProgramTraits.Game, size: 2L << 30, date: new DateOnly(2026, 12, 1)),
-            P("b", "B", traits: ProgramTraits.Broken), P("x", "X", size: 1L << 30, sizeState: SizeState.Exact),
+            .. Four(), P("g", "G", traits: ProgramTraits.Game, size: 6L << 30, date: new DateOnly(2026, 12, 1)),
+            P("b", "B", traits: ProgramTraits.Broken), P("x", "X", size: 5L << 30, sizeState: SizeState.Exact),
         ];
 
         var counts = CategoryRules.Count([.. programs], On);

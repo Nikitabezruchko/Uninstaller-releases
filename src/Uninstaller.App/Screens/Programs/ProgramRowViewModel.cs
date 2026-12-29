@@ -81,6 +81,22 @@ public sealed partial class ProgramRowViewModel : ObservableObject
 
     public string InstallDateText { get; private set; }
 
+    /// <summary>P-102: the disk letter of the pill next to the size; null — no pill (one disk in the catalog, or the folder is unknown).</summary>
+    public string? DriveLabel { get; private set; }
+
+    public string? DriveTip => DriveLabel is null ? null : string.Format(_l.Culture, _l["Programs.Drive.Tip"], DriveLabel);
+
+    internal void ShowDrive(bool show)
+    {
+        var label = show ? DriveLabels.Of(Program.Data) : null;
+        if (label != DriveLabel)
+        {
+            DriveLabel = label;
+            OnPropertyChanged(nameof(DriveLabel));
+            OnPropertyChanged(nameof(DriveTip));
+        }
+    }
+
     public string Letter { get; private set; }
 
     public int TileIndex { get; private set; }
@@ -130,6 +146,7 @@ public sealed partial class ProgramRowViewModel : ObservableObject
         OnPropertyChanged(nameof(Badges));
         OnPropertyChanged(nameof(SizeText));
         OnPropertyChanged(nameof(InstallDateText));
+        OnPropertyChanged(nameof(DriveTip));
     }
 
     /// <summary>Collation keys of the name and publisher for the culture (computed once; sorting then compares bytes, not strings).</summary>

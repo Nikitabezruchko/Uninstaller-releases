@@ -179,7 +179,10 @@
                                         <!-- As tall as the tile: a one-line name sits in its middle. -->
                                         <DockPanel MinHeight="{DynamicResource Size.RowIcon}">
                                             <TextBlock DockPanel.Dock="Right" Style="{StaticResource Batch.Line}" Text="{Binding SizeText}"
-                                                       Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                       Margin="4,0,0,0" VerticalAlignment="Center" />
+                                            <!-- P-102: docked after the size, so it stands left of it. -->
+                                            <ContentControl DockPanel.Dock="Right" Style="{StaticResource Badge.Drive}" Content="{Binding Row.DriveLabel}"
+                                                            ToolTip="{Binding Row.DriveTip}" AutomationProperties.Name="{Binding Row.DriveTip}" Margin="8,0,0,0" />
                                             <TextBlock Style="{DynamicResource Text.MetricValue}" ToolTip="{Binding Name}" TextWrapping="Wrap"
                                                        VerticalAlignment="Center">
                                                 <Run Text="{Binding Number, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding Name, Mode=OneWay}" />

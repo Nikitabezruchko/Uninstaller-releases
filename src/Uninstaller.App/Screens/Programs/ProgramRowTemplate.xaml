@@ -5,7 +5,7 @@
 
     <!-- Column widths shared with the header of ProgramsView (the right columns line up with the labels). -->
     <BooleanToVisibilityConverter x:Key="Programs.BoolToVisibility" />
-    <GridLength x:Key="Programs.Column.Size.Width">96</GridLength>
+    <GridLength x:Key="Programs.Column.Size.Width">112</GridLength>
     <GridLength x:Key="Programs.Column.Date.Width">104</GridLength>
 
     <Style x:Key="Programs.Badge" TargetType="ContentControl" BasedOn="{StaticResource Badge.Status}">
@@ -27,6 +27,7 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
+
 
     <!-- The row is as tall as the icon: a missing publisher or badges never change the height (F-022 FR-3). -->
     <DataTemplate x:Key="Programs.Row" DataType="{x:Type programs:ProgramRowViewModel}">
@@ -71,8 +72,12 @@
                 </StackPanel>
             </DockPanel>
 
-            <TextBlock Grid.Column="3" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       Margin="8,0,0,0" Style="{DynamicResource Text.Body}" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <!-- The size has a minimal width, so the disk pills stand in a column. -->
+                <ContentControl Style="{StaticResource Badge.Drive}" Content="{Binding DriveLabel}" ToolTip="{Binding DriveTip}"
+                                AutomationProperties.Name="{Binding DriveTip}" Margin="0,0,4,0" />
+                <TextBlock Text="{Binding SizeText}" MinWidth="72" TextAlignment="Right" VerticalAlignment="Center" Style="{DynamicResource Text.Body}" />
+            </StackPanel>
             <TextBlock Grid.Column="4" Text="{Binding InstallDateText}" HorizontalAlignment="Right" VerticalAlignment="Center"
                        Style="{DynamicResource Text.Subtitle}" />
         </Grid>

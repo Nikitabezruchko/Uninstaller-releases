@@ -7,7 +7,8 @@ namespace Uninstaller.Core.Programs.Size;
 /// <summary>
 /// F-020: folder sizes of programs without EstimatedSize. Runs after the MSI enricher (it sees the folders MSI found). Publishes a
 /// "calculating" patch for every candidate at once, then results in portions (not more often than <c>flushInterval</c>); at most
-/// two folders at a time; results are cached in memory by (program, folder) until <see cref="Reset"/> (FR-8). A size the source itself
+/// two folders at a time; results are cached in memory by (program, folder) until <see cref="Reset"/> (FR-8); after it the old size
+/// stays visible (not "calculating") until the folder is measured again. A size the source itself
 /// knows (EstimatedSize, the launcher's size) always wins over a measured one, also over one measured before the source knew it.
 /// Register as a singleton: the cache lives in the instance.
 /// </summary>
@@ -24,9 +25,20 @@ public sealed class ProgramSizeEnricher(
     private readonly TimeSpan _flushInterval = flushInterval ?? TimeSpan.FromMilliseconds(500);
     private readonly ConcurrentDictionary<string, FolderSize> _cache = new(StringComparer.OrdinalIgnoreCase);
 
+    // Sizes forgotten by Reset, shown while they are measured again: a row without a size would leave "Large" (P-103).
+    private readonly ConcurrentDictionary<string, FolderSize> _outdated = new(StringComparer.OrdinalIgnoreCase);
+
     public string Id => "size";
 
-    void IResettableEnricher.Reset() => _cache.Clear();
+    void IResettableEnricher.Reset()
+    {
+        foreach (var (key, size) in _cache)
+        {
+            _outdated[key] = size;
+        }
+
+        _cache.Clear();
+    }
 
     public Task EnrichAsync(CatalogSnapshot current, IPatchSink sink, CancellationToken ct)
     {
@@ -87,7 +99,9 @@ public sealed class ProgramSizeEnricher(
             }
             else
             {
-                first.Add(Unless(program.Id, d => d with { SizeState = SizeState.Calculating }));
+                first.Add(_outdated.TryGetValue(key, out var old)
+                    ? Result(program.Id, old)
+                    : Unless(program.Id, d => d with { SizeState = SizeState.Calculating }));
                 work.Add((program.Id, folder, key));
             }
         }
@@ -147,11 +161,13 @@ public sealed class ProgramSizeEnricher(
             if (calculator.Calculate(folder, skip, ct) is { Bytes: > 0 } size)
             {
                 _cache[key] = size;
+                _outdated.TryRemove(key, out _);
                 queue.Enqueue(Result(id, size));
             }
             else
             {
-                queue.Enqueue(new ProgramPatch(id, d => d)); // unknown: replaces "calculating"
+                _outdated.TryRemove(key, out _);
+                queue.Enqueue(new ProgramPatch(id, d => d)); // unknown: replaces "calculating" or the outdated size
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -161,6 +177,7 @@ public sealed class ProgramSizeEnricher(
         catch (Exception e)
         {
             log.LogError(e, "Size of {Folder} could not be calculated; it stays unknown.", folder.Value);
+            _outdated.TryRemove(key, out _);
             queue.Enqueue(new ProgramPatch(id, d => d));
         }
     }

@@ -2027,4 +2027,7 @@
   <data name="Quarantine.Reason.ProgramStillListed" xml:space="preserve">
     <value>The program is in the list of installed programs, and there is no way to check that these are only its leftovers.</value>
   </data>
+  <data name="Programs.Drive.Tip" xml:space="preserve">
+    <value>Drive {0}:</value>
+  </data>
 </root>

@@ -67,10 +67,10 @@ public sealed class ProgramCategoriesViewModelTests : IDisposable
     [Fact]
     public void Recount_FillsTheCounters_AC1_AC14()
     {
-        _vm.Recount(With(P("a", "A"), P("s", "S", traits: ProgramTraits.System), P("h", "H", traits: ProgramTraits.Hidden), P("big", "Big", size: 1L << 30)));
+        _vm.Recount(With(P("a", "A"), P("s", "S", traits: ProgramTraits.System), P("h", "H", traits: ProgramTraits.Hidden), P("big", "Big", size: 5L << 30)));
         Assert.Equal((2, 1, 1, 1), (Item(ProgramCategory.All).Count, Item(ProgramCategory.System).Count, Item(ProgramCategory.Hidden).Count, Item(ProgramCategory.Large).Count));
 
-        _vm.Recount(With(P("a", "A"), P("x", "X", size: 3L << 30), P("big", "Big", size: 1L << 30)));
+        _vm.Recount(With(P("a", "A"), P("x", "X", size: 6L << 30), P("big", "Big", size: 5L << 30)));
         Assert.Equal(2, Item(ProgramCategory.Large).Count); // a new snapshot with a size: the counter grew by itself
     }
 
@@ -160,7 +160,7 @@ public sealed class ProgramCategoriesViewModelTests : IDisposable
     // ---- wired into the list ----
 
     private static InstalledProgram[] Ten() =>
-        [.. Enumerable.Range(0, 10).Select(i => P("p" + i, "Prog" + i, size: i == 0 ? 2L << 30 : null, date: i < 3 ? new DateOnly(2026, 12, 1) : null))];
+        [.. Enumerable.Range(0, 10).Select(i => P("p" + i, "Prog" + i, size: i == 0 ? 6L << 30 : null, date: i < 3 ? new DateOnly(2026, 12, 1) : null))];
 
     [Fact]
     public void SearchDoesNotChangeTheCounters_ButTheListAndTheTotal_AC12()

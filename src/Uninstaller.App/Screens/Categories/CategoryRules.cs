@@ -10,7 +10,7 @@ public readonly record struct CategoryContext(bool ShowSystem, IReadOnlySet<Prog
 /// <summary>F-023 FR-2: category membership. Pure; display only — nothing here affects what a removal may touch (S-15).</summary>
 public static class CategoryRules
 {
-    public const long LargeBytes = 1L << 30;
+    public const long LargeBytes = 5L << 30;
     public static readonly int CategoryCount = Enum.GetValues<ProgramCategory>().Length;
 
     public static bool Matches(InstalledProgram program, ProgramCategory category, in CategoryContext context)

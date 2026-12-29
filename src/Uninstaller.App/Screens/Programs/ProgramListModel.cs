@@ -87,6 +87,14 @@ public sealed class ProgramListModel(ILocalizer l, Batch.BatchChecks? checks = n
         }
 
         _applied = snapshot;
+
+        // P-102: decided over the whole catalog, not the visible rows, so a search or a category never makes the marks come and go.
+        var severalDrives = DriveLabels.AreSeveral(_rows.Values.Select(r => r.Program));
+        foreach (var row in _rows.Values)
+        {
+            row.ShowDrive(severalDrives);
+        }
+
         return Requery(query);
     }
 

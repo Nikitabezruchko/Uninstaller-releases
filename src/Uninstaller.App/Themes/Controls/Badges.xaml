@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
     <DataTemplate x:Key="Badge.Text">
         <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"
@@ -33,5 +34,31 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- P-102/P-103: the disk pill, an icon and the letter. A fixed width, so the pills of a list form a column. -->
+    <DataTemplate x:Key="Badge.Drive.Content">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <ui:SymbolIcon Symbol="HardDrive20" FontSize="11" Margin="0,0,2,0" VerticalAlignment="Center"
+                           Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource TemplatedParent}}" />
+            <TextBlock Text="{Binding}" VerticalAlignment="Center"
+                       Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource TemplatedParent}}"
+                       FontFamily="{Binding Path=(TextElement.FontFamily), RelativeSource={RelativeSource TemplatedParent}}"
+                       FontSize="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource TemplatedParent}}"
+                       FontWeight="{Binding Path=(TextElement.FontWeight), RelativeSource={RelativeSource TemplatedParent}}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <Style x:Key="Badge.Drive" TargetType="ContentControl" BasedOn="{StaticResource Badge.Status}">
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="ContentTemplate" Value="{StaticResource Badge.Drive.Content}" />
+        <Style.Triggers>
+            <!-- No mark: no pill and no gap. -->
+            <Trigger Property="Content" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 </ResourceDictionary>

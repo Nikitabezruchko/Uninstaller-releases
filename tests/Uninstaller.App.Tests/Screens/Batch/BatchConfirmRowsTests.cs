@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -60,6 +61,32 @@ public sealed class BatchConfirmRowsTests
                 Assert.IsType<ProgramRowViewModel>(t.DataContext);
             });
             Assert.Contains(WpfHost.Descendants<TextBlock>(root), t => t.Text == body.Items[0].SizeText);
+        });
+    }
+
+    [Fact]
+    public void Template_ShowsTheDiskPill_OnlyForAKnownDisk()
+    {
+        var onD = P("z", "Zeta");
+        onD = onD with { Data = onD.Data with { InstallLocation = new RegText(@"D:\Zeta", false) } };
+        var body = new BatchConfirmViewModel(
+            [onD, P("u", "Upsilon")], Substitute.For<IUninstallerCheck>(), [], Substitute.For<IUiDispatcher>(), Localizer(AppLanguage.En),
+            NullLogger.Instance, showDrives: true).Content;
+
+        WpfApplication.Ensure();
+        WpfHost.Run(() =>
+        {
+            var root = WpfHost.CreateRoot();
+            root.Resources.MergedDictionaries.Add(WpfHost.Load("Screens/Batch/BatchTemplates.xaml"));
+            root.Children.Add(new ContentControl { Content = body });
+            WpfHost.Arrange(root, 480, 500);
+
+            // The 30 px wide plain content controls are the pills (Badge.Drive).
+            var pills = WpfHost.Descendants<ContentControl>(root).Where(c => c.GetType() == typeof(ContentControl) && c.Width == 30).ToList();
+
+            Assert.Equal([Visibility.Visible, Visibility.Collapsed], pills.Select(p => p.Visibility));
+            Assert.Equal("Drive D:", pills[0].ToolTip);
+            Assert.Contains(WpfHost.Descendants<TextBlock>(pills[0]), t => t.Text == "D");
         });
     }
 }

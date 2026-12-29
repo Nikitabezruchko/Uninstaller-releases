@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
 using Uninstaller.App.Screens.Inspector;
+using Uninstaller.App.Screens.Programs;
 using Uninstaller.App.Screens.Uninstall;
 using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
@@ -147,7 +148,7 @@ public sealed class BatchCoordinator : IWindowCloseGuard
                 return; // S-15 is also refused by the Core; nothing is shown for an empty queue
             }
 
-            var dialog = new BatchConfirmViewModel(queue, _check, _warnings, _ui, _l, _log);
+            var dialog = new BatchConfirmViewModel(queue, _check, _warnings, _ui, _l, _log, DriveLabels.AreSeveral(snapshot.Programs));
             var answer = _dialogs.ShowAsync(dialog);
             var checking = dialog.CheckAsync();
             if (await answer is null)
