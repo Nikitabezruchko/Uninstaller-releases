@@ -98,6 +98,17 @@ public sealed class SafetyGuardSharedRegistryTests
         VerdictAssert.Rejected(world.Recheck(target), SafetyRuleId.S04, SafetyReason.ProtectedKey);
     }
 
+    /// <summary>P-106: one value of the Compatibility Assistant list may go, the list key itself never.</summary>
+    [Fact]
+    public void CompatibilityAssistantStore_ValueAllowed_KeyRejected()
+    {
+        const string store = @"HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store";
+        using var world = new GuardWorld();
+
+        VerdictAssert.Allowed(world.Evaluate(world.Value(store, @"C:\Discord\Discord.exe")));
+        Assert.False(world.Evaluate(world.Key(store)).IsAllowed);
+    }
+
     /// <summary>AC-49: other publishers' policies, deeper Microsoft policies and a program's MuiCache entry are allowed.</summary>
     [Fact]
     public void PoliciesAndLocalSettings_ProgramEntriesAllowed()

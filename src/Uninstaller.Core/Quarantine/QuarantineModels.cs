@@ -290,6 +290,9 @@ public static class QuarantineReasons
     /// <summary>F-052 FR-4: the remove call returned, but the rule is still there.</summary>
     public const string FirewallStillPresent = "FirewallStillPresent";
 
+    /// <summary>P-105: only some of the rules that share a name were removed (outcome PartiallyDeleted; the copy holds all of them).</summary>
+    public const string FirewallPartiallyRemoved = "FirewallPartiallyRemoved";
+
     /// <summary>F-053 FR-2: Windows refused the delayed rename and nothing is queued; "." + IoErrorKind is appended.</summary>
     public const string PendingScheduleFailed = "PendingScheduleFailed";
 

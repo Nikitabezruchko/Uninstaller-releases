@@ -4,7 +4,7 @@ using Uninstaller.Core.Paths;
 
 namespace Uninstaller.Core.Scanning;
 
-/// <summary>The three shared registry places of F-031 FR-1.</summary>
+/// <summary>The shared registry places of F-031 FR-1.</summary>
 internal enum SharedLocation
 {
     None,
@@ -17,6 +17,9 @@ internal enum SharedLocation
 
     /// <summary>...\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache (the exe path is in the value NAME).</summary>
     MuiCache,
+
+    /// <summary>HKCU ...\AppCompatFlags\Compatibility Assistant\Store (the value NAME is the path of a started exe, P-106).</summary>
+    CompatibilityStore,
 }
 
 /// <summary>
@@ -29,9 +32,15 @@ internal static class SharedRegistryLocations
     internal const string SharedDllsContainer = @"Software\Microsoft\Windows\CurrentVersion\SharedDLLs";
     internal const string MuiCacheContainer = @"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache";
 
+    internal const string CompatibilityStoreContainer =
+        @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store";
+
     private static readonly string[] MuiSuffixes = [".FriendlyAppName", ".ApplicationCompany"];
     private static readonly string[] CurrentVersion = ["Microsoft", "Windows", "CurrentVersion"];
     private static readonly string[] MuiTail = ["Classes", "Local Settings", "Software", "Microsoft", "Windows", "Shell", "MuiCache"];
+
+    private static readonly string[] StoreTail =
+        ["Microsoft", "Windows NT", "CurrentVersion", "AppCompatFlags", "Compatibility Assistant", "Store"];
 
     /// <summary>Classifies a PHYSICAL key (WOW6432Node spelled out, as in <see cref="RegistryPath"/>).</summary>
     public static SharedLocation Classify(RegistryPath key)
@@ -46,6 +55,12 @@ internal static class SharedRegistryLocations
         if (Same(s, 1, MuiTail) && s.Count == 1 + MuiTail.Length)
         {
             return SharedLocation.MuiCache;
+        }
+
+        // The Store key itself, HKCU only: never a subkey, never the HKLM mirror.
+        if (key.Hive == RegistryHive.CurrentUser && s.Count == 1 + StoreTail.Length && Same(s, 1, StoreTail))
+        {
+            return SharedLocation.CompatibilityStore;
         }
 
         var i = s.Count > 1 && s[1].Equals("WOW6432Node", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
@@ -83,13 +98,14 @@ internal static class SharedRegistryLocations
         return null;
     }
 
-    /// <summary>The absolute path written in the value NAME (SharedDLLs, MuiCache); null for another place, a name with '%'
+    /// <summary>The absolute path written in the value NAME (SharedDLLs, MuiCache, the Compatibility Assistant
+    /// Store); null for another place, a name with '%'
     /// (never expanded, S-19), a relative path or an unknown MuiCache suffix.</summary>
     public static NormalizedPath? PathFromName(RegistryPath key, string valueName, PathNormalizer normalizer)
     {
         var text = Classify(key) switch
         {
-            SharedLocation.SharedDlls => valueName,
+            SharedLocation.SharedDlls or SharedLocation.CompatibilityStore => valueName,
             SharedLocation.MuiCache => MuiPathText(valueName),
             _ => null,
         };

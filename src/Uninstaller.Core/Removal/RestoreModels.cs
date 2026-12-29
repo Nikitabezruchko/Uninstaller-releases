@@ -10,8 +10,10 @@ public enum RestoreStatus { Restored, Renamed, Conflict, Rejected, Unsupported,
 public sealed record RestoreId(string ManifestPath, int Number);
 public sealed record RestoreRequest(Guid OperationId, IReadOnlyCollection<RestoreId>? Selection = null,
     FileConflictPolicy Policy = FileConflictPolicy.Skip);
+/// <param name="SetIsBack">P-106: a set of firewall rules of one name is all there again, though a rule differs from the copy.</param>
 public sealed record RestoreOutcome(RestoreStatus Status, string? Reason = null, string? ActualPath = null,
-    SafetyRuleId? Rule = null, IReadOnlyList<string>? Details = null);
+    SafetyRuleId? Rule = null, IReadOnlyList<string>? Details = null,
+    bool SetIsBack = false);
 public sealed record RestoreItemResult(RestoreId Id, RestoreOutcome Outcome);
 public sealed record RestoreProgress(int Completed, int Total);
 public sealed record RestoreSummary(IReadOnlyList<RestoreItemResult> Items,

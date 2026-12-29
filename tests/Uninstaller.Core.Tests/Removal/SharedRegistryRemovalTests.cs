@@ -156,6 +156,34 @@ public sealed class SharedRegistryRemovalTests
     }
 
     [Fact]
+    public async Task P106_CompatibilityStore_OnlyTheOwnValueGoes_KeyAndNeighboursStay_RestoreReturnsTheBytes()
+    {
+        const string store = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store";
+        const string foreign = @"C:\Program Files\Other\x.exe";
+        byte[] mark = [0x53, 0x41, 0x43, 0x50, 1, 0, 0, 0, 0xFF];
+        _f.Registry.AddValue(Cu, View, store, Exe, RegistryValue.Binary(mark)).AddValue(Cu, View, store, foreign, RegistryValue.Binary([7]));
+        var before = _f.Registry.GetValueBytes(Cu, View, store, Exe)!;
+        Finding Entry(string name) => Value("HKCU", store, name, EvidenceKind.ValueReferencesProgramExe,
+            (EvidenceDataKeys.Exe, Exe), (EvidenceDataKeys.ValueName, name), (EvidenceDataKeys.Binding, EvidenceDataKeys.BindingName));
+
+        var result = await Run(null, Entry(foreign), Entry(Exe));
+
+        Assert.Equal([RemovalStatus.Skipped, RemovalStatus.Quarantined], result.Items.Select(i => i.Status));
+        Assert.Null(_f.Registry.GetValueBytes(Cu, View, store, Exe));
+        Assert.NotNull(_f.Registry.GetValueBytes(Cu, View, store, foreign));
+
+        var quarantine = _f.World.CreateStore();
+        var operation = Assert.Single(await quarantine.EnumerateAsync(Ct)).OperationId;
+        using var restore = new RestoreExecutor(quarantine, [new RegistryRemovalHandler()], _f.World.Journal, (_, _) => Task.FromResult<ForeignInstallIndex?>(null));
+        var restored = await restore.RestoreAsync(new(operation), cancellationToken: Ct);
+
+        Assert.Equal(RestoreStatus.Restored, Assert.Single(restored.Items).Outcome.Status);
+        var after = _f.Registry.GetValueBytes(Cu, View, store, Exe)!;
+        Assert.Equal(before.TypeCode, after.TypeCode);
+        Assert.Equal(before.Data.ToArray(), after.Data.ToArray());
+    }
+
+    [Fact]
     public async Task AC03_AppPathsEntryReplacedByALinkAfterTheScan_ValueUntouchedTargetUntouched()
     {
         const string elsewhere = @"SOFTWARE\Elsewhere";

@@ -49,6 +49,11 @@ public static class FindingText
         ];
         var data = keys.Select(k => evidence.Data.GetValueOrDefault(k)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
         text = data is null ? text : $"{text}: {data}";
+        if (evidence.Data.TryGetValue(EvidenceDataKeys.FirewallRuleCount, out var rules)) // P-105
+        {
+            text = $"{text} ({l.Format("Firewall.RuleCount", rules)})";
+        }
+
         return evidence.Data.ContainsKey(EvidenceDataKeys.OneDrive) ? $"{text} ({l["Results.Saves.OneDrive"]})" : text; // F-071 FR-7
     }
 

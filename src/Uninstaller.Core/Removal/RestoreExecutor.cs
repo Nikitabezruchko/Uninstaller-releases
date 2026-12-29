@@ -142,6 +142,25 @@ public sealed class RestoreExecutor : IRestoreExecutor, IDisposable
                     }
                 }
 
+                // P-105: a set of firewall rules that came back only in part. Its copy is the only place the rest lives in, so the item
+                // becomes "partly removed": still restorable, never purged or erased. P-106: when every rule is there again and one
+                // only differs, the item is (again) simply "in quarantine", as for one rule.
+                if (item is { Kind: QuarantineItemKind.FirewallRule } && outcome.Status == RestoreStatus.Partial && item.Data.ContainsKey("rules")
+                    && item.State == (outcome.SetIsBack ? QuarantineItemState.PartiallyDeleted : QuarantineItemState.InQuarantine))
+                {
+                    var ready = terminated.Contains(item.ManifestPath);
+                    if (_store.TryAppendOutcome(item.ManifestPath, item.Number,
+                        outcome.SetIsBack ? QuarantineOutcome.Moved : QuarantineOutcome.PartiallyDeleted,
+                        outcome.SetIsBack ? null : QuarantineReasons.FirewallPartiallyRemoved, ref ready))
+                    {
+                        terminated.Add(item.ManifestPath);
+                    }
+                    else
+                    {
+                        terminated.Remove(item.ManifestPath);
+                    }
+                }
+
                 var result = new RestoreItemResult(row.Id, outcome);
                 auditFailed |= !await RestoreJournal.WriteAsync(_journal, _store.Logger, request.OperationId, program, item, result);
                 results.Add(result);
@@ -211,7 +230,7 @@ public sealed class RestoreExecutor : IRestoreExecutor, IDisposable
         FileConflictPolicy policy, SafetyContext context)
     {
         if (item.State != QuarantineItemState.InQuarantine && !(item.State == QuarantineItemState.PartiallyDeleted
-            && item.Kind is QuarantineItemKind.RegistryKey or QuarantineItemKind.RegistryValue))
+            && item.Kind is QuarantineItemKind.RegistryKey or QuarantineItemKind.RegistryValue or QuarantineItemKind.FirewallRule))
         {
             return new(RestoreStatus.Unavailable, item.State.ToString());
         }

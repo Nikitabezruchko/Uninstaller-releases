@@ -1,4 +1,5 @@
 using System.Text;
+using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Programs;
@@ -213,6 +214,68 @@ public sealed class UnitySavesTests
 
         Assert.DoesNotContain(InLocalLow(result), f => f.IsSelectable
             && (ScanWorld.Text(f.Target).StartsWith(Kelvor, StringComparison.OrdinalIgnoreCase) || PlanBuilder.Covers(f)));
+    }
+
+    // P-104: PlayerPrefs lie in HKCU\Software\Company\Product - the same claim protects the key
+    private const string CompanyKey = @"Software\Kelvor Works";
+    private const string ProductKey = CompanyKey + @"\Zorbix Quest";
+
+    private static async Task<ScanResult> RegistryScan(ScanWorld w)
+    {
+        w.Anchors.System.Registry.AddKey(RegistryHive.CurrentUser, RegistryView.Registry64, ProductKey);
+        return await w.ScanAsync(await w.CaptureAsync("g"), w.RegistryProvider);
+    }
+
+    private static List<Finding> InSettings(ScanResult result, string subKey) =>
+        [.. ScanWorld.All(result).Where(f => f.Target is RegistryKeyTarget k && k.Key.Hive == RegistryHive.CurrentUser
+            && (k.Key.PhysicalSubKey.Equals(subKey, StringComparison.OrdinalIgnoreCase)
+                || k.Key.PhysicalSubKey.StartsWith(subKey + @"\", StringComparison.OrdinalIgnoreCase)))];
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Kelvor Works")]
+    public async Task SettingsKeyDeclaredByAProgramThatStays_NotProposed(string? demoPublisher)
+    {
+        using var w = Claimed(demoPublisher);
+
+        var result = await RegistryScan(w);
+
+        Assert.Empty(InSettings(result, CompanyKey));
+    }
+
+    [Fact]
+    public async Task SettingsKeyNotDeclared_Proposed()
+    {
+        using var w = Claimed("Kelvor Works", demoDeclares: false);
+
+        var result = await RegistryScan(w);
+
+        Assert.NotEmpty(InSettings(result, ProductKey));
+    }
+
+    [Fact]
+    public async Task CompanyKeySharedWithADeclaredProduct_OnlyTheOwnSubkey()
+    {
+        using var w = Claimed("Kelvor Works", demoDeclares: false);
+        w.Anchors.Files.AddFile(@"D:\Red Demo\Demo_Data\app.info", "Kelvor Works\nRed Demo");
+
+        var result = await RegistryScan(w);
+
+        Assert.All(InSettings(result, CompanyKey), f => Assert.Equal(ProductKey, ((RegistryKeyTarget)f.Target).Key.PhysicalSubKey, ignoreCase: true));
+        Assert.NotEmpty(InSettings(result, ProductKey));
+    }
+
+    [Fact]
+    public async Task SettingsKey_ForeignDeclarationCannotBeRead_NotTicked()
+    {
+        using var w = Claimed(null);
+        w.Anchors.Files.DenyAccess(@"D:\Red Demo\Demo_Data\app.info");
+
+        var result = await RegistryScan(w);
+
+        var settings = InSettings(result, ProductKey);
+        Assert.NotEmpty(settings);
+        Assert.All(settings, f => Assert.False(f.IsSelectedByDefault));
     }
 
     // O-1: whose folder a program that stays writes to is unknown - nothing of LocalLow is ticked

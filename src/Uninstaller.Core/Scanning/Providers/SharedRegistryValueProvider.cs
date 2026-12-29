@@ -9,9 +9,9 @@ using Uninstaller.Core.Safety;
 namespace Uninstaller.Core.Scanning.Providers;
 
 /// <summary>
-/// F-031: single VALUES of the target in three shared registry places — App Paths (default value and "Path" of an entry whose exe
-/// is the target's own), SharedDLLs (HKLM; counter exactly 1, no other registration) and MuiCache (exe path in the value name) —
-/// in HKCU and HKLM, both views, each physical value once. Only values are proposed, never a shared key or an App Paths entry (FR-1);
+/// F-031: single VALUES of the target in the shared registry places — App Paths (default value and "Path" of an entry whose exe
+/// is the target's own), SharedDLLs (HKLM; counter exactly 1, no other registration), MuiCache and the Compatibility Assistant
+/// Store (HKCU; exe path in the value name) — in HKCU and HKLM, both views, each physical value once. Only values are proposed, never a shared key or an App Paths entry (FR-1);
 /// a registry link is never entered (FR-4); the owner is proved by a direct path binding (FR-5). Only PROPOSES; read-only. Stateless.
 /// </summary>
 public sealed class SharedRegistryValueProvider(
@@ -58,6 +58,12 @@ public sealed class SharedRegistryValueProvider(
                 if (Container(hive, view, SharedRegistryLocations.MuiCacheContainer, containers) is { } mui)
                 {
                     ScanNamed(hive, view, mui, scan, result, ct);
+                }
+
+                if (hive == RegistryHive.CurrentUser
+                    && Container(hive, view, SharedRegistryLocations.CompatibilityStoreContainer, containers) is { } store)
+                {
+                    ScanNamed(hive, view, store, scan, result, ct);
                 }
 
                 if (hive == RegistryHive.LocalMachine
@@ -144,7 +150,7 @@ public sealed class SharedRegistryValueProvider(
         return new Candidate(new RegistryValueTarget(entry, valueName), FindingGroup.Registry, [evidence], directories);
     }
 
-    // ---- SharedDLLs (FR-3) and MuiCache (FR-2): the path is the value name ----
+    // ---- SharedDLLs (FR-3), MuiCache and the Compatibility Assistant Store (FR-2): the path is the value name ----
 
     private void ScanNamed(RegistryHive hive, RegistryView view, RegistryPath container, ScanState scan, List<Candidate> result, CancellationToken ct)
     {
@@ -153,7 +159,7 @@ public sealed class SharedRegistryValueProvider(
         {
             ct.ThrowIfCancellationRequested();
             if (SharedRegistryLocations.PathFromName(container, name, normalizer) is not { } path
-                || (location == SharedLocation.MuiCache && !path.Value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                || ((location is SharedLocation.MuiCache or SharedLocation.CompatibilityStore) && !path.Value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 || !scan.Seen.Add(new RegistryValueTarget(container, name)))
             {
                 continue;

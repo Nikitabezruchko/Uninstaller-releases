@@ -145,10 +145,10 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
             return Skip("CheckFailed");
         }
 
-        // P-100, S-14: a saves folder that a program which stays declares, judged again - the program may have appeared since.
+        // P-100, P-104, S-14: a saves folder or settings key that a program which stays declares, judged again - it may be new.
         _claims ??= new UnityClaims(index, [], environment, files, normalizer, log, CancellationToken.None);
         // Unreadable declaration: what was ticked by itself stays; a Low row was chosen by hand.
-        if (allowed is FileSystemTarget saves && (_claims.Claims(saves.Path) || (finding.Confidence > Confidence.Low && _claims.IsUnknown(saves.Path))))
+        if (_claims.Claims(allowed) || (finding.Confidence > Confidence.Low && _claims.IsUnknown(allowed)))
         {
             return Skip("S-06");
         }
@@ -846,7 +846,8 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
         return registry.GetValueBytes(key.Hive, RegistryView.Registry64, sourceKey, value.ValueName) is null ? (null, exe) : (Skip("SourceKept"), null);
     }
 
-    /// <summary>F-031 FR-5/FR-7: the evidence still holds. By the value data (F-030), by the value NAME (SharedDLLs, MuiCache) or,
+    /// <summary>F-031 FR-5/FR-7: the evidence still holds. By the value data (F-030), by the value NAME (SharedDLLs, MuiCache,
+    /// Compatibility Assistant) or,
     /// for App Paths "Path", for EVERY directory of the list.</summary>
     private bool Holds(RemovalTarget owner, Evidence evidence, IReadOnlyList<NormalizedPath> data, NormalizedPath? named)
     {

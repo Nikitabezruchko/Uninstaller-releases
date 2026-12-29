@@ -2030,4 +2030,13 @@
   <data name="Programs.Drive.Tip" xml:space="preserve">
     <value>Drive {0}:</value>
   </data>
+  <data name="Firewall.RuleCount" xml:space="preserve">
+    <value>rules: {0}</value>
+  </data>
+  <data name="Removal.Reason.FirewallPartiallyRemoved" xml:space="preserve">
+    <value>Only some of the rules with this name were removed</value>
+  </data>
+  <data name="Quarantine.Reason.FirewallPartiallyRemoved" xml:space="preserve">
+    <value>only some of the rules with this name were removed; all of them can be restored</value>
+  </data>
 </root>

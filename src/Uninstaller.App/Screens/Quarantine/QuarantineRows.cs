@@ -127,7 +127,10 @@ public sealed partial class QuarantineItemRow : ObservableObject
 
     public string KindText => _l.FormatEnum(Item.Kind);
 
-    public string SourceText => Item.ValueName is { Length: > 0 } name ? Item.Source + "  [" + name + "]" : Item.Source;
+    public string SourceText => Item.ValueName is { Length: > 0 } name ? Item.Source + "  [" + name + "]"
+        : Item.Kind == QuarantineItemKind.FirewallRule && Item.Data.TryGetValue("rules", out var rules) // P-105
+            ? $"{Item.Source}  ({_l.Format("Firewall.RuleCount", rules)})"
+            : Item.Source;
 
     public string SizeText => Item.State == QuarantineItemState.Restored && Item.SizeBytes <= 0 ? "" : _l.FormatSize(Item.SizeBytes);
 

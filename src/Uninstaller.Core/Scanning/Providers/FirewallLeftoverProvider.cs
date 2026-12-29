@@ -9,9 +9,10 @@ namespace Uninstaller.Core.Scanning.Providers;
 
 /// <summary>
 /// F-037: LOCAL firewall rules (both directions, all profiles, enabled or not, allow and block) whose application is the own exe of ONE
-/// removal target or a file strictly inside its fully trusted root (FR-1…3). The target is the name of the rule, offered only when it is
-/// the ONLY entry with that name among ALL entries (foreign, disabled, policy, unreadable); if the completeness of that check cannot be
-/// proved (an entry with an unreadable name) nothing is offered. A rule for all applications, an empty or relative path, a policy or
+/// removal target or a file strictly inside its fully trusted root (FR-1…3). The target is the name of the rule, offered only when
+/// EVERY entry with that name among ALL entries (foreign, disabled, policy, unreadable) passes these checks for the same target (P-105:
+/// Windows often makes several rules of one name); if the completeness of that check cannot be proved (an entry with an unreadable
+/// name) nothing is offered. A rule for all applications, an empty or relative path, a policy or
 /// unknown origin, a service or package alone, a Windows file or a link is never offered. Only PROPOSES; read-only; never changes a rule.
 /// Removal is F-052 (until then the findings are view only). One unreadable rule is skipped, the rest are checked (FR-4). Stateless.
 /// </summary>
@@ -52,49 +53,65 @@ public sealed class FirewallLeftoverProvider(
             return [];
         }
 
-        var counts = FirewallLocations.NameCounts(reads);
         var result = new List<Candidate>();
-        foreach (var read in reads)
+        foreach (var named in FirewallLocations.ByName(reads))
         {
             ct.ThrowIfCancellationRequested();
-            if (read.Definition is null)
+            foreach (var unreadable in named.Where(r => r.Definition is null))
             {
-                log.LogInformation("Leftovers (firewall): a rule cannot be read ({Kind}); skipped.", read.Error);
+                log.LogInformation("Leftovers (firewall): a rule cannot be read ({Kind}); skipped.", unreadable.Error);
             }
-            else if (counts[read.Name!.Trim()] == 1)
-            {
-                Scan(context, index, read.Definition, windows, result);
-            }
+
+            Scan(context, index, named, windows, result);
         }
 
         return result;
     }
 
-    private void Scan(ScanContext context, ForeignInstallIndex index, FirewallRuleDefinition rule, NormalizedPath windows, List<Candidate> result)
+    /// <summary>The entries of one name. P-105: the name is offered only when EVERY one of them passes on its own and belongs to the
+    /// same removal target — the system does not say which rule a removal by name takes.</summary>
+    private void Scan(ScanContext context, ForeignInstallIndex index, List<FirewallRuleRead> named, NormalizedPath windows, List<Candidate> result)
     {
-        // FR-1: only a local rule with an explicit path to ONE exe; FR-3: not a Windows file.
-        if (!FirewallLocations.IsAddressable(rule) || FirewallLocations.ExeOf(rule.ApplicationName, normalizer) is not { } exe
-            || exe.IsSameOrDescendantOf(windows))
+        if (named.Count > FirewallRuleDetailsRead.MaxRulesPerName)
+        {
+            log.LogInformation("Leftovers (firewall): {Count} rules share a name; too many, not proposed.", named.Count);
+            return;
+        }
+
+        var rules = new List<(FirewallRuleDefinition Rule, NormalizedPath Exe)>();
+        foreach (var read in named)
+        {
+            // FR-1: only a local rule with an explicit path to ONE exe; FR-3: not a Windows file.
+            if (read.Definition is not { } rule || !FirewallLocations.IsAddressable(rule)
+                || !string.Equals(rule.Name, named[0].Definition?.Name, StringComparison.Ordinal)
+                || FirewallLocations.ExeOf(rule.ApplicationName, normalizer) is not { } exe || exe.IsSameOrDescendantOf(windows))
+            {
+                return;
+            }
+
+            rules.Add((rule, exe));
+        }
+
+        // R1-3 of P-34: the file system is asked only for rules that are already bound in memory.
+        var exes = rules.Select(r => r.Exe).Distinct().ToList();
+        var bound = context.ScannedTargets.Where(t => exes.All(e => ShortcutBinding.Binds(index, t, e))).ToList();
+        if (bound.Count == 0 || !exes.All(e => ScanChecks.LinkFree(files, e, log, Area) && ScanChecks.TargetUsable(files, e, log, Area)))
         {
             return;
         }
 
-        // R1-3 of P-34: the file system is asked only for a rule that is already bound in memory.
-        var bound = context.ScannedTargets.Where(t => ShortcutBinding.Binds(index, t, exe)).ToList();
-        if (bound.Count == 0 || !ScanChecks.LinkFree(files, exe, log, Area) || !ScanChecks.TargetUsable(files, exe, log, Area))
-        {
-            return;
-        }
-
+        rules = [.. rules.OrderBy(r => FirewallLocations.ProofText(r.Rule), StringComparer.Ordinal)];
         foreach (var target in bound)
         {
-            ImmutableArray<NormalizedPath> references = [exe]; // S-06 / F-082
-            result.Add(new Candidate(new FirewallRuleTarget(rule.Name), FindingGroup.Firewall, [ProofOf(index, target, rule, exe)], references));
+            ImmutableArray<NormalizedPath> references = [.. exes]; // S-06 / F-082
+            result.Add(new Candidate(new FirewallRuleTarget(rules[0].Rule.Name), FindingGroup.Firewall,
+                [ProofOf(index, target, [.. rules.Select(r => r.Rule)], rules[0].Exe)], references));
         }
     }
 
-    private static Evidence ProofOf(ForeignInstallIndex index, RemovalTarget target, FirewallRuleDefinition rule, NormalizedPath exe)
+    private static Evidence ProofOf(ForeignInstallIndex index, RemovalTarget target, IReadOnlyList<FirewallRuleDefinition> rules, NormalizedPath exe)
     {
+        var rule = rules[0];
         var data = new List<KeyValuePair<string, string>>();
         if (index.GetTargetExecutables(target).Contains(exe))
         {
@@ -113,6 +130,12 @@ public sealed class FirewallLeftoverProvider(
         data.Add(new(EvidenceDataKeys.FirewallAction, FirewallLocations.ActionText(rule.Allow)));
         data.Add(new(EvidenceDataKeys.FirewallProfiles, FirewallLocations.ProfilesText(rule.Profiles)));
         data.Add(new(EvidenceDataKeys.FirewallEnabled, FirewallLocations.EnabledText(rule.Enabled)));
+        if (rules.Count > 1)
+        {
+            data.Add(new(EvidenceDataKeys.FirewallRules, FirewallLocations.ProofSet(rules.Select(FirewallLocations.ProofText))));
+            data.Add(new(EvidenceDataKeys.FirewallRuleCount, rules.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
         return new Evidence(EvidenceKind.FirewallApplication, Confidence.High, target.Program, $"firewall:{rule.Name}", data);
     }
 }

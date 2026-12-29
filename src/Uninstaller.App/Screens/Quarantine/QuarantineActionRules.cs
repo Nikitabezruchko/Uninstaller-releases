@@ -39,12 +39,12 @@ public static class QuarantineActionRules
         return isLive ? RecordBlock.InUse : RecordBlock.None;
     }
 
-    /// <summary>F-040: "in quarantine", and "partially deleted" for the registry.</summary>
+    /// <summary>F-040: "in quarantine", and "partially deleted" for the registry and for firewall rules that share a name (P-105).</summary>
     public static bool CanRestore(QuarantineItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
         return item.State == QuarantineItemState.InQuarantine
-            || (item.State == QuarantineItemState.PartiallyDeleted && item.Kind is QuarantineItemKind.RegistryKey or QuarantineItemKind.RegistryValue);
+            || (item.State == QuarantineItemState.PartiallyDeleted && item.Kind is QuarantineItemKind.RegistryKey or QuarantineItemKind.RegistryValue or QuarantineItemKind.FirewallRule);
     }
 
     /// <summary>F-041 FR-3: only "in quarantine"; pending, unfinished, failed, partially deleted are never purged.</summary>

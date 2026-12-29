@@ -5,8 +5,8 @@ namespace Uninstaller.Testing.Fakes;
 /// <summary>
 /// Controllable <see cref="IFirewall"/> (S-17: nothing real is touched): scripted rules (duplicates allowed), unreadable ones, a list
 /// failure, a gate. F-052: details of one rule, Remove/Add change only this memory and are recorded in <see cref="Calls"/>
-/// ("Rules", "Details:name", "Remove:name", "Add:name"). Worst case on purpose: a remove takes EVERY rule of that name, so a test proves
-/// that the code never asks for a name that more than one rule carries.
+/// ("Rules", "Details:name", "Remove:name", "Add:name"). Windows does not say which rule of a name a remove takes: by default ONE goes
+/// (the first); <see cref="RemoveTakesAll"/> and <see cref="RemoveLast"/> are the other behaviours.
 /// </summary>
 public sealed class FakeFirewall : IFirewall
 {
@@ -30,6 +30,17 @@ public sealed class FakeFirewall : IFirewall
 
     /// <summary>A remove that fails like the system.</summary>
     public IoErrorKind? RemoveFailure { get; set; }
+
+    /// <summary>A remove takes every rule of the name at once.</summary>
+    public bool RemoveTakesAll { get; set; }
+
+    /// <summary>A remove takes the last rule of the name, not the first.</summary>
+    public bool RemoveLast { get; set; }
+
+    /// <summary>Called before an add with the number of the add (from 1): lets a test fail or change the system in the middle.</summary>
+    public Action<int>? OnAdd { get; set; }
+
+    private int _adds;
 
     /// <summary>The remove answers "done" but the rule stays.</summary>
     public bool RemoveDoesNothing { get; set; }
@@ -200,8 +211,25 @@ public sealed class FakeFirewall : IFirewall
         {
             return [.. _rules.Select(r => r.Unreadable
                 ? new FirewallRuleRead(r.Definition.Name, null, IoErrorKind.AccessDenied)
-                : new FirewallRuleRead(r.Definition.Name, r.Definition, null))];
+                : new FirewallRuleRead(r.Definition.Name, AsRead(r.Definition), null))];
         }
+    }
+
+    /// <summary>A store that cannot be read: every rule is of unknown source.</summary>
+    public bool StoresUnreadable { get; set; }
+
+    /// <summary>Windows replaces the rules of the name by the added one instead of adding one more.</summary>
+    public bool AddReplaces { get; set; }
+
+    /// <summary>As the platform: the source is told by the exact name, so it is the same for every rule of that name.</summary>
+    private FirewallRuleDefinition AsRead(FirewallRuleDefinition rule)
+    {
+        var sources = _rules.Where(r => r.Definition.Name == rule.Name).Select(r => r.Definition.Source).ToList();
+        var source = StoresUnreadable ? FirewallRuleSource.Unknown
+            : sources.Contains(FirewallRuleSource.Policy) ? FirewallRuleSource.Policy
+            : sources.Contains(FirewallRuleSource.Unknown) ? FirewallRuleSource.Unknown
+            : FirewallRuleSource.Local;
+        return rule with { Source = source };
     }
 
     public async Task<FirewallRuleDetailsRead> GetRuleDetailsAsync(string name, CancellationToken ct)
@@ -232,13 +260,12 @@ public sealed class FakeFirewall : IFirewall
             }
 
             var same = _rules.Where(r => string.Equals(r.Definition.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-            return same.Count == 1
-                ? new FirewallRuleDetailsRead(1, new FirewallRuleDetails(same[0].Definition, same[0].Data, same[0].UnreadableProperties ?? []))
-                : new FirewallRuleDetailsRead(same.Count, null);
+            return new FirewallRuleDetailsRead(same.Count,
+                [.. same.Take(FirewallRuleDetailsRead.MaxRulesPerName).Select(r => new FirewallRuleDetails(AsRead(r.Definition), r.Data, r.UnreadableProperties ?? []))]);
         }
     }
 
-    public async Task<FirewallRemoveResult> RemoveAsync(string name, CancellationToken ct)
+    public async Task<FirewallRemoveResult> RemoveAsync(string name, int expectedCount, CancellationToken ct)
     {
         await Gate($"Remove:{name}", ct);
         OnRemove?.Invoke(name);
@@ -252,26 +279,35 @@ public sealed class FakeFirewall : IFirewall
             return FirewallRemoveResult.NotFound;
         }
 
-        if (Count(name) > 1)
+        if (Count(name) != expectedCount)
         {
-            return FirewallRemoveResult.Ambiguous; // as the platform: nothing is removed when the name is not unique
+            return FirewallRemoveResult.Ambiguous; // as the platform: nothing is removed when the number is not the expected one
         }
 
         if (!RemoveDoesNothing)
         {
             lock (_gate)
             {
-                _rules.RemoveAll(r => string.Equals(r.Definition.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+                bool Same(Entry r) => string.Equals(r.Definition.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase);
+                if (RemoveTakesAll)
+                {
+                    _rules.RemoveAll(Same);
+                }
+                else
+                {
+                    _rules.RemoveAt(RemoveLast ? _rules.FindLastIndex(Same) : _rules.FindIndex(Same));
+                }
             }
         }
 
         return FirewallRemoveResult.Removed;
     }
 
-    public async Task<FirewallAddResult> AddAsync(FirewallRuleData data, CancellationToken ct)
+    public async Task<FirewallAddResult> AddAsync(FirewallRuleData data, int expectedExisting, CancellationToken ct)
     {
         await Gate($"Add:{data.Name}", ct);
-        if (Count(data.Name) > 0)
+        OnAdd?.Invoke(++_adds);
+        if (Count(data.Name) != expectedExisting)
         {
             return FirewallAddResult.AlreadyExists;
         }
@@ -279,6 +315,14 @@ public sealed class FakeFirewall : IFirewall
         var created = AfterAdd?.Invoke(data) ?? data;
         var definition = new FirewallRuleDefinition(created.Name, created.Description, created.ApplicationName, created.ServiceName, created.Direction,
             created.Enabled, created.Allow, created.Profiles, FirewallRuleSource.Local, !string.IsNullOrEmpty(created.LocalAppPackageId));
+        if (AddReplaces)
+        {
+            lock (_gate)
+            {
+                _rules.RemoveAll(r => string.Equals(r.Definition.Name.Trim(), created.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
         Add(definition, created);
         if (DuplicateAfterAdd)
         {

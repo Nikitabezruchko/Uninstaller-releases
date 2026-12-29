@@ -121,6 +121,29 @@ public sealed class RequarantineTests
         Assert.True(_f.Fs.Exists(saves + @"\slot.sav"));
     }
 
+    // P-104: the restored settings key of a game which an installed program declares as its own stays
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SettingsKeyDeclaredByAnInstalledProgram_Stays(bool unreadable)
+    {
+        const string settings = @"Software\Kelvor Works\Zorbix Quest";
+        _f.Reg(settings);
+        await RestoreAll();
+        _f.Fs.AddFile(@"D:\Red Demo\Demo_Data\app.info", "Kelvor Works\nZorbix Quest");
+        if (unreadable)
+        {
+            _f.Fs.DenyAccess(@"D:\Red Demo\Demo_Data\app.info");
+        }
+
+        _foreign.Add(Program(_f, "demo", @"D:\Red Demo"));
+
+        var summary = await Run();
+
+        Assert.Equal((RemovalStatus.Skipped, "S-06"), (Assert.Single(summary.Items).Status, summary.Items[0].Reason));
+        Assert.NotNull(_f.Registry.GetKeyInfo(Cu, View, settings));
+    }
+
     // P-100: the proven saves folder of a company whose name shares a word with other programs is removed again
     [Fact]
     public async Task SavesUnderACompanyFolderSharingAWord_GoBackToQuarantine()
@@ -632,6 +655,19 @@ public sealed class RequarantineTests
         await AssertAllQuarantined();
 
         Assert.Null(_f.Registry.GetValueBytes(Lm, View, Counters, MuiExe));
+    }
+
+    [Fact]
+    public async Task ACompatibilityAssistantEntryOfTheProgramsExe_GoesBack_DespiteMicrosoftInItsPath()
+    {
+        const string store = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store";
+        _f.Reg(store, MuiExe);
+        await RestoreAll();
+        MicrosoftNeighbour();
+
+        await AssertAllQuarantined();
+
+        Assert.Null(_f.Registry.GetValueBytes(Cu, View, store, MuiExe));
     }
 
     [Fact]

@@ -456,9 +456,9 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
             return "ObjectChanged";
         }
 
-        // P-100: the same check as the search and the removal - a program that stays declares this saves folder.
+        // P-100, P-104: the same check as the search and the removal - a program that stays declares this folder or key.
         run.Claims ??= new UnityClaims(run.Index, [], Environment, Files, _normalizer, _log, run.Token);
-        if (target is FileSystemTarget saves && (run.Claims.Claims(saves.Path) || run.Claims.IsUnknown(saves.Path)))
+        if (run.Claims.Claims(target) || run.Claims.IsUnknown(target))
         {
             return "S-06";
         }
@@ -840,7 +840,7 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
         };
     }
 
-    /// <summary>P-95: a value of a Windows list named after an exe (MuiCache, SharedDLLs) proves its owner by itself while that
+    /// <summary>P-95: a value of a Windows list named after an exe (MuiCache, SharedDLLs, Compatibility Assistant) proves its owner by itself while that
     /// exe is gone, or is the very one this record restored and it has not changed. Anything else there proves nothing. Whether an
     /// installed program has a claim to the exe is judged as for any target (S-05, S-06).</summary>
     private bool NamesOwnExe(Run run, RegistryPath key, string valueName)
@@ -995,38 +995,51 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
     private async Task<Outcome> FirewallAsync(Run run, QuarantineSession session, QuarantineItem item, FirewallRuleTarget target)
     {
         if (!SlotCopy.IsOurItem(item, QuarantineItemKind.FirewallRule, Environment)
-            || SlotCopy.Read(item, Files, FirewallBackup.Decode) is not { } copy || !FirewallRestore.IsOfItem(copy, item))
+            || SlotCopy.Read(item, Files, FirewallBackup.DecodeAll) is not { } copy || !FirewallRestore.IsOfItem(copy, item))
         {
             return Skip("NoBackup");
         }
 
-        var live = await _firewall.GetRuleDetailsAsync(copy.Name, CancellationToken.None);
+        var name = copy[0].Name;
+        var live = await _firewall.GetRuleDetailsAsync(name, CancellationToken.None);
         if (live.Matches == 0)
         {
             return new(RemovalStatus.AlreadyAbsent);
         }
 
-        if (live is not { Matches: 1, Details: { } details } || details.Unreadable.Count > 0
-            || FirewallBackup.Differences(copy, details.Data).Count > 0)
+        // P-105: the rules of the name must be exactly the restored ones, nothing more and nothing less.
+        if (live.Matches != copy.Length || live.Rules.Count != copy.Length
+            || live.Rules.Any(r => r.Unreadable.Count > 0 || r.Definition.Source != FirewallRuleSource.Local)
+            || FirewallBackup.Missing(copy, live.Rules.Select(r => r.Data), out var foreign).Count > 0 || foreign)
         {
             return Skip("ObjectChanged");
         }
 
-        if (FirewallLocations.ExeOf(details.Data.ApplicationName, _normalizer) is not { } exe)
+        var exes = new List<NormalizedPath>();
+        foreach (var rule in live.Rules)
         {
-            return Skip("InvalidCommand");
+            if (FirewallLocations.ExeOf(rule.Data.ApplicationName, _normalizer) is not { } exe)
+            {
+                return Skip("InvalidCommand");
+            }
+
+            if (!exes.Contains(exe))
+            {
+                exes.Add(exe);
+            }
         }
 
-        if ((ProgramRefusal(run, exe, [exe]) ?? Judge(run, target, [exe])) is { } refusal)
+        if ((exes.Select(exe => ProgramRefusal(run, exe, exes)).FirstOrDefault(r => r is not null) ?? Judge(run, target, exes)) is { } refusal)
         {
             return Skip(refusal);
         }
 
-        var checkedRule = details.Definition;
-        var result = await session.QuarantineFirewallRuleChecked(_firewall, copy.Name, reads =>
+        var checkedRules = live.Rules.Select(r => r.Definition).ToList();
+        var result = await session.QuarantineFirewallRuleChecked(_firewall, name, reads =>
         {
-            var same = reads.Where(r => FirewallLocations.SameName(r.Name, copy.Name)).Take(2).ToList();
-            return same.Count == 1 && same[0].Definition == checkedRule ? null : "ObjectChanged";
+            var same = reads.Where(r => FirewallLocations.SameName(r.Name, name)).ToList();
+            var unpaired = checkedRules.ToList();
+            return same.Count == checkedRules.Count && same.All(r => r.Definition is { } d && unpaired.Remove(d)) ? null : "ObjectChanged";
         });
         return new(result.Status switch
         {

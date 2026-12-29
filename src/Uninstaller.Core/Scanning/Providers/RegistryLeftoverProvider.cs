@@ -21,7 +21,7 @@ public sealed class RegistryLeftoverProvider(
     RegistryValuePathReader values,
     ILogger<RegistryLeftoverProvider> log) : IFindingProvider
 {
-    private static readonly HashSet<string> NeverListed = new(
+    internal static readonly HashSet<string> NeverListed = new(
         ["Microsoft", "Classes", "Policies", "WOW6432Node", "RegisteredApplications"],
         StringComparer.OrdinalIgnoreCase);
 
@@ -82,7 +82,9 @@ public sealed class RegistryLeftoverProvider(
             }
         }
 
-        return result;
+        // P-104: a settings key a program that stays declares is not proposed, whichever branch found it.
+        var staying = context.Targets.All.Except(context.ScannedTargets);
+        return new UnityClaims(index, staying, environment, fileSystem, normalizer, log, ct).Apply(result);
     }
 
     private void ScanRoot(RegistryHive hive, RegistryView view, string root, ScanContext context, ForeignInstallIndex index,

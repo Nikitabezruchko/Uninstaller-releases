@@ -77,15 +77,23 @@ public sealed record FirewallRuleData(
 /// (one read: what is checked is what is copied, S-14). <see cref="Unreadable"/> names the properties that could not be read.</summary>
 public sealed record FirewallRuleDetails(FirewallRuleDefinition Definition, FirewallRuleData Data, IReadOnlyList<string> Unreadable);
 
-/// <summary>The rules that carry a name (trimmed, without case): how many, and the full details when there is exactly one.</summary>
-public sealed record FirewallRuleDetailsRead(int Matches, FirewallRuleDetails? Details);
+/// <summary>The rules that carry a name (trimmed, without case): how many, and the full details of them (of no more than
+/// <see cref="MaxRulesPerName"/>; a larger group is never acted on).</summary>
+public sealed record FirewallRuleDetailsRead(int Matches, IReadOnlyList<FirewallRuleDetails> Rules)
+{
+    /// <summary>P-105: a name that more rules carry is never offered, removed or restored.</summary>
+    public const int MaxRulesPerName = 32;
+
+    /// <summary>The rule when exactly one carries the name.</summary>
+    public FirewallRuleDetails? Details => Matches == 1 && Rules.Count == 1 ? Rules[0] : null;
+}
 
 public enum FirewallRemoveResult
 {
     Removed,
     NotFound,
 
-    /// <summary>More than one rule carries the name: nothing was removed.</summary>
+    /// <summary>The number of rules of the name is not the expected one: nothing was removed.</summary>
     Ambiguous,
 }
 
@@ -93,26 +101,29 @@ public enum FirewallAddResult
 {
     Created,
 
-    /// <summary>A rule of that name exists (any store, enabled or not): nothing was created.</summary>
+    /// <summary>The number of rules of that name (any store, enabled or not) is not the expected one: nothing was created.</summary>
     AlreadyExists,
 }
 
 /// <summary>
 /// Windows Firewall (COM INetFwPolicy2). A rule that cannot be read is an entry with the error kind; a failure of the
 /// whole pass is an exception (<see cref="SystemIoException"/>). Cancellation throws <see cref="OperationCanceledException"/>.
-/// F-052 adds ONE removal and ONE creation of a rule (never rule groups, profile or general settings).
+/// F-052 adds ONE removal and ONE creation of a rule (never rule groups, profile or general settings). Windows addresses a rule by its
+/// name only, so P-105 removes rules that share a name one call at a time, and only when all of them are ours.
 /// </summary>
 public interface IFirewall
 {
     /// <summary>EVERY rule of the policy, both directions, all profiles, enabled or not, allow and block, in ONE pass, with duplicates.</summary>
     Task<IReadOnlyList<FirewallRuleRead>> GetRulesAsync(CancellationToken ct);
 
-    /// <summary>F-052: the full details of the rule of this name. A name that cannot be read on ANY entry makes uniqueness unprovable: an exception.</summary>
+    /// <summary>F-052: the full details of the rules of this name. A name that cannot be read on ANY entry makes the set unprovable: an exception.</summary>
     Task<FirewallRuleDetailsRead> GetRuleDetailsAsync(string name, CancellationToken ct);
 
-    /// <summary>F-052: removes ONE rule by name, only if exactly one rule carries it. Called by <c>FirewallQuarantine</c> only, after a verified copy.</summary>
-    Task<FirewallRemoveResult> RemoveAsync(string name, CancellationToken ct);
+    /// <summary>F-052: ONE removal by name, only if exactly <paramref name="expectedCount"/> rules carry it (the caller has proved that
+    /// every one of them is ours). Called by <c>FirewallQuarantine</c> only, after a verified copy.</summary>
+    Task<FirewallRemoveResult> RemoveAsync(string name, int expectedCount, CancellationToken ct);
 
-    /// <summary>F-052: creates the rule from the copy as ONE rule (create only, never replaces or merges). Called by <c>FirewallRestore</c> only.</summary>
-    Task<FirewallAddResult> AddAsync(FirewallRuleData data, CancellationToken ct);
+    /// <summary>F-052: creates the rule from the copy as ONE rule (create only, never replaces or merges), only if exactly
+    /// <paramref name="expectedExisting"/> rules carry its name (0 for a free name). Called by <c>FirewallRestore</c> only.</summary>
+    Task<FirewallAddResult> AddAsync(FirewallRuleData data, int expectedExisting, CancellationToken ct);
 }

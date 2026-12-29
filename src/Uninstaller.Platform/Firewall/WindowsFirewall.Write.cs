@@ -6,8 +6,8 @@ namespace Uninstaller.Platform.Firewall;
 /// <summary>
 /// F-052: the details of ONE rule, the removal of ONE rule and the creation of ONE rule. Nothing else is ever changed: no rule groups
 /// (<c>EnableRuleGroup</c>), no profile or general settings (<c>RestoreLocalFirewallDefaults</c> and the like), no existing rule.
-/// Every operation first walks ALL names (also policy, disabled and foreign rules): a name that cannot be read makes uniqueness
-/// unprovable — an exception, nothing is changed. Not run in the sandbox (S-17); the semantics of Remove/Add with a duplicate name are
+/// Every operation first walks ALL names (also policy, disabled and foreign rules): a name that cannot be read makes the number of
+/// rules of a name unprovable — an exception, nothing is changed. Not run in the sandbox (S-17); what Remove/Add do with a repeated name is
 /// checked by hand in a virtual machine.
 /// </summary>
 internal sealed partial class WindowsFirewall
@@ -22,16 +22,18 @@ internal sealed partial class WindowsFirewall
         return Task.Run(() => ReadDetails(registry, name, ct), ct);
     }
 
-    public Task<FirewallRemoveResult> RemoveAsync(string name, CancellationToken ct)
+    public Task<FirewallRemoveResult> RemoveAsync(string name, int expectedCount, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return Task.Run(() => RemoveRule(name, ct), ct);
+        ArgumentOutOfRangeException.ThrowIfLessThan(expectedCount, 1);
+        return Task.Run(() => RemoveRule(name, expectedCount, ct), ct);
     }
 
-    public Task<FirewallAddResult> AddAsync(FirewallRuleData data, CancellationToken ct)
+    public Task<FirewallAddResult> AddAsync(FirewallRuleData data, int expectedExisting, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(data);
-        return Task.Run(() => AddRule(data, ct), ct);
+        ArgumentOutOfRangeException.ThrowIfNegative(expectedExisting);
+        return Task.Run(() => AddRule(data, expectedExisting, ct), ct);
     }
 
     // The same comparison as FirewallLocations.SameName in Core (internal there): trimmed, without case. Keep them equal.
@@ -73,15 +75,15 @@ internal sealed partial class WindowsFirewall
         {
             rules = OpenRules(out policyObject);
             var matches = 0;
-            FirewallRuleDetails? found = null;
+            var found = new List<FirewallRuleDetails>();
             foreach (object rule in rules)
             {
                 try
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (SameName(NameOf(rule), name) && ++matches == 1)
+                    if (SameName(NameOf(rule), name) && ++matches <= FirewallRuleDetailsRead.MaxRulesPerName)
                     {
-                        found = ReadRule(rule, local, policy);
+                        found.Add(ReadRule(rule, local, policy));
                     }
                 }
                 finally
@@ -90,7 +92,7 @@ internal sealed partial class WindowsFirewall
                 }
             }
 
-            return new FirewallRuleDetailsRead(matches, matches == 1 ? found : null);
+            return new FirewallRuleDetailsRead(matches, found);
         }
         catch (Exception e) when (IsComFailure(e))
         {
@@ -165,7 +167,7 @@ internal sealed partial class WindowsFirewall
         return new FirewallRuleDetails(DefinitionOf(comRule, name, direction, enabled, action, profiles, package, local, policy), data, bad);
     }
 
-    private static FirewallRemoveResult RemoveRule(string name, CancellationToken ct)
+    private static FirewallRemoveResult RemoveRule(string name, int expectedCount, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         dynamic? policyObject = null;
@@ -198,9 +200,9 @@ internal sealed partial class WindowsFirewall
                 return FirewallRemoveResult.NotFound;
             }
 
-            if (matches > 1)
+            if (matches != expectedCount)
             {
-                return FirewallRemoveResult.Ambiguous; // Remove(name) would not know which one: nothing is removed
+                return FirewallRemoveResult.Ambiguous; // Remove(name) does not say which one: only a set the caller has proved
             }
 
             ct.ThrowIfCancellationRequested();
@@ -218,7 +220,7 @@ internal sealed partial class WindowsFirewall
         }
     }
 
-    private static FirewallAddResult AddRule(FirewallRuleData data, CancellationToken ct)
+    private static FirewallAddResult AddRule(FirewallRuleData data, int expectedExisting, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         dynamic? policyObject = null;
@@ -227,6 +229,7 @@ internal sealed partial class WindowsFirewall
         try
         {
             rules = OpenRules(out policyObject);
+            var existing = 0;
             foreach (object rule in rules)
             {
                 try
@@ -234,13 +237,18 @@ internal sealed partial class WindowsFirewall
                     ct.ThrowIfCancellationRequested();
                     if (SameName(NameOf(rule), data.Name))
                     {
-                        return FirewallAddResult.AlreadyExists;
+                        existing++;
                     }
                 }
                 finally
                 {
                     Release(rule);
                 }
+            }
+
+            if (existing != expectedExisting)
+            {
+                return FirewallAddResult.AlreadyExists;
             }
 
             var type = Type.GetTypeFromProgID(RuleProgId) ?? throw NativeErrorMapper.Create(IoErrorKind.NotFound, RuleProgId, "A firewall rule cannot be created.");

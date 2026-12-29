@@ -8,9 +8,9 @@ using Uninstaller.Core.Scanning;
 namespace Uninstaller.Core.Removal;
 
 /// <summary>
-/// F-052: removal and restore of a firewall rule. Removal: the ownership checks run on every fresh pass over ALL rules (S-03, S-05, S-06,
+/// F-052: removal and restore of the firewall rules of one name. Removal: the ownership checks run on every fresh pass over ALL rules (S-03, S-05, S-06,
 /// S-14, through <see cref="FirewallLocations.Check"/> on the index of the run — the only line of S-14 for rules, the guard does not look
-/// at the exe); the quarantine copies the whole rule, then removes ONLY that rule. Restore (F-040, order 40): see <see cref="FirewallRestore"/>.
+/// at the exe); the quarantine copies every rule of the name, then removes ONLY those rules. Restore (F-040, order 40): see <see cref="FirewallRestore"/>.
 /// </summary>
 public sealed class FirewallRemovalHandler(
     IFirewall firewall, IFileSystem files, ISystemEnvironment environment, PathNormalizer normalizer,

@@ -15,7 +15,7 @@ public static class EvidenceDataKeys
     public const string ReferencedPaths = "paths";
 
     /// <summary>F-031: how the referenced path is read on re-check. Absent — from the value data (F-030); <see cref="BindingName"/> —
-    /// from the value NAME (SharedDLLs, MuiCache); <see cref="BindingAll"/> — a list in the data, EVERY directory must match (App Paths).</summary>
+    /// from the value NAME (SharedDLLs, MuiCache, Compatibility Assistant); <see cref="BindingAll"/> — a list in the data, EVERY directory must match (App Paths).</summary>
     public const string Binding = "binding";
 
     /// <summary>F-035 FR-6: the normalized target path stored in the shortcut when it was found; compared with a fresh read.</summary>
@@ -63,6 +63,13 @@ public static class EvidenceDataKeys
 
     /// <summary>F-052 AC-2: the enabled state of the rule at the search ("Enabled" / "Disabled").</summary>
     public const string FirewallEnabled = "firewallEnabled";
+
+    /// <summary>P-105: several rules share the name: every one of them (application, direction, action, profiles, state), as written by
+    /// <c>FirewallLocations</c>. Absent for a single rule.</summary>
+    public const string FirewallRules = "firewallRules";
+
+    /// <summary>P-105: how many rules share the name (shown to the user). Absent for a single rule.</summary>
+    public const string FirewallRuleCount = "firewallRuleCount";
 
     /// <summary>F-071 FR-7: "1" when the saves lie inside a OneDrive folder (deleting them is synchronized to the cloud).</summary>
     public const string OneDrive = "oneDrive";

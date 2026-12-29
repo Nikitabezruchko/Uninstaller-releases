@@ -9,7 +9,7 @@ using Uninstaller.Testing;
 
 namespace Uninstaller.Core.Tests.Scanning.Providers;
 
-/// <summary>F-031 through the scanner on fakes (S-17): App Paths, SharedDLLs and MuiCache values. "Foo" of the spec is "Zorbix".</summary>
+/// <summary>F-031 through the scanner on fakes (S-17): App Paths, SharedDLLs, MuiCache and Compatibility Assistant values. "Foo" of the spec is "Zorbix".</summary>
 public sealed class SharedRegistryValueProviderTests
 {
     private const RegistryHive Cu = RegistryHive.CurrentUser;
@@ -61,6 +61,30 @@ public sealed class SharedRegistryValueProviderTests
             $@"{Lm}\{AppPaths}\zorbix.exe|",
             $@"{Cu}\{Mui}|{Exe}.FriendlyAppName"),
             Values(result));
+        Assert.All(result.Findings, f => Assert.Equal(Confidence.High, f.Confidence));
+    }
+
+    [Fact]
+    public async Task P106_CompatibilityStore_OnlyOwnExeAndExeInsideTheRoot_HkcuOnly()
+    {
+        const string store = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store";
+        using var world = NewWorld();
+        world.Anchors.Files.AddFile(Root + @"\bin\helper.exe");
+        var registry = world.Anchors.System.Registry;
+        foreach (var name in new[]
+        {
+            Exe, Root + @"\bin\helper.exe", Root + @"2\zorbix.exe", @"C:\Program Files\Other\zorbix.exe", Root + @"\notes.txt",
+            "SIGN.MEDIA=1A2B zorbix.exe", @"%ProgramFiles%\Zorbix\zorbix.exe",
+        })
+        {
+            registry.AddValue(Cu, V64, store, name, RegistryValue.Binary([1, 2]));
+        }
+
+        registry.AddValue(Cu, V64, store + @"\Sub", Exe, RegistryValue.Binary([1])).AddValue(Lm, V64, store, Exe, RegistryValue.Binary([1]));
+
+        var result = await world.ScanAsync(await world.CaptureAsync("z"), Provider(world));
+
+        Assert.Equal(Expect($@"{Cu}\{store}|{Exe}", $@"{Cu}\{store}|{Root}\bin\helper.exe"), Values(result));
         Assert.All(result.Findings, f => Assert.Equal(Confidence.High, f.Confidence));
     }
 

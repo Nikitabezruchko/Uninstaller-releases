@@ -105,7 +105,7 @@ internal static class UnityAppInfo
         }
     }
 
-    private static string AsOnDisk(string name) =>
+    internal static string AsOnDisk(string name) =>
         string.Concat(name.Select(c => Forbidden.Contains(c) || char.IsControl(c) ? '_' : c)).Trim().TrimEnd('.', ' ');
 
     private static bool IsPlainName(string name) =>

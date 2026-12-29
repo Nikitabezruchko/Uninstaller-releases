@@ -90,6 +90,37 @@ public sealed class FirewallLeftoverProviderTests
     }
 
     [Fact]
+    public async Task P105_SeveralRulesOfOneName_OneFindingWithTheWholeSet_OnlyWhenEveryOnePasses()
+    {
+        using var world = NewWorld();
+        world.Anchors.Files.AddFile(Root + @"\helper.exe").AddFile(@"C:\Other\other.exe");
+        var firewall = new FakeFirewall()
+            .Add("Frost", Exe).Add("Frost", Exe).Add("Frost", Root + @"\helper.exe", FirewallDirection.Out) // TCP, UDP, another own file
+            .Add("Mixed", Exe).Add("Mixed", @"C:\Other\other.exe")
+            .Add("Cased", Exe).Add("CASED", Exe);
+        for (var i = 0; i <= FirewallRuleDetailsRead.MaxRulesPerName; i++)
+        {
+            firewall.Add("Flood", Exe);
+        }
+
+        var targets = await world.CaptureAsync("z");
+        var result = await world.ScanAsync(targets, Provider(world, firewall));
+
+        var finding = Assert.Single(ScanWorld.All(result));
+        Assert.Equal("Frost", ((FirewallRuleTarget)finding.Target).RuleId);
+        Assert.Equal("3", Assert.Single(finding.Evidence).Data[EvidenceDataKeys.FirewallRuleCount]);
+
+        async Task<bool> Check() => await Reconfirm.RunAsync(firewall, world.Anchors.System.FileSystem, world.Anchors.System.Environment,
+            world.Anchors.Normalizer, await world.Anchors.IndexAsync(targets), finding, new ListLogger<FirewallLeftoverProvider>(), CancellationToken.None);
+
+        Assert.True(await Check());
+        firewall.Add("Frost", Exe);
+        Assert.False(await Check()); // one rule more than was found
+        firewall.Remove("Frost").Add("Frost", Exe);
+        Assert.False(await Check()); // fewer
+    }
+
+    [Fact]
     public async Task R14_NamesDifferingOnlyBySpaces_AreOneAddress_ServiceWithOwnPathAndSystemVariableAreOffered()
     {
         using var world = NewWorld();
