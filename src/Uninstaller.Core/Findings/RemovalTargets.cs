@@ -93,8 +93,8 @@ public sealed class RemovalTargets
     }
 
     /// <summary>F-057: the same captured anchors, the primary marked as removed after a refused uninstaller.</summary>
-    internal RemovalTargets AfterRefusal(string? chromiumFolder) =>
-        new(Primary.Anchors.AfterRefusal(chromiumFolder), Additional.Select(t => t.Anchors));
+    internal RemovalTargets WithUnusableUninstaller(string? chromiumFolder) =>
+        new(Primary.Anchors.WithUnusableUninstaller(chromiumFolder), Additional.Select(t => t.Anchors));
 
     /// <summary>Targets with <see cref="ProgramAnchors.Minimal"/> anchors (model tests, callers without anchors).</summary>
     /// <exception cref="ArgumentNullException">A null argument or a null additional id.</exception>

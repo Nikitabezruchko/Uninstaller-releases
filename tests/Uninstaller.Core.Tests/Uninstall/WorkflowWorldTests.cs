@@ -1223,7 +1223,8 @@ public sealed partial class WorkflowWorldTests
                 [extra, new FileLeftoverProvider(Env, Fs, Registry, Normalizer, new ListLogger<FileLeftoverProvider>()),
                  new RegistryLeftoverProvider(Registry, Fs, Env, Normalizer, paths, new ListLogger<RegistryLeftoverProvider>()),
                  new ServiceLeftoverProvider(Services, Fs, Env, Normalizer, new ListLogger<ServiceLeftoverProvider>()),
-                 new TaskLeftoverProvider(Tasks, Fs, Env, Normalizer, new ListLogger<TaskLeftoverProvider>())],
+                 new TaskLeftoverProvider(Tasks, Fs, Env, Normalizer, new ListLogger<TaskLeftoverProvider>()),
+                 new ShortcutLeftoverProvider(Env, Fs, Normalizer, new ListLogger<ShortcutLeftoverProvider>())],
                 guard, Q.Settings, new FolderConsolidator(Fs, Registry, Env, Normalizer, paths, new ListLogger<FolderConsolidator>()),
                 new ScanOptions(2), Q.Clock, new ListLogger<LeftoverScanner>());
             var executor = new RemovalExecutor(Fs, Registry, Env, Normalizer, guard, Q.CreateStore(), Journal,

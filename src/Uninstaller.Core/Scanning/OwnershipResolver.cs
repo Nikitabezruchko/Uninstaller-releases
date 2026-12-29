@@ -24,16 +24,21 @@ internal sealed class OwnershipResolver
     private readonly Dictionary<string, List<Subject>> _tokens = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<(Subject Subject, EvidenceKind Kind)>> _codes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<NormalizedPath, List<Subject>> _executables = [];
+    private readonly Lazy<ImmutableArray<NormalizedPath>> _exclusiveFolders;
 
     public OwnershipResolver(ForeignInstallIndex index, IReadOnlyCollection<RemovalTarget> excludedTargets)
     {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(excludedTargets);
         _index = index;
+        _exclusiveFolders = new(() => [.. OwnInstallFolders.Exclusive(index).Where(folder => !IsNamedAfterAnother(folder))]);
         var order = 0;
         foreach (var program in index.Foreign)
         {
-            var subject = new Subject(order++, program.Id, program.DisplayName, program.Name);
+            var subject = new Subject(order++, program.Id, program.DisplayName, program.Name)
+            {
+                IsUnplacedNamesake = OwnInstallFolders.IsUnplacedNamesake(index, program),
+            };
             _foreign[program] = subject;
             Register(subject, program.ProductCodes, program.PackageFamilyNames, program.Executables);
         }
@@ -99,6 +104,11 @@ internal sealed class OwnershipResolver
             Add(found, subject, new Evidence(assessment.EvidenceKind, assessment.Confidence, subject.Id, source, [data]));
         }
 
+        if (found.Count > 0 && _index.Targets.Primary.Anchors.IsUninstallerUnusable)
+        {
+            ForgetNamesakes(target, referencedPaths, found);
+        }
+
         // S-06: a game removed by its launcher has the launcher's word in its name ("zorbix-steam-edition"). A folder that carries
         // the whole name of the game is not taken away by that one word alone, provided the name has a word of the game itself
         // besides it; any other word, path, exe or code still conflicts.
@@ -118,14 +128,13 @@ internal sealed class OwnershipResolver
 
         // S-06, F-057 FR-13: after a refused uninstaller a likeness of the name alone (a Store package "Microsoft Edge") does not
         // take the program's OWN Uninstall key away. A path, a reference to an exe or a product code still does.
-        var ownKey = target is RegistryKeyTarget uninstall && _index.Targets.Primary.Anchors is { IsAfterRefusal: true } refused
+        var ownKey = target is RegistryKeyTarget uninstall && _index.Targets.Primary.Anchors is { IsUninstallerUnusable: true } refused
             && refused.OwnUninstallKeys.Contains(uninstall.Key);
 
         var conflicts = new List<(Subject Subject, List<Evidence> Evidence)>();
         foreach (var (subject, evidence) in found)
         {
-            if (ownKey && evidence.All(e => e.Kind is EvidenceKind.ExactProgramName or EvidenceKind.ExactPublisherName
-                or EvidenceKind.CommonPublisherName or EvidenceKind.NameToken))
+            if (ownKey && evidence.All(IsByName))
             {
                 continue;
             }
@@ -143,6 +152,89 @@ internal sealed class OwnershipResolver
         }
 
         return [.. conflicts.OrderBy(c => c.Subject.Order).Select(c => new ConflictingProgram(c.Subject.Id, c.Subject.DisplayName, c.Evidence))];
+    }
+
+    private static bool IsByName(Evidence evidence) => evidence.Kind is EvidenceKind.ExactProgramName or EvidenceKind.ExactPublisherName
+        or EvidenceKind.CommonPublisherName or EvidenceKind.NameToken;
+
+    /// <summary>
+    /// S-06 (P-110), F-057 FR-15 and FR-16, only with a refused or missing uninstaller. Drops the programs which claim a FILE by its
+    /// name alone: any of them for a file inside an own install folder; the namesake of the removed program for its shortcut, named in
+    /// full after it, to an exe inside such a folder. Folders are never relaxed, and neither is anything inside a folder that conflicts.
+    /// A program of the same full name whose folder is unknown is never dropped: the record of the target may be stale and that
+    /// program may live in its folder.
+    /// </summary>
+    private void ForgetNamesakes(FindingTarget target, IReadOnlyList<NormalizedPath> referencedPaths, Dictionary<Subject, List<Evidence>> found)
+    {
+        if (target is not FileSystemTarget { IsDirectory: false } file)
+        {
+            return;
+        }
+
+        var byName = found.Where(p => !p.Key.IsUnplacedNamesake && p.Value.All(IsByName)).Select(p => p.Key).ToList();
+        if (byName.Count == 0)
+        {
+            return;
+        }
+
+        if (!IsInExclusiveFolder(file.Path))
+        {
+            const string link = ".lnk";
+            var own = NameWords.Compact(_index.Targets.Primary.Anchors.DisplayName);
+            if (!file.Path.Name.EndsWith(link, StringComparison.OrdinalIgnoreCase)
+                || !NameWords.Compact(file.Path.Name[..^link.Length]).Equals(own, StringComparison.OrdinalIgnoreCase)
+                || referencedPaths is not [var exe] || !exe.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                || !IsInExclusiveFolder(exe))
+            {
+                return;
+            }
+
+            byName.RemoveAll(s => !NameWords.Compact(s.DisplayName).Equals(own, StringComparison.OrdinalIgnoreCase));
+        }
+
+        foreach (var subject in byName)
+        {
+            found.Remove(subject);
+        }
+    }
+
+    /// <summary>The folder or a folder above it carries the exact name of another program: it may be that program's, so nothing is
+    /// relaxed inside (a word of a name or a publisher does not count).</summary>
+    private bool IsNamedAfterAnother(NormalizedPath? folder)
+    {
+        for (; folder is { IsVolumeRoot: false }; folder = folder.Parent)
+        {
+            if (FindConflicts(new FileSystemTarget(folder, IsDirectory: true), Confidence.High, [])
+                .Any(c => c.Evidence.Any(e => e.Kind == EvidenceKind.ExactProgramName)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsInExclusiveFolder(NormalizedPath path)
+    {
+        foreach (var root in _exclusiveFolders.Value)
+        {
+            if (!path.IsDescendantOf(root))
+            {
+                continue;
+            }
+
+            for (var folder = path.Parent; folder is not null && folder.IsDescendantOf(root); folder = folder.Parent)
+            {
+                if (!FindConflicts(new FileSystemTarget(folder, IsDirectory: true), Confidence.High, []).IsEmpty)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     private const string DesktopWord = "desktop";
@@ -361,5 +453,8 @@ internal sealed class OwnershipResolver
         public string DisplayName { get; } = displayName;
 
         public NameProfile Name { get; } = name;
+
+        /// <summary>F-057 FR-16: the full name of the removed program and no known install folder.</summary>
+        public bool IsUnplacedNamesake { get; init; }
     }
 }

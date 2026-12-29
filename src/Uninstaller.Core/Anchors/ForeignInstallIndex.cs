@@ -54,6 +54,10 @@ public sealed class IndexedProgram
 
     public NameProfile Name { get; }
 
+    /// <summary>A launcher or a library of its games (not of a package manager, F-091): a program may lie inside its folder and still
+    /// have the folder to itself (F-057 FR-8). False when unknown.</summary>
+    internal bool HoldsGames { get; init; }
+
     public override string ToString() => Target is null ? $"{Id} ({DisplayName}, foreign)" : $"{Id} ({DisplayName}, target)";
 }
 

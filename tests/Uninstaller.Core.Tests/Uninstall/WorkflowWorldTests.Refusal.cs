@@ -390,6 +390,41 @@ public sealed partial class WorkflowWorldTests
         Assert.True(summary.Refusal!.FilesRemoved);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AC17_UnplacedNamesakeAtScanOrRecheck_LeavesTheWholeFolderForReview(bool late)
+    {
+        const string home = @"C:\Program Files\ZphApp";
+        const string product = "{11111111-2222-3333-4444-555555555555}";
+        AddCrashing(home);
+        _w.Fs.AddFile(home + @"\lib.dll");
+        void AddNamesake() => UninstallKeyBuilder.Machine64(_w.Registry, product)
+            .Program("Zephyr", "MsiExec.exe /X" + product).Number("WindowsInstaller", 1);
+
+        if (late)
+        {
+            _w.OnScan = AddNamesake;
+        }
+        else
+        {
+            AddNamesake();
+        }
+
+        var snapshot = await LoadAsync();
+        var old = snapshot.Programs.Single(p => p.DisplayName == "Zephyr" && p.Data.InstallLocation is not null);
+        var session = _w.Workflow.TryStart(new UninstallRequest(old, snapshot, _w.Interaction, _w.Events))!;
+        var result = await session.RunUntilScanAsync(Ct);
+
+        Assert.Empty(_w.Q.MutationsUnder(home));
+        Assert.True(_w.Fs.Exists(home + @"\lib.dll"));
+        Assert.Contains(Listed(result), f => f.Target is FileSystemTarget file && file.Path.Value == home);
+        var refusal = (await session.DeclineAsync())!.Refusal!;
+        Assert.Null(refusal.Removal);
+        Assert.True(refusal.NothingRemovable);
+        Assert.Equal("Zephyr", refusal.HeldBy);
+    }
+
     private const int Crash = unchecked((int)0xC0000005);
 
     private const string Zephyr = @"C:\Program Files\Zephyr";

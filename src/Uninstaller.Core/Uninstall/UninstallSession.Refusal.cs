@@ -93,7 +93,7 @@ public sealed partial class UninstallSession
             }
 
             code = "IndexBuildFailed";
-            var marked = _targets!.AfterRefusal(UninstallRefusal.ChromiumFolder(result.Executable!));
+            var marked = _targets!.WithUnusableUninstaller(UninstallRefusal.ChromiumFolder(result.Executable!));
             index = await _workflow.Anchors.BuildIndexAsync(fresh, marked, abort).ConfigureAwait(false);
             if (!IsOwnUninstaller(index, result))
             {
@@ -102,7 +102,7 @@ public sealed partial class UninstallSession
                 return (false, null);
             }
 
-            _knownFolders = [.. InstallFolders(marked.Primary.Anchors).Select(p => p.Value).Where(Exists)];
+            _knownFolders = [.. OwnInstallFolders.Of(marked.Primary.Anchors).Select(p => p.Value).Where(Exists)];
             _targets = marked;
         }
         catch (OperationCanceledException) when (abort.IsCancellationRequested)
@@ -165,35 +165,12 @@ public sealed partial class UninstallSession
         var own = index.Targets.Primary.Anchors.OwnRoots
             .Where(r => r.Source == AnchorRootSource.InstallLocation && executable.IsDescendantOf(r.Path))
             .Select(r => r.Path.Segments.Count).DefaultIfEmpty(0).Max();
-        return !RootsAround(index, executable).Any(o => o.HasForeign && o.Root!.Segments.Count >= own);
+        return !OwnInstallFolders.RootsAround(index, executable).Any(o => o.HasForeign && o.Root!.Segments.Count >= own);
     }
-
-    /// <summary>Every root that contains the path (or is it), the deepest first.</summary>
-    private static IEnumerable<PathOwners> RootsAround(ForeignInstallIndex index, NormalizedPath? path)
-    {
-        while (path is not null)
-        {
-            var owners = index.GetOwners(path);
-            if (owners.Root is not { } root)
-            {
-                yield break;
-            }
-
-            yield return owners;
-            path = root.Parent;
-        }
-    }
-
-    /// <summary>FR-8: other programs whose folder is above the folder of the program. The roots of launchers and of their libraries
-    /// do not count: a game with an uninstaller of its own lies in one. The folders of a package manager (F-091) do count.</summary>
-    private static IEnumerable<IndexedProgram> ForeignAbove(ForeignInstallIndex index, CatalogSnapshot snapshot, NormalizedPath folder) =>
-        RootsAround(index, folder.Parent).SelectMany(o => o.Programs).Where(p => p.Target is null
-            && !(snapshot.Find(p.Id) is { } program && (program.IsLauncher || (program.Data.LauncherRole == LauncherRole.RootsHolder
-                && program.Data.LauncherId is not (ScoopTool.ToolId or ChocolateyTool.ToolId)))));
 
     /// <summary>FR-8..FR-10: the removal without a selection, then the list without what it took.</summary>
     private async Task<(WorkflowScan? List, UninstallSummary? Ended)> RemoveRefusedAsync(WorkflowScan scan, ForeignInstallIndex index,
-        CatalogSnapshot snapshot, CancellationToken abort)
+        CancellationToken abort)
     {
         if (StopAsked)
         {
@@ -206,22 +183,24 @@ public sealed partial class UninstallSession
         _saves = [.. scan.All.Where(f => f.Group == FindingGroup.Saves).Select(f => f.Target).OfType<FileSystemTarget>().Select(t => t.Path.Value)];
 
         ImmutableArray<Finding> taken = [];
+        CancellationToken? removing = null; // the step stays running until the list is ready: "stop" reaches the recount too
         _searchIncomplete = scan.Result.Status != ScanStatus.Completed;
-        if (AutoSelection(scan, index, snapshot).IsEmpty)
+        if (AutoSelection(scan, index).IsEmpty)
         {
             _nothingRemovable = true;
-            _heldBy = HolderOfFolder(scan, index, snapshot);
+            _heldBy = HolderOfFolder(scan, index);
             ReleaseStop();
         }
         else
         {
             var ct = BeginStep(_removal, abort); // cancelled from the start when "stop" came just now
+            removing = ct;
             ReleaseStop();
             Emit(new AutoRemovalStarted(_refused!.ExitCode));
-            var (summary, ended) = await ExecutePlanAsync((fresh, current) =>
+            var (summary, ended) = await ExecutePlanAsync((_, current) =>
             {
-                taken = AutoSelection(scan, current, fresh);
-                _heldBy = taken.IsEmpty ? HolderOfFolder(scan, current, fresh) : null; // something foreign came into the folder
+                taken = AutoSelection(scan, current);
+                _heldBy = taken.IsEmpty ? HolderOfFolder(scan, current) : null; // something foreign came into the folder
                 return taken;
             }, ct).ConfigureAwait(false);
             if (ended is not null)
@@ -242,29 +221,47 @@ public sealed partial class UninstallSession
             {
                 return (null, await FinishAsync(WorkflowEnd.Failed, _removal, StepState.Failed, failure).ConfigureAwait(false));
             }
-
-            EndStep(_removal, StepState.Pending); // the list may start it again
         }
 
         var removed = new HashSet<Finding>(taken, ReferenceEqualityComparer.Instance);
         var filesGone = FilesGone();
         ImmutableArray<Finding> findings = [.. scan.Result.Findings.SelectMany(f => Remaining(f, removed, filesGone))];
+        ImmutableArray<NormalizedPath> roots = [.. taken.Select(f => f.Target).OfType<FileSystemTarget>().Where(t => t.IsDirectory).Select(t => t.Path)];
+        if (removing is { } stop)
+        {
+            try
+            {
+                if (!roots.IsEmpty)
+                {
+                    findings = await Task.Run(() => (ImmutableArray<Finding>)[.. findings.Select(f => Resized(f, roots, stop))], stop)
+                        .ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                // The files are gone by now: the list of what is left is not lost, only its sizes stay as found.
+            }
+
+            EndStep(_removal, StepState.Pending); // the list may start it again
+        }
+
         return (new WorkflowScan(scan.Result with { Findings = findings, Summary = FindingAssembler.Summarize(findings) }), null);
     }
 
     /// <summary>FR-8: the install folders which may go without a selection, with what the search ticked inside them (saves never).</summary>
-    private ImmutableArray<Finding> AutoSelection(WorkflowScan scan, ForeignInstallIndex index, CatalogSnapshot snapshot)
+    private ImmutableArray<Finding> AutoSelection(WorkflowScan scan, ForeignInstallIndex index)
     {
         // An incomplete search may have missed the saves inside the folder.
-        if (scan.Result.Status != ScanStatus.Completed)
+        if (scan.Result.Status != ScanStatus.Completed || index.Foreign.Any(p => OwnInstallFolders.IsUnplacedNamesake(index, p)))
         {
             return [];
         }
 
         var primary = index.Targets.Primary;
         var trusted = index.GetTargetRoots(primary).Where(r => r.Trust == RootTrust.Full).Select(r => r.Root.Path).ToHashSet();
-        var folders = InstallFolders(primary.Anchors)
-            .Where(p => trusted.Contains(p) && ForeignAt(index, p).Count == 0 && !ForeignAbove(index, snapshot, p).Any()).ToHashSet();
+        var folders = OwnInstallFolders.Of(primary.Anchors)
+            .Where(p => trusted.Contains(p) && OwnInstallFolders.ForeignAt(index, p).Count == 0 && !OwnInstallFolders.ForeignAbove(index, p).Any())
+            .ToHashSet();
         var roots = scan.All.Where(f => ReferenceEquals(f.Owner, primary)
             && f is { Target: FileSystemTarget { IsDirectory: true }, Group: FindingGroup.Files, Confidence: Confidence.High, IsSelectable: true }
             && f.Contents is { Mode: not ContentMode.IfEmpty } // no contents: a link, only the link itself would go
@@ -281,24 +278,12 @@ public sealed partial class UninstallSession
         return [.. roots.Concat(inside).Distinct()];
     }
 
-    /// <summary>The InstallLocation folders of the program itself (the components of MSI are among them); without any install root — the
-    /// folders of its exe. Never a folder of a related record.</summary>
-    private static IEnumerable<NormalizedPath> InstallFolders(ProgramAnchors anchors)
-    {
-        var source = anchors.Roots.Any(AnchorService.IsInstallRoot) ? AnchorRootSource.InstallLocation : AnchorRootSource.ExecutableFolder;
-        return anchors.OwnRoots.Where(r => r.Source == source).Select(r => r.Path);
-    }
-
-    /// <summary>Foreign programs with a root inside the folder, or among its deepest owners. A root above the folder of the program is
-    /// not among them.</summary>
-    private static List<IndexedProgram> ForeignAt(ForeignInstallIndex index, NormalizedPath folder) =>
-        [.. index.GetProgramsWithRootsBelow(folder).Concat(index.GetOwners(folder).Programs).Where(p => p.Target is null)];
-
     /// <summary>FR-9: who holds the folder, for the summary.</summary>
-    private static string? HolderOfFolder(WorkflowScan scan, ForeignInstallIndex index, CatalogSnapshot snapshot)
+    private static string? HolderOfFolder(WorkflowScan scan, ForeignInstallIndex index)
     {
-        var folders = InstallFolders(index.Targets.Primary.Anchors).ToHashSet();
-        var names = folders.SelectMany(p => ForeignAt(index, p).Concat(ForeignAbove(index, snapshot, p))).Select(p => p.DisplayName)
+        var folders = OwnInstallFolders.Of(index.Targets.Primary.Anchors).ToHashSet();
+        var names = folders.SelectMany(p => OwnInstallFolders.ForeignAt(index, p).Concat(OwnInstallFolders.ForeignAbove(index, p))).Select(p => p.DisplayName)
+            .Concat(index.Foreign.Where(p => OwnInstallFolders.IsUnplacedNamesake(index, p)).Select(p => p.DisplayName))
             .Concat(scan.All.Where(f => f.Target is FileSystemTarget file && folders.Contains(file.Path))
                 .SelectMany(f => f.SkipReason?.Programs ?? []).Where(p => !FindingAssembler.IsByWordOnly(p)).Select(p => p.DisplayName))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -324,6 +309,39 @@ public sealed partial class UninstallSession
         }
 
         return [result];
+    }
+
+    /// <summary>FR-18: a folder of the list which the removal without a selection touched shows what is on disk now, without what
+    /// stays out of it; unknown when that cannot be read.</summary>
+    private Finding Resized(Finding finding, ImmutableArray<NormalizedPath> taken, CancellationToken ct)
+    {
+        ImmutableArray<Finding> children = [.. finding.Children.Select(c => Resized(c, taken, ct))];
+        var result = children.Zip(finding.Children).All(p => ReferenceEquals(p.First, p.Second)) ? finding : finding.WithChildren(children);
+        if (result.Target is not FileSystemTarget { IsDirectory: true } folder || result.SizeBytes is null
+            || !taken.Any(t => folder.Path.IsSameOrDescendantOf(t) || t.IsDescendantOf(folder.Path)))
+        {
+            return result;
+        }
+
+        var excluded = (result.Contents?.Excluded ?? []).Select(e => e.Target).OfType<FileSystemTarget>()
+            .Select(t => t.Path.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            return result.WithSize(SizeOf(folder.Path.Value));
+        }
+        catch (SystemIoException ex)
+        {
+            _log.LogInformation(ex, "Uninstall workflow {Id}: the size of {Path} cannot be read.", Id, folder.Path);
+            return result.WithSize(null);
+        }
+
+        long SizeOf(string directory)
+        {
+            ct.ThrowIfCancellationRequested();
+            return _workflow.Files!.GetEntry(directory) is null ? 0 : _workflow.Files.EnumerateDirectory(directory)
+                .Where(child => !excluded.Contains(child.Path))
+                .Sum(child => child.IsReparsePoint ? 0 : child.IsDirectory ? SizeOf(child.Path) : child.Length);
+        }
     }
 
     private bool IsRecord(FindingTarget target)

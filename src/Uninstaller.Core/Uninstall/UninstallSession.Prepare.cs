@@ -169,7 +169,8 @@ public sealed partial class UninstallSession
             code = "CatalogRefreshFailed";
             var fresh = await _workflow.Catalog.RefreshAsync(ct).ConfigureAwait(false);
             code = "PrepareFailed";
-            if ((await guard.AssessAsync(Program, fresh, ct).ConfigureAwait(false)).Refusal is { } refusal)
+            var assessment = await guard.AssessAsync(Program, fresh, ct).ConfigureAwait(false);
+            if (assessment.Refusal is { } refusal)
             {
                 return await RefusedAsync(refusal).ConfigureAwait(false);
             }
@@ -182,6 +183,12 @@ public sealed partial class UninstallSession
             {
                 // Nothing to search by: a name alone is never enough to decide what belongs to the program.
                 return await RefusedAsync(ForcedRefusal.NotIdentifiable).ConfigureAwait(false);
+            }
+
+            // F-057 FR-17: the uninstaller is certainly gone - the narrow rules of a refusal act, for the list only.
+            if (assessment.UninstallerMissing && UninstallRefusal.Covers(Program))
+            {
+                targets = targets.WithUnusableUninstaller(RecordedChromiumFolder(anchors));
             }
 
             code = "IndexBuildFailed";
@@ -202,6 +209,26 @@ public sealed partial class UninstallSession
 
         EndStep(_prepare, StepState.Done);
         return null;
+    }
+
+    /// <summary>F-057 FR-12, FR-17: the folder of the Chromium uninstaller named by the recorded command, only when it is the
+    /// InstallLocation of the program.</summary>
+    private string? RecordedChromiumFolder(Anchors.ProgramAnchors anchors)
+    {
+        var command = Program.Data.UninstallString?.Value.Trim();
+        if (string.IsNullOrEmpty(command))
+        {
+            return null;
+        }
+
+        var quoted = command[0] == '"';
+        var end = quoted ? command.IndexOf('"', 1) : command.IndexOf(".exe", StringComparison.OrdinalIgnoreCase) + ".exe".Length;
+        return (quoted ? end > 1 : end >= ".exe".Length)
+            && UninstallRefusal.ChromiumFolder(command[(quoted ? 1 : 0)..end]) is { } folder
+            && anchors.OwnRoots.Any(r => r.Source == Anchors.AnchorRootSource.InstallLocation
+                && r.Path.Value.Equals(folder, StringComparison.OrdinalIgnoreCase))
+            ? folder
+            : null;
     }
 
     /// <summary>FR-2: nothing was changed; the code tells why.</summary>

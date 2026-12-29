@@ -22,7 +22,12 @@ public enum ForcedRefusal
 }
 
 /// <summary><paramref name="NativeAvailable"/>: the program's own uninstaller can be started, so it is not skipped unless it failed to start before (FR-2).</summary>
-public sealed record ForcedAssessment(ForcedRefusal? Refusal, bool NativeAvailable);
+public sealed record ForcedAssessment(ForcedRefusal? Refusal, bool NativeAvailable)
+{
+    /// <summary>FR-17: there is no uninstaller at all - no command or no file. Narrower than "proven absent": one which is there but
+    /// cannot be run by the application does not count.</summary>
+    public bool UninstallerMissing { get; init; }
+}
 
 /// <summary>
 /// F-057 FR-2: compares the program the user chose with the catalog as it is now, and refuses what must never be searched or removed.
@@ -79,7 +84,10 @@ public sealed class ForcedUninstallGuard(IUninstallerCheck check)
                 // F-091: a package is removed only by its manager, whatever the check says.
                 var absent = result.IsProvenAbsent && !program.Data.InstallerType.IsPackage()
                     && !(result.Reason == NativeReason.MissingFile && program.PathState == InstallPathState.NotVerified);
-                return new(result.Found || absent ? null : ForcedRefusal.Unclear, result.Found);
+                return new(result.Found || absent ? null : ForcedRefusal.Unclear, result.Found)
+                {
+                    UninstallerMissing = absent && result.Reason is NativeReason.MissingCommand or NativeReason.MissingFile,
+                };
             }
 
             return result.Reason switch

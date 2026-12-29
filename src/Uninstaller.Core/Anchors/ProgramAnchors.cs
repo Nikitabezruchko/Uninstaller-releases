@@ -110,21 +110,23 @@ public sealed class ProgramAnchors
     /// <summary>The roots of the program itself, without those of its related records and contributors.</summary>
     internal ImmutableArray<AnchorRoot> OwnRoots { get; init; } = [];
 
-    /// <summary>F-057 FR-12, FR-13: the anchors of a run whose uninstaller refused. The two narrow rules of it act only then.</summary>
-    internal bool IsAfterRefusal { get; private init; }
+    /// <summary>F-057 FR-12..FR-17: the anchors of a run whose uninstaller refused or is certainly gone. The narrow rules of it act only
+    /// then; it says nothing about what may be removed without a selection.</summary>
+    internal bool IsUninstallerUnusable { get; private init; }
 
-    /// <summary>F-057 FR-12: the folder of a Chromium uninstaller of the program; set only together with <see cref="IsAfterRefusal"/>.</summary>
+    /// <summary>F-057 FR-12: the folder of a Chromium uninstaller of the program; set only together with
+    /// <see cref="IsUninstallerUnusable"/>.</summary>
     internal string? ChromiumFolder { get; private init; }
 
     /// <summary>The same captured anchors, marked (nothing is read again, ADR-003 p.10).</summary>
-    internal ProgramAnchors AfterRefusal(string? chromiumFolder) =>
+    internal ProgramAnchors WithUnusableUninstaller(string? chromiumFolder) =>
         new(Program, DisplayName, Traits, Roots, Executables, ProductCodes, UpgradeCodes, PackageFamilyNames, UninstallKeys, Name, Extra, RelatedPrograms)
         {
             DedicatedUninstallerFolders = DedicatedUninstallerFolders,
             LauncherWords = LauncherWords,
             OwnUninstallKeys = OwnUninstallKeys,
             OwnRoots = OwnRoots,
-            IsAfterRefusal = true,
+            IsUninstallerUnusable = true,
             ChromiumFolder = chromiumFolder,
         };
 

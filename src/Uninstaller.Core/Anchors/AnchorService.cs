@@ -326,6 +326,8 @@ public sealed class AnchorService(
                 [.. set.PackageFamilyNames],
                 NameProfile.Create(program.DisplayName, publisher, common))
             {
+                HoldsGames = program.IsLauncher || (program.Data.LauncherRole == LauncherRole.RootsHolder
+                    && program.Data.LauncherId is not (Packages.ScoopTool.ToolId or Packages.ChocolateyTool.ToolId)),
                 InstallRoots = [.. set.Roots.Select(r => r.Path).Where(set.InstallRootPaths.Contains)],
                 OwnExecutables = [.. set.Executables.Where(exe => set.BareUninstallers.Contains(exe)
                     || (set.IconExecutables.Contains(exe) && !set.ArgumentExecutables.Contains(exe)))],
@@ -607,7 +609,8 @@ public sealed class AnchorService(
         return IsNamedAfterProgram(anchors, root.Path) ? RootTrust.Full : RootTrust.Reduced;
     }
 
-    /// <summary>F-057 FR-12: "&lt;...&gt;\Application", whose uninstaller lies under its version folder; only after a refusal.</summary>
+    /// <summary>F-057 FR-12: "&lt;...&gt;\Application", whose uninstaller lies under its version folder; only after a refusal or
+    /// when the uninstaller is certainly gone (FR-17).</summary>
     internal static bool IsChromiumFolder(ProgramAnchors anchors, NormalizedPath folder) =>
         anchors.ChromiumFolder is { } chromium && folder.Value.Equals(chromium, StringComparison.OrdinalIgnoreCase)
         && folder.Name.Equals("Application", StringComparison.OrdinalIgnoreCase);

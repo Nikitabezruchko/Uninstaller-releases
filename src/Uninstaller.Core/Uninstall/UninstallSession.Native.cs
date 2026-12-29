@@ -150,7 +150,11 @@ public sealed partial class UninstallSession
             return ForcedRefusal.Stale; // cannot happen after the preparation; fail-closed anyway
         }
 
-        return (await guard.AssessAsync(Program, fresh, ct).ConfigureAwait(false)).Refusal;
+        var assessment = await guard.AssessAsync(Program, fresh, ct).ConfigureAwait(false);
+
+        // F-057 FR-17: the list was built as for a program without an uninstaller; one that is there again changes the program.
+        return assessment.Refusal
+            ?? (!assessment.UninstallerMissing && _targets!.Primary.Anchors.IsUninstallerUnusable ? ForcedRefusal.Stale : null);
     }
 
     /// <summary>FR-8, FR-9: S-15 → no search; otherwise a fresh snapshot and a rebuilt index (fail-closed), then the scan.</summary>
@@ -239,7 +243,7 @@ public sealed partial class UninstallSession
         EndStep(_scanStep, StepState.Done);
         if (_refused is not null)
         {
-            var (list, ended) = await RemoveRefusedAsync(scan, index, fresh, abort).ConfigureAwait(false);
+            var (list, ended) = await RemoveRefusedAsync(scan, index, abort).ConfigureAwait(false);
             if (ended is not null)
             {
                 return ended;

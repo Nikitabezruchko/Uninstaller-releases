@@ -80,7 +80,7 @@ public sealed class LauncherUninstallerCheckTests : IDisposable
         var (_, check, forced) = await AskAsync("Game");
 
         Assert.Equal(exists ? new UninstallerCheck(Folder + @"\" + file, null) : new UninstallerCheck(null, NativeReason.MissingFile), check);
-        Assert.Equal(new ForcedAssessment(null, NativeAvailable: exists), forced);
+        Assert.Equal(new ForcedAssessment(null, NativeAvailable: exists) { UninstallerMissing = !exists }, forced);
     }
 
     [Fact]

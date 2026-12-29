@@ -154,12 +154,12 @@ internal static class FindingAssembler
         }
     }
 
-    /// <summary>F-057 FR-14: after a refused uninstaller, the InstallLocation folder of the program confirmed by FR-12 which the search
+    /// <summary>F-057 FR-14: with a refused or missing (FR-17) uninstaller, the InstallLocation folder of the program confirmed by FR-12 which the search
     /// proved (High, full trust, nothing foreign at or inside, no conflict of its own). Empty in every other search.</summary>
     private static List<NormalizedPath> OwnFoldersAfterRefusal(List<Finding> findings, RemovalTargets targets, ForeignInstallIndex index)
     {
         var primary = targets.Primary;
-        if (!primary.Anchors.IsAfterRefusal)
+        if (!primary.Anchors.IsUninstallerUnusable)
         {
             return [];
         }
