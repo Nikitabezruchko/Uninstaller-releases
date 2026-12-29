@@ -16,12 +16,6 @@ public sealed class SettingsOption<T>(T value, string label) : ObservableObject
     }
 }
 
-public enum ThresholdUnit
-{
-    Mb,
-    Gb,
-}
-
 /// <summary>Answer of <see cref="QuarantineFolderChecker"/>: <see cref="Error"/> is localized text, null when the folder is acceptable.</summary>
 public sealed record FolderCheck(bool IsAcceptable, string? Error)
 {

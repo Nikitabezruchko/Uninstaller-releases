@@ -36,21 +36,3 @@ public interface IUninstallInteraction
     /// </summary>
     Task<GameChoice> ChooseGamesAsync(GameChoiceRequest request, CancellationToken ct) => Task.FromResult(GameChoice.Closed);
 }
-
-/// <summary>F-055 FR-2: the answers to <see cref="PermanentDeleteQuestion"/>.</summary>
-public enum PermanentDeleteAnswer
-{
-    /// <summary>Move to quarantine (the conservative answer; also what no answer means).</summary>
-    Quarantine = 0,
-
-    /// <summary>The explicit "delete permanently": no restore for the deleted files.</summary>
-    Permanent,
-}
-
-/// <summary>F-055 FR-2: the known size of the selected files exceeds the threshold — quarantine or delete permanently?</summary>
-/// <param name="Assessment">The known size against the threshold.</param>
-/// <param name="Quarantine">F-060 FR-1: the estimates of the answer "quarantine", shown before the answer.</param>
-/// <param name="Permanent">F-060 FR-1: the estimates of the answer "permanently" (single files only; folders go to quarantine).</param>
-public sealed record PermanentDeleteQuestion(
-    Removal.PermanentDeleteAssessment Assessment, Removal.SpaceEstimates Quarantine, Removal.SpaceEstimates Permanent)
-    : UninstallQuestion<PermanentDeleteAnswer>(PermanentDeleteAnswer.Quarantine);

@@ -304,9 +304,6 @@
   <data name="Category.EmptyApps" xml:space="preserve">
     <value>Приложения не найдены</value>
   </data>
-  <data name="Category.Recent" xml:space="preserve">
-    <value>Недавние</value>
-  </data>
   <data name="Category.Large" xml:space="preserve">
     <value>Большие</value>
   </data>
@@ -626,37 +623,31 @@
     <value>Продолжить</value>
   </data>
   <data name="Flow.Step.closeProcesses" xml:space="preserve">
-    <value>Закрытие приложений</value>
+    <value>Завершение процессов</value>
   </data>
   <data name="Flow.Process.Title" xml:space="preserve">
-    <value>Запущенные приложения</value>
-  </data>
-  <data name="Flow.Process.Warning" xml:space="preserve">
-    <value>Сохраните изменения перед закрытием этих приложений. Несохранённые данные могут быть потеряны.</value>
+    <value>Не удалось завершить процессы</value>
   </data>
   <data name="Flow.Process.Remaining" xml:space="preserve">
-    <value>Не удалось подтвердить закрытие этих приложений. Продолжить без закрытия?</value>
-  </data>
-  <data name="Flow.Process.Close" xml:space="preserve">
-    <value>Закрыть перечисленные</value>
+    <value>Если пропустить этот шаг, некоторые файлы могут остаться.</value>
   </data>
   <data name="Flow.Process.Skip" xml:space="preserve">
-    <value>Продолжить без закрытия</value>
+    <value>Пропустить</value>
   </data>
   <data name="Flow.Step.prepare" xml:space="preserve">
     <value>Подготовка</value>
   </data>
   <data name="Flow.Step.uninstaller" xml:space="preserve">
-    <value>Деинсталлятор</value>
+    <value>Основное удаление</value>
   </data>
   <data name="Flow.Step.scan" xml:space="preserve">
     <value>Поиск остатков</value>
   </data>
   <data name="Flow.Step.selection" xml:space="preserve">
-    <value>Выбор</value>
+    <value>Выбор остатков</value>
   </data>
   <data name="Flow.Step.removal" xml:space="preserve">
-    <value>Удаление остатков</value>
+    <value>Очистка</value>
   </data>
   <data name="Flow.Step.summary" xml:space="preserve">
     <value>Итог</value>
@@ -904,9 +895,6 @@
   <data name="Summary.Metric.Permanent" xml:space="preserve">
     <value>Удалено навсегда</value>
   </data>
-  <data name="Permanent.Later" xml:space="preserve">
-    <value>Закрыть (в карантин)</value>
-  </data>
   <data name="Summary.Metric.Skipped" xml:space="preserve">
     <value>Пропущено</value>
   </data>
@@ -1083,22 +1071,6 @@
   </data>
   <data name="Results.FreedLater" xml:space="preserve">
     <value>После очистки карантина: {0}</value>
-  </data>
-  <data name="Permanent.Title" xml:space="preserve">
-    <value>В карантин или удалить навсегда?</value>
-  </data>
-  <data name="Permanent.Message" xml:space="preserve">
-    <value>Выбранные файлы и папки велики: {0}. Выберите, что с ними сделать.
-
-В карантин (рекомендуется, можно восстановить): сейчас освободится {1}; после очистки карантина {2}.
-
-Удалить навсегда (восстановить нельзя): сейчас освободится {3}; после очистки карантина {4}. Навсегда удаляются только отдельные файлы. Папки в любом случае уходят в карантин.</value>
-  </data>
-  <data name="Permanent.Quarantine" xml:space="preserve">
-    <value>Переместить в карантин</value>
-  </data>
-  <data name="Permanent.Permanent" xml:space="preserve">
-    <value>Удалить файлы навсегда</value>
   </data>
   <data name="Force.Refused.Stale" xml:space="preserve">
     <value>Программа изменилась или исчезла с момента выбора. Ничего не изменено. Выберите её заново</value>
@@ -1666,16 +1638,11 @@
   <data name="Settings.ShowLowConfidence" xml:space="preserve"><value>Показывать находки низкой уверенности</value></data>
   <data name="Settings.ShowOtherPrograms" xml:space="preserve"><value>Показывать чужое в остатках (только просмотр)</value></data>
   <data name="Settings.SilentUninstall" xml:space="preserve">
-    <value>Удалять без лишних окон (где это возможно)</value>
+    <value>Не показывать окна деинсталлятора программы</value>
   </data>
-  <data name="Settings.CloseProcesses" xml:space="preserve"><value>Закрывать процессы программы</value></data>
   <data name="Settings.RetentionDays" xml:space="preserve"><value>Срок хранения, дней</value></data>
-  <data name="Settings.LimitGb" xml:space="preserve"><value>Лимит размера, ГБ</value></data>
   <data name="Settings.UseFileQuarantine" xml:space="preserve"><value>Использовать карантин для файлов</value></data>
   <data name="Settings.Hint.UseFileQuarantine" xml:space="preserve"><value>Если выключить, всё удаляется сразу и без дополнительного вопроса. Вернуть файлы, сохранения и записи реестра будет нельзя: копии не сохраняются.</value></data>
-  <data name="Settings.Threshold" xml:space="preserve"><value>Порог «карантин или навсегда»</value></data>
-  <data name="Settings.Unit.Mb" xml:space="preserve"><value>МБ</value></data>
-  <data name="Settings.Unit.Gb" xml:space="preserve"><value>ГБ</value></data>
   <data name="Settings.Folder" xml:space="preserve"><value>Папка карантина (только системный диск)</value></data>
   <data name="Settings.Browse" xml:space="preserve"><value>Обзор…</value></data>
   <data name="Settings.Default" xml:space="preserve"><value>По умолчанию</value></data>
@@ -1701,7 +1668,7 @@
   <data name="Settings.Confirm.Title" xml:space="preserve"><value>Сменить папку карантина?</value></data>
   <data name="Settings.Confirm.Message" xml:space="preserve"><value>Новые операции будут использовать папку {0}. Записи в прежней папке остаются там, видны в карантине и восстанавливаются; прежняя папка остаётся защищённой.</value></data>
   <data name="Settings.Confirm.Accept" xml:space="preserve"><value>Сменить папку</value></data>
-  <data name="Flow.Step.games" xml:space="preserve"><value>Удаление выбранных игр</value></data>
+  <data name="Flow.Step.games" xml:space="preserve"><value>Удаление связанных программ</value></data>
   <data name="Library.Title" xml:space="preserve"><value>Игры лаунчера</value></data>
   <data name="Library.Message" xml:space="preserve"><value>В «{0}» установлено игр: {1}, {2}. Uninstaller их не тронет, если вы их не выберете, но деинсталлятор самого лаунчера может удалить игры без карантина.</value></data>
   <data name="Library.Size.AtLeast" xml:space="preserve"><value>не менее {0}</value></data>
@@ -1838,14 +1805,8 @@
   <data name="Flow.RemovalFiles" xml:space="preserve">
     <value>В этой папке: {0} из {1}</value>
   </data>
-  <data name="Flow.Process.Recheck" xml:space="preserve">
-    <value>Проверить снова</value>
-  </data>
-  <data name="Flow.Process.Terminate" xml:space="preserve">
-    <value>Завершить принудительно</value>
-  </data>
-  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
-    <value>Можно закрыть их самому и проверить снова. Принудительное завершение остановит их сразу: несохранённые данные пропадут.</value>
+  <data name="Flow.Process.Retry" xml:space="preserve">
+    <value>Повторить</value>
   </data>
   <data name="Summary.Kept.Text" xml:space="preserve">
     <value>В карантине остались: {0}, {1}. Карантин выключен, но эти элементы не были стёрты.</value>

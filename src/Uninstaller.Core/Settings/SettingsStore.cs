@@ -380,16 +380,6 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
         {
             throw new ArgumentOutOfRangeException(nameof(settings), settings.QuarantineRetentionDays, "Quarantine retention is out of range.");
         }
-
-        if (settings.PermanentDeleteThresholdBytes is < AppSettings.MinPermanentDeleteThresholdBytes or > AppSettings.MaxPermanentDeleteThresholdBytes)
-        {
-            throw new ArgumentOutOfRangeException(nameof(settings), settings.PermanentDeleteThresholdBytes, "Permanent delete threshold is out of range.");
-        }
-
-        if (settings.QuarantineLimitBytes is < AppSettings.MinQuarantineLimitBytes or > AppSettings.MaxQuarantineLimitBytes)
-        {
-            throw new ArgumentOutOfRangeException(nameof(settings), settings.QuarantineLimitBytes, "Quarantine limit is out of range.");
-        }
     }
 
     private static void AddAll(List<string> list, IEnumerable<string> paths)

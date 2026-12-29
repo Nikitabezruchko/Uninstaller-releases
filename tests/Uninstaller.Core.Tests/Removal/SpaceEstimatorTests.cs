@@ -18,27 +18,13 @@ public sealed class SpaceEstimatorTests
     private static ImmutableArray<Finding> Sel(params Finding[] items) => [.. items];
 
     [Fact]
-    public void AC1_Quarantine_FreesNothingNow_AllAfterPurge_PermanentFreesFilesNow_RegistryIsNoBytes()
+    public void AC1_Quarantine_FreesNothingNow_AllAfterPurge_RegistryIsNoBytes()
     {
         var selected = Sel(Sized(App + @"\big.bin", 2 * Gb), _f.Reg(@"Software\X"));
 
         var quarantine = SpaceEstimator.ForQuarantine(selected);
-        var permanent = SpaceEstimator.ForPermanent(selected);
 
         Assert.Equal(new SpaceEstimates(SpaceFigure.Zero, new(2 * Gb, SpaceCompleteness.Exact)), quarantine);
-        Assert.Equal(new SpaceEstimates(new(2 * Gb, SpaceCompleteness.Exact), SpaceFigure.Zero), permanent);
-    }
-
-    [Fact]
-    public void AC1_Permanent_FolderAlwaysGoesToQuarantine_SoItIsNotFreedNow()
-    {
-        var folder = Sized(Data, 2 * Gb, folder: true);
-        var inside = Sized(Data + @"\a.bin", Gb);
-        var single = Sized(App + @"\single.bin", Mb);
-
-        var permanent = SpaceEstimator.ForPermanent(Sel(folder, inside, single));
-
-        Assert.Equal(new SpaceEstimates(new(Mb, SpaceCompleteness.Exact), new(2 * Gb, SpaceCompleteness.Exact)), permanent);
     }
 
     [Theory]
@@ -59,6 +45,5 @@ public sealed class SpaceEstimatorTests
 
         var registry = Sel(_f.Reg(@"Software\X"));
         Assert.Equal(SpaceEstimates.Empty, SpaceEstimator.ForQuarantine(registry));
-        Assert.Equal(SpaceEstimates.Empty, SpaceEstimator.ForPermanent(registry));
     }
 }

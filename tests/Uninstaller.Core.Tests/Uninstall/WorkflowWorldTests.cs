@@ -38,21 +38,15 @@ public sealed class WorkflowWorldTests
     private const string Exe = Install + @"\Zephyr.exe";
     private static readonly ProcessInstance Target = new(50, 100, 1, "user", Exe);
 
-    private void PrepareProcesses(ProcessAnswer answer, Action? onQuestion = null)
+    private void PrepareProcesses(Action? beforeExitCheck = null)
     {
         AddZephyr();
         UninstallKeyBuilder.Machine64(_w.Registry, "Zephyr").Text("DisplayIcon", Exe);
         _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [Target] };
+        _w.Processes.BeforeExitCheck = beforeExitCheck;
         _w.Interaction.AskAsync(Arg.Any<UninstallQuestion<ProcessAnswer>>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
-            if (call[0] is CloseProcessesQuestion first)
-            {
-                _w.Shown.AddRange(first.Processes);
-                onQuestion?.Invoke();
-                return answer;
-            }
-
-            _w.AskedAgain = true;
+            _w.AskedAboutFailure = true;
             return _w.AfterFailure;
         });
     }
@@ -60,7 +54,7 @@ public sealed class WorkflowWorldTests
     [Fact]
     public async Task OnlyConfirmedExecutableOfCurrentUserReceivesRequest()
     {
-        PrepareProcesses(ProcessAnswer.CloseListed);
+        PrepareProcesses();
         _w.AddProgram("Other", "Other", @"C:\Program Files\Other", "other.exe");
         _w.Fs.AddFile(@"C:\Program Files\Other\Zephyr.exe");
         _w.Processes.Snapshot = _w.Processes.Snapshot with
@@ -70,16 +64,17 @@ public sealed class WorkflowWorldTests
                 Target with { Pid = 6, Path = @"C:\Windows\Zephyr.exe" }],
         };
         await _w.RunAsync("Zephyr");
-        Assert.Equal([Target], _w.Shown);
-        Assert.Equal([Target], _w.Processes.Requests);
+        Assert.False(_w.AskedAboutFailure);
+        Assert.Empty(_w.Processes.Requests);
+        Assert.Equal([Target], _w.Processes.Terminations);
         Assert.Contains(_w.Journal.Entries, e => e.Kind == JournalActionKind.ProcessClose && e.Result == JournalResult.Ok);
     }
 
     /// <summary>BUG-027-01: VBoxSVC.exe is named by no record of VirtualBox, only its folder is known.</summary>
     [Fact]
-    public async Task AHelperInTheInstallFolder_IsOffered_NeighboursAreNot()
+    public async Task AHelperInTheInstallFolder_IsTerminated_NeighboursAreNot()
     {
-        PrepareProcesses(ProcessAnswer.CloseListed);
+        PrepareProcesses();
         _w.AddProgram("Quillon", "Quillon", Install + @"\Quillon", "other.exe");
         _w.Fs.AddFile(Install + @"\bin\Helper.exe").AddFile(Install + @"2\Helper.exe").AddFile(Install + @"\Quillon\Helper.exe");
         var helper = Target with { Pid = 60, Path = Install + @"\bin\Helper.exe" };
@@ -89,23 +84,42 @@ public sealed class WorkflowWorldTests
         };
 
         await _w.RunAsync("Zephyr");
-        Assert.Empty(_w.Shown); // a folder with another program inside is not wholly its own
+        Assert.Empty(_w.Processes.Terminations); // a folder with another program inside is not wholly its own
 
         _w.RemoveProgram("Quillon");
         await _w.RunAsync("Zephyr");
 
-        Assert.Equal([helper], _w.Shown);
-        Assert.Equal([helper], _w.Processes.Requests);
+        Assert.Equal([helper], _w.Processes.Terminations);
+    }
+
+    /// <summary>P-91 S1-1: nobody is asked, so a subfolder that may be another program is left alone.</summary>
+    [Theory]
+    [InlineData(@"\Quillon\Helper.exe", false)] // a neighbour no record points to
+    [InlineData(@"\bin\Quillon\Helper.exe", false)]
+    [InlineData(@"\Helper.exe", true)]
+    [InlineData(@"\bin\x64\Helper.exe", true)]
+    [InlineData(@"\app-1.0.9\Helper.exe", true)]
+    [InlineData(@"\2.4\bin\Helper.exe", true)]
+    public async Task AHelperIsTerminatedOnlyWhereItsPlaceSpeaksForIt(string relative, bool own)
+    {
+        PrepareProcesses();
+        _w.Fs.AddFile(Install + relative);
+        var helper = Target with { Pid = 60, Path = Install + relative };
+        _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [helper] };
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Equal(own ? [helper] : [], _w.Processes.Terminations);
+        Assert.Equal(!own, Journaled("UnconfirmedExecutable"));
     }
 
     [Fact]
-    public async Task UnknownMsiOwnerAfterConfirmationPreventsClose()
+    public async Task UnknownMsiOwnerBeforeTerminationPreventsClose()
     {
-        PrepareProcesses(ProcessAnswer.CloseListed, AddUnreadableMsiOwner);
+        PrepareProcesses(AddUnreadableMsiOwner);
         await _w.RunAsync("Zephyr");
-        Assert.Equal([Target], _w.Shown);
         Assert.NotEmpty(_w.Msi.Queries);
-        Assert.Empty(_w.Processes.Requests);
+        Assert.Empty(_w.Processes.Terminations);
         Assert.Contains(_w.Journal.Entries, e => e.Kind == JournalActionKind.ProcessClose && e.Result == JournalResult.Skipped
             && e.Target?.Path == Exe && e.Data["reason"] == "VerificationFailed");
     }
@@ -141,10 +155,10 @@ public sealed class WorkflowWorldTests
     [Fact]
     public async Task CancellingDuringFirstRequestPreventsAnotherRequest()
     {
-        PrepareProcesses(ProcessAnswer.CloseListed);
+        PrepareProcesses();
         _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [Target, Target with { Pid = 51 }] };
         var session = await _w.StartAsync("Zephyr");
-        _w.Processes.OnRequest = (_, _, ct) =>
+        _w.Processes.OnTerminate = (_, _, ct) =>
         {
             session.CancelCurrentStep();
             ct.ThrowIfCancellationRequested();
@@ -152,7 +166,7 @@ public sealed class WorkflowWorldTests
         };
         var result = await session.RunUntilScanAsync(Ct);
         Assert.Equal(WorkflowEnd.Cancelled, result.Finished?.End);
-        Assert.Equal([Target], _w.Processes.Requests);
+        Assert.Equal([Target], _w.Processes.Terminations);
         Assert.Empty(_w.Runner.Calls);
         Assert.Contains(_w.Journal.Entries, e => e.Kind == JournalActionKind.ProcessClose && e.Result == JournalResult.Cancelled);
     }
@@ -160,16 +174,12 @@ public sealed class WorkflowWorldTests
     /// <summary>BUG-047-02: a process that did not close, and the answers to the question about it, one per asking.</summary>
     private List<ProcessInstance[]> PrepareRemaining(params Func<ProcessAnswer>[] answers)
     {
-        PrepareProcesses(ProcessAnswer.CloseListed);
-        _w.Processes.OnRequest = (_, _, _) => CloseResult.TimedOut;
+        PrepareProcesses();
+        _w.Processes.OnTerminate = (_, _, _) => CloseResult.TimedOut;
         var asked = new List<ProcessInstance[]>();
         _w.Interaction.AskAsync(Arg.Any<UninstallQuestion<ProcessAnswer>>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
-            if (call[0] is not ProcessesRemainingQuestion question)
-            {
-                return ProcessAnswer.CloseListed;
-            }
-
+            var question = Assert.IsType<ProcessesRemainingQuestion>(call[0]);
             asked.Add([.. question.Processes]);
             return asked.Count <= answers.Length ? answers[asked.Count - 1]() : ProcessAnswer.Cancel;
         });
@@ -179,37 +189,81 @@ public sealed class WorkflowWorldTests
     private bool Journaled(string reason) => _w.Journal.Entries.Any(e => e.Kind == JournalActionKind.ProcessClose && e.Data["reason"] == reason);
 
     [Fact]
-    public async Task Recheck_AfterTheUserClosedIt_GoesOnWithoutAnotherQuestion_AC7()
+    public async Task Retry_AfterTheUserClosedIt_GoesOnWithoutAnotherQuestion_AC7()
     {
         var asked = PrepareRemaining(() =>
         {
             _w.Processes.Exited.Add(Target);
-            return ProcessAnswer.Recheck;
+            return ProcessAnswer.Retry;
         });
 
         await _w.RunAsync("Zephyr");
 
         Assert.Single(asked);
         Assert.NotEmpty(_w.Runner.Calls);
-        Assert.Empty(_w.Processes.Terminations);
+        Assert.Equal([Target], _w.Processes.Terminations);
     }
 
     [Fact]
-    public async Task Recheck_StillAlive_AsksAgain_AC7()
+    public async Task Retry_StillAlive_AsksAgain_AC7()
     {
-        var asked = PrepareRemaining(() => ProcessAnswer.Recheck);
+        var asked = PrepareRemaining(() => ProcessAnswer.Retry);
 
         await _w.RunAsync("Zephyr");
 
         Assert.Equal(2, asked.Count);
         Assert.Empty(_w.Runner.Calls);
-        Assert.Empty(_w.Processes.Terminations);
+        Assert.Equal([Target, Target], _w.Processes.Terminations);
+    }
+
+    /// <summary>The process ends by itself while the question is open; <paramref name="userAnswer"/> is what the user
+    /// pressed in the same moment, null - nothing, the question answers itself.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(ProcessAnswer.Cancel)]
+    public async Task EndedWhileAsked_GoesOn_UnlessTheUserCancelledFirst(ProcessAnswer? userAnswer)
+    {
+        PrepareRemaining();
+        _w.Interaction.AskAsync(Arg.Any<UninstallQuestion<ProcessAnswer>>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            var question = Assert.IsType<ProcessesRemainingQuestion>(call[0]);
+            var answer = new TaskCompletionSource<ProcessAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+            question.Ended.Register(() => answer.TrySetResult(userAnswer ?? ProcessAnswer.Retry));
+            _w.Processes.Exited.Add(Target);
+            return answer.Task;
+        });
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Equal(userAnswer is null, _w.Runner.Calls.Count > 0);
+        Assert.Equal([Target], _w.Processes.Terminations);
+        Assert.True(Journaled("AlreadyExited"));
+    }
+
+    [Fact]
+    public async Task RetryOnlyTargetsTheRemainingOriginalInstance()
+    {
+        var other = Target with { Pid = 51 };
+        var asked = PrepareRemaining(() =>
+        {
+            _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [other, Target with { Pid = 52 }] };
+            return ProcessAnswer.Retry;
+        });
+        _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [Target, other] };
+        _w.Processes.OnTerminate = (_, _, _) => _w.Processes.Terminations.Count == 2 ? CloseResult.Refused : CloseResult.Closed;
+
+        await _w.RunAsync("Zephyr");
+
+        Assert.Equal([other], Assert.Single(asked));
+        Assert.Equal([Target, other, other], _w.Processes.Terminations);
+        Assert.NotEmpty(_w.Runner.Calls);
     }
 
     [Fact]
     public async Task Terminate_EndsOnlyTheShownInstance_AC8()
     {
-        var asked = PrepareRemaining(() => ProcessAnswer.Terminate);
+        var asked = PrepareRemaining(() => ProcessAnswer.Retry);
+        _w.Processes.OnTerminate = (_, _, _) => _w.Processes.Terminations.Count == 1 ? CloseResult.Refused : CloseResult.Closed;
         _w.Processes.Snapshot = _w.Processes.Snapshot with
         {
             Processes = [Target, Target with { Pid = 2, Session = 2 }, Target with { Pid = 3, Sid = "foreign" }],
@@ -217,7 +271,7 @@ public sealed class WorkflowWorldTests
 
         await _w.RunAsync("Zephyr");
 
-        Assert.Equal([Target], _w.Processes.Terminations);
+        Assert.Equal([Target, Target], _w.Processes.Terminations);
         Assert.Single(asked);
         Assert.NotEmpty(_w.Runner.Calls);
         Assert.True(Journaled("Terminated"));
@@ -238,12 +292,12 @@ public sealed class WorkflowWorldTests
                 _ => Target with { Session = 2 },
             };
             _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [other] };
-            return ProcessAnswer.Terminate;
+            return ProcessAnswer.Retry;
         });
 
         await _w.RunAsync("Zephyr");
 
-        Assert.Empty(_w.Processes.Terminations);
+        Assert.Equal([Target], _w.Processes.Terminations);
         Assert.Equal(2, asked.Count);
         Assert.Empty(_w.Runner.Calls);
         Assert.True(Journaled("Changed"));
@@ -255,12 +309,12 @@ public sealed class WorkflowWorldTests
         var asked = PrepareRemaining(() =>
         {
             AddUnreadableMsiOwner();
-            return ProcessAnswer.Terminate;
+            return ProcessAnswer.Retry;
         });
 
         await _w.RunAsync("Zephyr");
 
-        Assert.Empty(_w.Processes.Terminations);
+        Assert.Equal([Target], _w.Processes.Terminations);
         Assert.Equal(2, asked.Count);
         Assert.True(Journaled("VerificationFailed"));
     }
@@ -269,10 +323,10 @@ public sealed class WorkflowWorldTests
     public async Task Terminate_CancelledDuringTheFirst_EndsNoMore_AC8()
     {
         var second = Target with { Pid = 51 };
-        var asked = PrepareRemaining(() => ProcessAnswer.Terminate);
+        var asked = PrepareRemaining(() => ProcessAnswer.Retry);
         _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [Target, second] };
         var session = await _w.StartAsync("Zephyr");
-        _w.Processes.OnTerminate = _ =>
+        _w.Processes.OnTerminate = (_, _, _) =>
         {
             session.CancelCurrentStep();
             return CloseResult.Closed;
@@ -286,20 +340,20 @@ public sealed class WorkflowWorldTests
     }
 
     [Fact]
-    public async Task StopWhileTheRemainingQuestionIsOpen_IsJournaled_NothingIsTerminated()
+    public async Task StopWhileTheRemainingQuestionIsOpen_IsJournaled_NoRetry()
     {
         Uninstaller.Core.Uninstall.UninstallSession? session = null;
         PrepareRemaining(() =>
         {
             session!.CancelCurrentStep();
-            return ProcessAnswer.Terminate;
+            return ProcessAnswer.Retry;
         });
         session = await _w.StartAsync("Zephyr");
 
         var result = await session.RunUntilScanAsync(Ct);
 
         Assert.Equal(WorkflowEnd.Cancelled, result.Finished?.End);
-        Assert.Empty(_w.Processes.Terminations);
+        Assert.Equal([Target], _w.Processes.Terminations);
         Assert.Contains(_w.Journal.Entries, e => e.Kind == JournalActionKind.ProcessClose && e.Result == JournalResult.Cancelled);
     }
 
@@ -310,12 +364,12 @@ public sealed class WorkflowWorldTests
         {
             _w.Processes.Exited.Add(Target);
             _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [Target with { StartTimeUtcTicks = 200 }] };
-            return ProcessAnswer.Terminate;
+            return ProcessAnswer.Retry;
         });
 
         await _w.RunAsync("Zephyr");
 
-        Assert.Empty(_w.Processes.Terminations);
+        Assert.Equal([Target], _w.Processes.Terminations);
         Assert.Single(asked);
         Assert.True(Journaled("AlreadyExited"));
     }
@@ -323,9 +377,9 @@ public sealed class WorkflowWorldTests
     [Fact]
     public async Task Terminate_NotGoneInTime_AndStopped_IsJournaledAsTimedOut()
     {
-        PrepareRemaining(() => ProcessAnswer.Terminate);
+        PrepareRemaining(() => ProcessAnswer.Retry);
         var session = await _w.StartAsync("Zephyr");
-        _w.Processes.OnTerminate = _ =>
+        _w.Processes.OnTerminate = (_, _, _) =>
         {
             session.CancelCurrentStep();
             return CloseResult.TimedOut;
@@ -336,28 +390,17 @@ public sealed class WorkflowWorldTests
         Assert.True(Journaled("TimedOut"));
     }
 
-    [Fact]
-    public async Task DisabledStepDoesNotListProcesses()
-    {
-        PrepareProcesses(ProcessAnswer.CloseListed);
-        var current = _w.Q.Settings.Current;
-        _w.Q.Settings.Current.Returns(current with { CloseProcesses = false });
-        await _w.RunAsync("Zephyr");
-        Assert.Equal(0, _w.Processes.Reads);
-        Assert.Empty(_w.Shown);
-    }
-
     /// <summary>BUG-047-01: the children of a Chromium program end after its main process.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)] // a child listed before the main process has no window yet and is "Refused" at that moment
     public async Task ProcessesThatEndedWithTheMainOne_AreClosed(bool childFirst)
     {
-        PrepareProcesses(ProcessAnswer.CloseListed);
+        PrepareProcesses();
         var child = Target with { Pid = 51 };
         var other = Target with { Pid = 52 };
         _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = childFirst ? [child, Target, other] : [Target, child, other] };
-        _w.Processes.OnRequest = (process, _, _) =>
+        _w.Processes.OnTerminate = (process, _, _) =>
         {
             if (process != Target)
             {
@@ -370,7 +413,7 @@ public sealed class WorkflowWorldTests
 
         await _w.RunAsync("Zephyr");
 
-        Assert.False(_w.AskedAgain);
+        Assert.False(_w.AskedAboutFailure);
         Assert.NotEmpty(_w.Runner.Calls);
         foreach (var pid in new[] { "51", "52" })
         {
@@ -382,22 +425,22 @@ public sealed class WorkflowWorldTests
     [Fact]
     public async Task TheGraceIsSharedByAll_NotSpentByTheFirstOne()
     {
-        PrepareProcesses(ProcessAnswer.CloseListed);
+        PrepareProcesses();
         var first = Target with { Pid = 51 };
         var second = Target with { Pid = 52 };
         _w.Processes.Snapshot = _w.Processes.Snapshot with { Processes = [first, second, Target] };
         _w.Processes.EndsWhenWaitedFor.UnionWith([first, second]);
-        _w.Processes.OnRequest = (process, _, _) => process == Target ? CloseResult.Closed : CloseResult.Refused;
+        _w.Processes.OnTerminate = (process, _, _) => process == Target ? CloseResult.Closed : CloseResult.Refused;
 
         await _w.RunAsync("Zephyr");
 
-        Assert.False(_w.AskedAgain);
+        Assert.False(_w.AskedAboutFailure);
     }
 
     [Fact]
     public async Task AnEndedProcessIsNotCheckedAgainstTheCatalogAndGetsNoRequest()
     {
-        PrepareProcesses(ProcessAnswer.CloseListed, () =>
+        PrepareProcesses(() =>
         {
             AddUnreadableMsiOwner(); // any revalidation would now fail
             _w.Processes.Exited.Add(Target);
@@ -405,20 +448,20 @@ public sealed class WorkflowWorldTests
 
         await _w.RunAsync("Zephyr");
 
-        Assert.Empty(_w.Processes.Requests);
+        Assert.Empty(_w.Processes.Terminations);
         Assert.Empty(_w.Msi.Queries);
-        Assert.False(_w.AskedAgain);
+        Assert.False(_w.AskedAboutFailure);
     }
 
     [Fact]
     public async Task ALiveProcessThatCannotBeReached_StaysUnconfirmed()
     {
-        PrepareProcesses(ProcessAnswer.CloseListed);
-        _w.Processes.OnRequest = (_, _, _) => CloseResult.Unavailable;
+        PrepareProcesses();
+        _w.Processes.OnTerminate = (_, _, _) => CloseResult.Unavailable;
 
         await _w.RunAsync("Zephyr");
 
-        Assert.True(_w.AskedAgain);
+        Assert.True(_w.AskedAboutFailure);
         Assert.Empty(_w.Runner.Calls);
     }
 
@@ -428,9 +471,9 @@ public sealed class WorkflowWorldTests
     [InlineData("path")]
     [InlineData("owner")]
     [InlineData("link")]
-    public async Task ChangedAfterConsentIsSkippedAndLogged(string change)
+    public async Task ChangedAfterSnapshotIsSkippedAndLogged(string change)
     {
-        PrepareProcesses(ProcessAnswer.CloseListed, () =>
+        PrepareProcesses(() =>
         {
             if (change == "owner")
             {
@@ -453,26 +496,23 @@ public sealed class WorkflowWorldTests
             }
         });
         await _w.RunAsync("Zephyr");
-        Assert.Equal([Target], _w.Shown);
-        Assert.Empty(_w.Processes.Requests);
+        Assert.Empty(_w.Processes.Terminations);
         Assert.Contains(_w.Journal.Entries, e => e.Kind == JournalActionKind.ProcessClose && e.Target?.Path == Exe
             && e.Result == JournalResult.Skipped && e.Data["reason"] is "Changed" or "S-05" or "S-06" or "UnsafePath" or "S-13" or "UnconfirmedExecutable");
     }
 
     [Theory]
-    [InlineData(ProcessAnswer.Cancel, CloseResult.Closed, ProcessAnswer.Cancel, false)]
-    [InlineData(ProcessAnswer.ContinueWithoutClosing, CloseResult.Closed, ProcessAnswer.Cancel, true)]
-    [InlineData(ProcessAnswer.CloseListed, CloseResult.TimedOut, ProcessAnswer.Cancel, false)]
-    [InlineData(ProcessAnswer.CloseListed, CloseResult.Refused, ProcessAnswer.ContinueWithoutClosing, true)]
-    public async Task OnlyExplicitDecisionAllowsContinuation(ProcessAnswer answer, CloseResult result, ProcessAnswer after, bool runs)
+    [InlineData(CloseResult.TimedOut, ProcessAnswer.Cancel, false)]
+    [InlineData(CloseResult.Refused, ProcessAnswer.ContinueWithoutClosing, true)]
+    public async Task OnlyExplicitDecisionAllowsContinuation(CloseResult result, ProcessAnswer after, bool runs)
     {
-        PrepareProcesses(answer);
+        PrepareProcesses();
         _w.AfterFailure = after;
         TimeSpan? wait = null;
-        _w.Processes.OnRequest = (_, timeout, _) => { wait = timeout; return result; };
+        _w.Processes.OnTerminate = (_, timeout, _) => { wait = timeout; return result; };
         await _w.RunAsync("Zephyr");
-        Assert.Equal(answer == ProcessAnswer.CloseListed, _w.AskedAgain);
-        Assert.Equal(answer == ProcessAnswer.CloseListed ? TimeSpan.FromSeconds(5) : null, wait);
+        Assert.True(_w.AskedAboutFailure);
+        Assert.Equal(TimeSpan.FromSeconds(5), wait);
         Assert.Equal(runs, _w.Runner.Calls.Count > 0);
     }
 
@@ -1164,7 +1204,7 @@ public sealed class WorkflowWorldTests
                 [new FileRemovalHandler(), new RegistryRemovalHandler()], new ListLogger<RemovalExecutor>());
             var method = new RegistryUninstallMethod(Fs, Env, Registry, Runner, Journal, _clock, new ListLogger<RegistryUninstallMethod>(), Q.Settings, Msi, Packages, Remover);
             var refresh = new ProgramCatalogRefresh(Catalog, new ListLogger<ProgramCatalogRefresh>());
-            var step = new CloseProcessesStep(Processes, Q.Settings, Fs, guard, refresh, Anchors, Journal, new ListLogger<CloseProcessesStep>());
+            var step = new CloseProcessesStep(Processes, Fs, guard, refresh, Anchors, Journal, new ListLogger<CloseProcessesStep>());
             Workflow = new UninstallWorkflow([method], [step], Anchors, refresh,
                 scanner, executor, Journal, TimeProvider.System, new ListLogger<UninstallWorkflow>());
             Interaction.AskAsync(Arg.Any<UninstallQuestion<UninstallerResultAnswer>>(), Arg.Any<CancellationToken>())
@@ -1199,8 +1239,7 @@ public sealed class WorkflowWorldTests
         public FakeMsiInstaller Msi { get; } = new();
         public FakePackageManager Packages { get; } = new();
         public FakePackageRemover Remover { get; } = new();
-        public List<ProcessInstance> Shown { get; } = [];
-        public bool AskedAgain { get; set; }
+        public bool AskedAboutFailure { get; set; }
         public ProcessAnswer AfterFailure { get; set; }
         public string? ProposedFile { get; set; }
 

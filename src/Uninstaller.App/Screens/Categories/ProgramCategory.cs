@@ -6,7 +6,6 @@ public enum ProgramCategory
     All,
     Apps,
     New,
-    Recent,
     Large,
     Games,
     Store,

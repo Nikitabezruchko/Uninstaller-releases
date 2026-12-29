@@ -21,13 +21,16 @@
             <ItemsControl ItemsSource="{Binding Steps}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <DockPanel Height="32" ToolTip="{Binding StateText}">
+                        <DockPanel x:Name="StepRow" Height="32" ToolTip="{Binding StateText}">
                             <ui:SymbolIcon x:Name="Icon" DockPanel.Dock="Left" controls:Motion.AppearKey="{Binding State}" Symbol="Circle16" FontSize="16" Margin="0,0,10,0"
                                            VerticalAlignment="Center" Foreground="{DynamicResource Brush.Sub}" />
                             <TextBlock x:Name="Name" Style="{DynamicResource Text.Body}" Text="{Binding Name}" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                                <Setter TargetName="StepRow" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding State}" Value="Running">
                                 <Setter TargetName="Icon" Property="Symbol" Value="ArrowCircleRight16" />
                                 <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource Brush.Icon}" />

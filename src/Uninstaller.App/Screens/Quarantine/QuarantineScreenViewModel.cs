@@ -88,6 +88,9 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
     /// <summary>Raised when the number of records changes (the sidebar counter).</summary>
     public event EventHandler? RecordCountChanged;
 
+    /// <summary>The last read could not see the whole quarantine: records may be missing from <see cref="Rows"/>.</summary>
+    public bool IsIncomplete { get; private set; }
+
     // ---- selection and the inspector facts ----
 
     public string? SelectedTitle => SelectedRow is { } r ? r.Name + (r.Version is { Length: > 0 } v ? " " + v : "") : null;
@@ -235,15 +238,58 @@ public sealed partial class QuarantineScreenViewModel : ScreenViewModel, IRefres
             return;
         }
 
+        var nothingLeft = new HashSet<Guid>();
+        foreach (var record in records)
+        {
+            if (await HasNothingLeftAsync(record, token))
+            {
+                nothingLeft.Add(record.OperationId);
+            }
+        }
+
+        if (version != Volatile.Read(ref _loadVersion))
+        {
+            return;
+        }
+
+        IsIncomplete = records is QuarantineListing { IsIncomplete: true };
         var selectedId = SelectedRow?.Record.OperationId;
         var rows = records.OrderByDescending(r => r.Header?.StartedUtc ?? DateTimeOffset.MinValue)
-            .Select(r => new QuarantineRecordRow(r, _store.IsOperationLive(r.OperationId), _l)).ToList();
+            .Select(r => new QuarantineRecordRow(r, _store.IsOperationLive(r.OperationId), _l) { NothingLeft = nothingLeft.Contains(r.OperationId) })
+            .ToList();
         Rows = rows;
         SelectedRow = rows.FirstOrDefault(r => r.Record.OperationId == selectedId);
         BuildItems();
         OnPropertyChanged(nameof(IsEmpty));
         UpdateCommands();
         RecordCountChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // As the purge sees it (QuarantinePurger.IsDead): a failed item without a file in its slot has nothing left either. A record with
+    // flags or without items is not judged.
+    private async Task<bool> HasNothingLeftAsync(QuarantineRecord record, CancellationToken token)
+    {
+        var items = record.Parts.SelectMany(p => p.Items).ToList();
+        if (record.Flags != QuarantineRecordFlags.None || items.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var item in items)
+        {
+            var gone = item.State switch
+            {
+                QuarantineItemState.Restored or QuarantineItemState.Purged or QuarantineItemState.DeletedPermanently => true,
+                QuarantineItemState.Failed => await _store.IsSlotAbsentAsync(item, token),
+                _ => false,
+            };
+            if (!gone)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     partial void OnSelectedRowChanged(QuarantineRecordRow? value)

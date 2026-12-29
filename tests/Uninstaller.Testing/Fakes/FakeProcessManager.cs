@@ -30,9 +30,13 @@ public sealed class FakeProcessManager : IProcessManager
     /// <summary>Instances that end only when the caller is willing to wait.</summary>
     public HashSet<ProcessInstance> EndsWhenWaitedFor { get; } = [];
 
+    public Action? BeforeExitCheck { get; set; }
+
     public Task<bool> HasExitedAsync(ProcessInstance expected, TimeSpan wait, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        BeforeExitCheck?.Invoke();
+        BeforeExitCheck = null;
         if (wait > TimeSpan.Zero && EndsWhenWaitedFor.Contains(expected))
         {
             Exited.Add(expected);
@@ -42,7 +46,7 @@ public sealed class FakeProcessManager : IProcessManager
     }
 
     public List<ProcessInstance> Terminations { get; } = [];
-    public Func<ProcessInstance, CloseResult> OnTerminate { get; set; } = _ => CloseResult.Closed;
+    public Func<ProcessInstance, TimeSpan, CancellationToken, CloseResult> OnTerminate { get; set; } = (_, _, _) => CloseResult.Closed;
 
     public Task<CloseResult> TerminateAsync(ProcessInstance expected, TimeSpan timeout, CancellationToken ct)
     {
@@ -54,7 +58,7 @@ public sealed class FakeProcessManager : IProcessManager
         }
 
         Terminations.Add(expected);
-        var result = OnTerminate(expected);
+        var result = OnTerminate(expected, timeout, ct);
         if (result == CloseResult.Closed)
         {
             Exited.Add(expected);

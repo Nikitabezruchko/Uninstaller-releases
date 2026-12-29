@@ -13,7 +13,7 @@ public sealed record RemovalPlan(RemovalTargets Targets, ImmutableArray<Finding>
 }
 
 /// <summary>PendingReboot (F-053): a busy file was asked to move into quarantine at the next boot; its bytes are not "moved" yet.
-/// DeletedPermanently (F-055): a file object was deleted without quarantine on the explicit choice of the user (MovedBytes = deleted bytes).</summary>
+/// DeletedPermanently (F-055): a file object was deleted without quarantine with the file quarantine switched off (MovedBytes = deleted bytes).</summary>
 public enum RemovalStatus { Quarantined, Skipped, AlreadyAbsent, Failed, NotExecuted, PendingReboot, DeletedPermanently }
 /// <param name="Erasing">P-77: the items moved by this run are being erased; <paramref name="Current"/> and
 /// <paramref name="Total"/> count quarantine items, <paramref name="Target"/> is only the last one processed.</param>
@@ -81,8 +81,6 @@ public sealed record RemovalAction(Finding Finding, FindingTarget Target, FileOb
 {
     internal Func<bool>? ValidateTree { get; init; }
 
-    /// <summary>F-055: set only by the executor after the identity matched the one recorded with the consent.</summary>
-    internal bool Permanent { get; init; }
     internal Func<RegistrySnapshot, bool>? ValidateSnapshot { get; init; }
 
     /// <summary>F-050: the fresh index of the run and the S-06 resolver — the handler of services repeats the ownership checks on every read.</summary>

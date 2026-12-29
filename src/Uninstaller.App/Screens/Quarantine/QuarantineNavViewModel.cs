@@ -5,6 +5,8 @@ using Uninstaller.App.Localization;
 using Uninstaller.App.Screens.Categories;
 using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
+using Uninstaller.Core.Quarantine;
+using Uninstaller.Core.Settings;
 
 namespace Uninstaller.App.Screens.Quarantine;
 
@@ -17,6 +19,8 @@ public sealed class QuarantineInspectorViewModel(QuarantineScreenViewModel scree
 /// <summary>
 /// F-043 FR-1: the "Quarantine" item of the side panel (with the number of records) and the way to the screen through the navigation
 /// service (F-013 FR-11). Opening swaps the inspector of the shell; leaving the screen (any category, also the selected one) restores it.
+/// The item is not in the panel only when the file quarantine is switched off AND the list was read and holds nothing to restore or
+/// erase; the summaries lead to the screen either way.
 /// </summary>
 public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposable
 {
@@ -28,13 +32,18 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
     private readonly ILocalizer _l;
     private readonly Extras.ExtrasScreenViewModel? _extras; // F-092, F-093: the item above
     private readonly Extras.ExtrasInspectorViewModel _extrasInspector = new();
+    private readonly ISettingsStore? _settings;
+    private readonly IUiDispatcher? _ui;
+    private bool _quarantineOn = true;
+    private bool _listRead; // false until the first complete read, and again after a failed or partial one
     private object? _savedInspector;
     private bool _swapped;
 
     public QuarantineNavViewModel(
         INavigationService navigation, ShellViewModel shell, QuarantineScreenViewModel screen, QuarantineInspectorViewModel inspector,
         ProgramCategoriesViewModel categories, ILocalizer l, Disks.DisksViewModel? disks = null, Extras.ExtrasScreenViewModel? extras = null,
-        Uninstall.UninstallCoordinator? removal = null, Batch.BatchCoordinator? batch = null)
+        Uninstall.UninstallCoordinator? removal = null, Batch.BatchCoordinator? batch = null,
+        ISettingsStore? settings = null, IUiDispatcher? ui = null)
     {
         // BUG-077-01: the summaries lead here. Both live as long as the application, as this object does.
         if (removal is not null)
@@ -60,10 +69,23 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
         _categories.QueryChanged += OnCategoryChanged;
         _categories.Reselected += OnCategoryChanged;
         _l.PropertyChanged += OnLocalizerChanged;
+        _settings = settings;
+        _ui = ui;
+        _screen.PropertyChanged += OnScreenChanged;
+        if (_settings is not null)
+        {
+            _quarantineOn = UsesQuarantine();
+            _settings.Changed += OnSettingsChanged;
+        }
     }
 
     [ObservableProperty]
     private int _count;
+
+    /// <summary>The item is shown: the file quarantine is switched on (empty or not), or it still holds records, or what it holds
+    /// is not known.</summary>
+    [ObservableProperty]
+    private bool _isAvailable = true;
 
     /// <summary>The drives shown above the item.</summary>
     public Disks.DisksViewModel? Disks { get; }
@@ -83,7 +105,16 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
     public bool IsExtrasOpen => _extras is not null && ReferenceEquals(_navigation.CurrentScreen, _extras);
 
     /// <summary>Starts the first load so the counter is there before the screen is opened.</summary>
-    public void Start() => _screen.Refresh();
+    public void Start()
+    {
+        if (_settings is not null)
+        {
+            _quarantineOn = UsesQuarantine(); // loaded by now, whatever it was at construction
+            UpdateAvailability();
+        }
+
+        _screen.Refresh();
+    }
 
     [RelayCommand]
     private void Open()
@@ -148,14 +179,84 @@ public sealed partial class QuarantineNavViewModel : ObservableObject, IDisposab
     public void Dispose()
     {
         _screen.RecordCountChanged -= OnCountChanged;
+        _screen.PropertyChanged -= OnScreenChanged;
         _navigation.PropertyChanged -= OnNavigationChanged;
         _categories.QueryChanged -= OnCategoryChanged;
         _categories.Reselected -= OnCategoryChanged;
         _l.PropertyChanged -= OnLocalizerChanged;
+        if (_settings is not null)
+        {
+            _settings.Changed -= OnSettingsChanged;
+        }
+    }
+
+    private bool UsesQuarantine()
+    {
+        try
+        {
+            return _settings!.Current.UseFileQuarantine;
+        }
+        catch (InvalidOperationException)
+        {
+            return true; // not loaded yet: the default of F-004
+        }
+    }
+
+    // Pool thread: only marshal to the UI thread.
+    private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
+    {
+        var on = e.Current.UseFileQuarantine;
+        if (e.Previous.UseFileQuarantine == on)
+        {
+            return;
+        }
+
+        void Apply()
+        {
+            _quarantineOn = on;
+            UpdateAvailability();
+        }
+
+        if (_ui is null)
+        {
+            Apply();
+        }
+        else
+        {
+            _ui.Post(Apply);
+        }
+    }
+
+    private void UpdateAvailability()
+    {
+        var available = _quarantineOn || !_listRead || _screen.Rows.Any(r => !r.NothingLeft);
+        if (available == IsAvailable)
+        {
+            return;
+        }
+
+        IsAvailable = available;
+        if (!available && IsOpen)
+        {
+            // The open screen has lost its item: back to "All programs".
+            _categories.Selected = _categories.Items[0];
+            Close();
+        }
+    }
+
+    private void OnScreenChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(QuarantineScreenViewModel.HasError) && _screen.HasError)
+        {
+            _listRead = false;
+            UpdateAvailability();
+        }
     }
 
     private void OnCountChanged(object? sender, EventArgs e)
     {
+        _listRead = !_screen.IsIncomplete;
+        UpdateAvailability();
         Count = _screen.Rows.Count;
         OnPropertyChanged(nameof(CounterText));
         OnPropertyChanged(nameof(HeldText));

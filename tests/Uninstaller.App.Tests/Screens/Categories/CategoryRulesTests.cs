@@ -4,11 +4,11 @@ using static Uninstaller.App.Tests.Screens.Programs.ProgramTestData;
 
 namespace Uninstaller.App.Tests.Screens.Categories;
 
-/// <summary>F-023 AC-1, AC-2, AC-4…AC-8, AC-11, AC-16 (counters). Pure rules on hand-made programs.</summary>
+/// <summary>F-023 AC-1, AC-2, AC-5…AC-8, AC-11, AC-16 (counters). Pure rules on hand-made programs.</summary>
 public sealed class CategoryRulesTests
 {
-    private static readonly CategoryContext Off = new(false, new DateOnly(2026, 11, 23));
-    private static readonly CategoryContext On = new(true, new DateOnly(2026, 11, 23));
+    private static readonly CategoryContext Off = new(false);
+    private static readonly CategoryContext On = new(true);
 
     private static InstalledProgram[] Four() =>
     [
@@ -31,14 +31,6 @@ public sealed class CategoryRulesTests
         Assert.Equal(["a", "s"], Members(Four(), ProgramCategory.All, On));
         Assert.Equal(["s"], Members(Four(), ProgramCategory.System, On)); // independent of the setting
         Assert.Equal(["h", "hs"], Members(Four(), ProgramCategory.Hidden, On));
-    }
-
-    [Fact]
-    public void Recent_IncludesTheBoundaryDay_AC4()
-    {
-        var programs = new[] { P("in", "In", date: new DateOnly(2026, 11, 23)), P("out", "Out", date: new DateOnly(2026, 11, 22)), P("none", "None") };
-
-        Assert.Equal(["in"], Members(programs, ProgramCategory.Recent, Off));
     }
 
     [Fact]

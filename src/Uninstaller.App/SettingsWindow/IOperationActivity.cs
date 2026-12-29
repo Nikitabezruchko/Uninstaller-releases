@@ -9,7 +9,7 @@ public interface IOperationActivity
 /// <summary>
 /// The sources of the sign (read lazily: the removal coordinator itself depends on the shell, which opens this window):
 /// the removal flow (F-054 workflow and F-061 coordinator, including the confirmation and the flow screen), a manual purge or restore on
-/// the quarantine screen (F-043), and the store itself — a live removal session, a restore, an age or limit purge (F-041, F-042),
+/// the quarantine screen (F-043), and the store itself — a live removal session, a restore, an age purge (F-041),
 /// which also runs in the background.
 /// </summary>
 public sealed class RunningOperations(Func<bool> removalIsBusy, Func<bool> quarantineScreenIsBusy, Func<bool> storeIsInUse) : IOperationActivity

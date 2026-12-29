@@ -49,7 +49,7 @@ internal sealed class ProgramsRig : IDisposable
         Settings = Substitute.For<ISettingsStore>();
         Settings.Current.Returns(new AppSettings { QuarantineFolder = @"C:\Q" });
         Monitor = new FakeSystemChangeMonitor();
-        Categories = new ProgramCategoriesViewModel(Settings, Time, l, Ui, new ListLogger<ProgramCategoriesViewModel>(), newPrograms);
+        Categories = new ProgramCategoriesViewModel(Settings, l, Ui, new ListLogger<ProgramCategoriesViewModel>(), newPrograms);
         Coordinator = new CatalogRefreshCoordinator(Catalog, Monitor, Settings, Time, new ListLogger<CatalogRefreshCoordinator>());
         Screen = new ProgramsScreenViewModel(Catalog, Model, Selection, Ui, l, Debouncer, System.Environment, Log, Categories, Coordinator, checks, Notices);
     }

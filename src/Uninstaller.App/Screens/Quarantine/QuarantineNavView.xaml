@@ -5,8 +5,12 @@
              xmlns:q="clr-namespace:Uninstaller.App.Screens.Quarantine"
              xmlns:controls="clr-namespace:Uninstaller.App.Controls"
              Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
     <StackPanel>
-        <TextBlock Text="{Binding HeldText}" FontSize="11" Margin="12,0,12,4" TextWrapping="Wrap" FontFamily="{DynamicResource Font.Ui}" Foreground="{DynamicResource Brush.Sub}" />
+        <TextBlock Text="{Binding HeldText}" FontSize="11" Margin="12,0,12,4" TextWrapping="Wrap" FontFamily="{DynamicResource Font.Ui}" Foreground="{DynamicResource Brush.Sub}"
+                   Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}" />
         <RadioButton Style="{DynamicResource Menu.Item}" GroupName="ExtrasNav" Content="{Binding ExtrasTitle}" controls:Frost.Icon="Toolbox24"
                      IsChecked="{Binding IsExtrasOpen, Mode=OneWay}" Command="{Binding OpenExtrasCommand}"
                      Visibility="{Binding ExtrasTitle, Converter={x:Static q:NullToCollapsed.Instance}, FallbackValue=Collapsed}"
@@ -15,6 +19,7 @@
         <RadioButton Style="{DynamicResource Menu.Item}" GroupName="QuarantineNav" Content="{Binding Title}"
                      controls:Frost.Icon="Box24" controls:Frost.Counter="{Binding CounterText}"
                      IsChecked="{Binding IsOpen, Mode=OneWay}" Command="{Binding OpenCommand}"
+                     Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}"
                      AutomationProperties.AutomationId="QuarantineMenuItem" />
     </StackPanel>
 </UserControl>

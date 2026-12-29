@@ -55,11 +55,6 @@ public sealed record AppSettings
 {
     public const int MinRetentionDays = 1;
     public const int MaxRetentionDays = 365;
-    public const long MinPermanentDeleteThresholdBytes = 100L << 20;
-    public const long MaxPermanentDeleteThresholdBytes = 100L << 30;
-    public const long MinQuarantineLimitBytes = 1L << 30;
-    public const long MaxQuarantineLimitBytes = 1L << 40;
-
     /// <summary>Folder name of the default quarantine in the root of the system volume.</summary>
     public const string DefaultQuarantineFolderName = "$UninstallerQuarantine";
 
@@ -71,9 +66,7 @@ public sealed record AppSettings
 
     public bool ShowSystemComponents { get; init; }
 
-    public bool SilentUninstall { get; init; }
-
-    public bool CloseProcesses { get; init; } = true;
+    public bool SilentUninstall { get; init; } = true;
 
     public bool ShowLowConfidence { get; init; } = true;
 
@@ -97,12 +90,6 @@ public sealed record AppSettings
     /// <summary>P-77: off = the user's consent to permanent deletion: nothing is asked, and everything a removal puts into quarantine
     /// is erased once it has finished successfully (SAFETY S-12).</summary>
     public bool UseFileQuarantine { get; init; } = true;
-
-    /// <summary>100 MiB .. 100 GiB.</summary>
-    public long PermanentDeleteThresholdBytes { get; init; } = 1L << 30;
-
-    /// <summary>1 GiB .. 1 TiB.</summary>
-    public long QuarantineLimitBytes { get; init; } = 10L << 30;
 
     /// <summary>Quarantine folder of the system volume; default "&lt;SystemDrive&gt;\$UninstallerQuarantine".</summary>
     public required string QuarantineFolder { get; init; }

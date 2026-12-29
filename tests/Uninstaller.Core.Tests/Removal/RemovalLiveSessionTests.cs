@@ -28,6 +28,6 @@ public sealed class RemovalLiveSessionTests
 
         Assert.False(store.IsOperationLive(session.OperationId));
         using var byUser = store.TryBeginPurge(session.OperationId, byUser: true);
-        Assert.NotNull(byUser); // the user may purge it at once; the age and limit runs may not (QuarantineOwnRunPurgeTests)
+        Assert.NotNull(byUser); // the user may purge it at once; the age run may not (QuarantineOwnRunPurgeTests)
     }
 }

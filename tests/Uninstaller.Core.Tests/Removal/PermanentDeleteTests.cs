@@ -13,10 +13,9 @@ using static Uninstaller.Core.Tests.Removal.RemovalFixture;
 
 namespace Uninstaller.Core.Tests.Removal;
 
-/// <summary>F-055: threshold, consent and the permanent deletion of files. Fakes only (S-17): nothing real is deleted.</summary>
+/// <summary>F-055 / P-77: the consent of the switched-off quarantine and what it erases. Fakes only (S-17): nothing real is deleted.</summary>
 public sealed class PermanentDeleteTests
 {
-    private const long Limit = 5;
     private const string Data = App + @"\Data";
     private readonly RemovalFixture _f = new();
 
@@ -24,11 +23,8 @@ public sealed class PermanentDeleteTests
 
     private static ImmutableArray<Finding> Sel(params Finding[] items) => [.. items];
 
-    private PermanentDeleteConsent Consent(ImmutableArray<Finding> selected, long limit = Limit) =>
-        PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, limit), true, PermanentDeleteGate.CaptureIdentities(selected, _f.Fs))!;
-
     private RemovalPlan Permanent(ImmutableArray<Finding> selected) =>
-        new(_f.Targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = Consent(selected) };
+        new(_f.Targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = OffConsent(selected) };
 
     private Task<RemovalSummary> Exec(RemovalPlan plan, CancellationToken? token = null) =>
         _f.Executor().ExecuteAsync(plan, _f.Index, cancellationToken: token ?? Ct);
@@ -41,30 +37,17 @@ public sealed class PermanentDeleteTests
 
     // ---- AC-1: the estimate ----
 
-    [Theory]
-    [InlineData(Limit, false)]
-    [InlineData(Limit - 1, false)]
-    [InlineData(Limit + 1, true)]
-    public void AC1_OnlyASumStrictlyAboveTheThreshold_Exceeds(long known, bool exceeds)
-    {
-        var assessment = PermanentDeleteGate.Assess(Sel(Sized(App + @"\a", known)), Limit);
-
-        Assert.Equal(exceeds, assessment.Exceeds);
-        Assert.Equal(known, assessment.KnownBytes);
-        Assert.Equal(exceeds, PermanentDeleteGate.TryConsent(Sel(Sized(App + @"\a", known)), assessment, true) is not null);
-    }
-
     [Fact]
     public void AC1_NestedIsNotDoubled_UnknownSizeCountsKnownChildren_Incomplete()
     {
         var folder = Sized(Data, 100, folder: true);
         var inside = Sized(Data + @"\a", 60);
-        var known = PermanentDeleteGate.Assess(Sel(folder, inside, Sized(Data + @"\a", 60)), Limit);
+        var known = PermanentDeleteGate.Assess(Sel(folder, inside, Sized(Data + @"\a", 60)), true);
         Assert.Equal(100, known.KnownBytes);
         Assert.False(known.IsIncomplete);
 
         var unknownFolder = Sized(Data, null, folder: true);
-        var partial = PermanentDeleteGate.Assess(Sel(unknownFolder, inside, Sized(Data + @"\b", null), Sized(Data + @"\c", 7)), Limit);
+        var partial = PermanentDeleteGate.Assess(Sel(unknownFolder, inside, Sized(Data + @"\b", null), Sized(Data + @"\c", 7)), true);
         Assert.Equal(67, partial.KnownBytes);
         Assert.True(partial.IsIncomplete);
     }
@@ -75,20 +58,19 @@ public sealed class PermanentDeleteTests
         var value = _f.Reg(Run, "App").WithSize(1000);
         var blocked = Sized(App + @"\x", 1000).WithSkipReason(SkipReason.Create(SkipReasonKind.VolumeNotSupported));
 
-        Assert.Equal(0, PermanentDeleteGate.Assess(Sel(value, blocked, _f.Find(new ServiceTarget("svc")).WithSize(500)), Limit).KnownBytes);
+        Assert.Equal(0, PermanentDeleteGate.Assess(Sel(value, blocked, _f.Find(new ServiceTarget("svc")).WithSize(500)), true).KnownBytes);
     }
 
     // ---- AC-2: consent ----
 
     [Fact]
-    public void AC2_NoConsentWithoutExcessOrWithoutTheExplicitAnswer()
+    public void AC2_NoConsentWithTheQuarantineOn_WhateverTheSize_OrForAnotherAssessment()
     {
-        var small = Sel(Sized(App + @"\a", 1));
-        var big = Sel(Sized(App + @"\a", 10));
+        var big = Sel(Sized(App + @"\a", 50L << 30));
+        var other = Sel(Sized(App + @"\b", 1));
 
-        Assert.Null(PermanentDeleteGate.TryConsent(small, PermanentDeleteGate.Assess(small, Limit), true));
-        Assert.Null(PermanentDeleteGate.TryConsent(big, PermanentDeleteGate.Assess(big, Limit), false));
-        Assert.Null(PermanentDeleteGate.TryConsent(big, PermanentDeleteGate.Assess(small, Limit), true));
+        Assert.Null(PermanentDeleteGate.TryConsent(big, PermanentDeleteGate.Assess(big, false)));
+        Assert.Null(PermanentDeleteGate.TryConsent(big, PermanentDeleteGate.Assess(other, true)));
     }
 
     [Fact]
@@ -97,7 +79,7 @@ public sealed class PermanentDeleteTests
         _f.Fs.AddFile(App + @"\a", "1234567").AddFile(App + @"\b", "1234567");
         var first = Sel(Sized(App + @"\a", 7));
         var other = Sel(Sized(App + @"\b", 7));
-        var consent = Consent(first);
+        var consent = OffConsent(first)!;
 
         var foreign = await Exec(new(_f.Targets, other, QuarantineMode.PermanentByUserChoice) { Consent = consent });
         Assert.Equal("UnsupportedMode", foreign.FailureCode);
@@ -115,8 +97,7 @@ public sealed class PermanentDeleteTests
     // ---- P-77: the file quarantine switched off ----
 
     private PermanentDeleteConsent? OffConsent(ImmutableArray<Finding> selected) => PermanentDeleteGate.TryConsent(selected,
-        PermanentDeleteGate.Assess(selected, Limit, quarantineDisabled: true), true,
-        PermanentDeleteGate.CaptureIdentities(selected, _f.Fs, withFolders: true));
+        PermanentDeleteGate.Assess(selected, true), PermanentDeleteGate.CaptureIdentities(selected, _f.Fs));
 
     [Fact]
     public void P77_ConsentNeedsSomethingSelected_NotTheSize()
@@ -128,7 +109,7 @@ public sealed class PermanentDeleteTests
     }
 
     [Fact]
-    public async Task P77_ConsentBelowTheThreshold_DeletesOnce_ButNotAChangedSelection()
+    public async Task P77_ConsentOfASmallSelection_DeletesOnce_ButNotAChangedSelection()
     {
         _f.Fs.AddFile(App + @"\a", "1").AddFile(App + @"\b", "1");
         var first = Sel(Sized(App + @"\a", 1));
@@ -338,7 +319,7 @@ public sealed class PermanentDeleteTests
     {
         _f.Registry.AddKey(Cu, View, Key).AddValue(Cu, View, Run, "App", RegistryValue.String(Exe));
         var selected = Sel(Folder(), _f.Reg(Run, "App"));
-        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, Limit, quarantineDisabled: true), true)!;
+        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, true))!;
 
         var result = await ExecOff(selected, consent);
 
@@ -427,8 +408,8 @@ public sealed class PermanentDeleteTests
         }
 
         ImmutableArray<Finding> selected = [.. findings.Select(p => f.File(p).WithSize(1))];
-        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, Limit, quarantineDisabled: true), true,
-            PermanentDeleteGate.CaptureIdentities(selected, f.Fs, withFolders: true))!;
+        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, true),
+            PermanentDeleteGate.CaptureIdentities(selected, f.Fs))!;
         var reads = 0;
         var erasing = false;
         var progress = new List<RemovalProgress>();
@@ -469,7 +450,7 @@ public sealed class PermanentDeleteTests
     // ---- AC-3: file, registry, busy file ----
 
     [Fact]
-    public async Task AC3_FileDeletedPermanently_RegistryExported_DecisionIntentAndResultRecorded()
+    public async Task AC3_FileAndRegistryCopyErased_DecisionRecordedBeforeTheFirstChange()
     {
         _f.Fs.AddFile(App + @"\a", "1234567");
         _f.Registry.AddKey(Cu, View, Key).AddValue(Cu, View, Run, "App", RegistryValue.String(Exe));
@@ -478,14 +459,15 @@ public sealed class PermanentDeleteTests
 
         var result = await Exec(Permanent(Sel(file, value)));
 
-        Assert.Equal([RemovalStatus.DeletedPermanently, RemovalStatus.Quarantined], result.Items.Select(i => i.Status));
+        Assert.All(result.Items, i => Assert.Equal(RemovalStatus.DeletedPermanently, i.Status));
         Assert.Equal(7, result.Total.MovedBytes);
         Assert.False(_f.Fs.Exists(App + @"\a"));
         Assert.Contains(_f.World.Mutations.All, m => m.Target.EndsWith(".reg", StringComparison.Ordinal) && m.Kind == MutationKind.WriteFileAtomic);
         var journal = _f.World.Journal.Entries.Select(e => e.Kind).ToList();
         Assert.True(journal.IndexOf(JournalActionKind.PermanentDeleteChosen) < journal.IndexOf(JournalActionKind.RemovalPlanned));
-        Assert.Contains(await Items(), i => i.Source == App + @"\a" && i.State == QuarantineItemState.DeletedPermanently && i.Slot is null);
-        Assert.Contains(await Items(), i => i.Kind == QuarantineItemKind.RegistryValue);
+        var decision = _f.World.Journal.Entries.Single(e => e.Kind == JournalActionKind.PermanentDeleteChosen);
+        Assert.Equal(("quarantineOff", "7"), (decision.Data["reason"], decision.Data["knownBytes"]));
+        Assert.DoesNotContain(await Items(), i => i.State == QuarantineItemState.InQuarantine);
     }
 
     [Fact]
@@ -515,7 +497,7 @@ public sealed class PermanentDeleteTests
     // ---- AC-4: protections ----
 
     [Fact]
-    public async Task AC4_Link_IsDeletedAsALink_TargetStaysIntact()
+    public async Task AC4_Link_IsErasedAsALink_TargetStaysIntact()
     {
         const string target = @"C:\Windows\target.dll";
         _f.Fs.AddFile(target, "windows").AddFile(App + @"\a", "1234567").AddSymbolicLink(App + @"\link", target, isDirectory: false);
@@ -559,56 +541,14 @@ public sealed class PermanentDeleteTests
         Assert.Equal(0, _f.Fs.CallCount(FakeFileSystemOperation.DeleteFile));
     }
 
-    [Fact]
-    public async Task AC4_QuarantineSession_RefusesToDelete()
-    {
-        _f.Fs.AddFile(App + @"\a", "1234567");
-        var session = _f.World.CreateStore().OpenSession(QuarantineWorld.Info());
-
-        Assert.Throws<InvalidOperationException>(() => session.DeleteChecked(App + @"\a", QuarantineItemKind.File, 7, _f.Fs.GetQuarantineSourceIdentity(App + @"\a")!));
-        Assert.True(_f.Fs.Exists(App + @"\a"));
-    }
-
     // ---- S1-1 / R1-1: only what the user consented to (the identity recorded at the consent) is deleted ----
 
+    // P-40 safety-1 T-1: without a consent (quarantine on) even a large selection goes to quarantine.
     [Fact]
-    public async Task S11_FolderIsNeverDeletedPermanently_GoesToQuarantine_NewFileInsideStaysRestorable()
-    {
-        _f.Fs.AddFile(Data + @"\a", "123").AddFile(Data + @"\b", "4567");
-        var folder = await _f.Scan(_f.File(Data, folder: true));
-        var plan = Permanent(Sel(folder));
-        _f.Fs.AddFile(Data + @"\late.dll", "");
-
-        var result = await Exec(plan);
-
-        Assert.DoesNotContain(result.Items, i => i.Status == RemovalStatus.DeletedPermanently);
-        Assert.Equal(0, _f.Fs.CallCount(FakeFileSystemOperation.DeleteFile));
-        Assert.DoesNotContain(await Items(), i => i.State == QuarantineItemState.DeletedPermanently);
-    }
-
-    // P-40 safety-1 T-3: the dialog promises "folders go to quarantine" - a file found separately INSIDE a selected folder too.
-    [Fact]
-    public async Task T3_FileInsideASelectedFolder_InPermanentMode_IsQuarantinedNotDeleted()
-    {
-        _f.Fs.AddFile(Data + @"\a", "123").AddFile(Data + @"\b", "4567");
-        var folder = await _f.Scan(_f.File(Data, folder: true));
-        var inner = Sized(Data + @"\a", 3);
-        var plan = Permanent(Sel(folder, inner));
-
-        var result = await Exec(plan);
-
-        Assert.DoesNotContain(result.Items, i => i.Status == RemovalStatus.DeletedPermanently);
-        Assert.Equal(0, _f.Fs.CallCount(FakeFileSystemOperation.DeleteFile));
-        Assert.DoesNotContain(await Items(), i => i.State == QuarantineItemState.DeletedPermanently);
-    }
-
-    // P-40 safety-1 T-1: without the explicit consent (quarantine mode: the answer was "quarantine", none or a closed dialog)
-    // a selection above the threshold still goes to quarantine and nothing is deleted permanently.
-    [Fact]
-    public async Task T1_QuarantineMode_AboveTheThreshold_DeletesNothingPermanently()
+    public async Task T1_QuarantineMode_LargeSelection_DeletesNothingPermanently()
     {
         _f.Fs.AddFile(App + @"\a", "1234567");
-        var selected = Sel(Sized(App + @"\a", Limit + 10));
+        var selected = Sel(Sized(App + @"\a", 50L << 30));
 
         var result = await Exec(new(_f.Targets, selected, QuarantineMode.Quarantine));
 
@@ -632,29 +572,17 @@ public sealed class PermanentDeleteTests
     }
 
     [Fact]
-    public async Task S11_FileWithoutARecordedIdentity_GoesToQuarantine_NotDeleted()
+    public async Task P92_QuarantineSwitchedOffAfterTheScan_ATopLevelFileStaysInQuarantine()
     {
         _f.Fs.AddFile(App + @"\a", "1234567");
         var selected = Sel(Sized(App + @"\a", 7));
-        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, Limit), true)!;
+        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, true))!; // nothing was recorded
 
         var result = await Exec(new(_f.Targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = consent });
 
         Assert.Equal(RemovalStatus.Quarantined, Assert.Single(result.Items).Status);
         Assert.Equal(0, _f.Fs.CallCount(FakeFileSystemOperation.DeleteFile));
-    }
-
-    [Fact]
-    public async Task S11_JunctionInsideAFolder_FolderGoesToQuarantine_WindowsUntouched()
-    {
-        _f.Fs.AddFile(@"C:\Windows\w.dll", "w").AddFile(Data + @"\a", "1234567").AddJunction(Data + @"\j", @"C:\Windows");
-        var folder = await _f.Scan(_f.File(Data, folder: true));
-
-        var result = await Exec(Permanent(Sel(folder)));
-
-        Assert.DoesNotContain(result.Items, i => i.Status == RemovalStatus.DeletedPermanently);
-        Assert.True(_f.Fs.Exists(@"C:\Windows\w.dll"));
-        Assert.Empty(_f.World.MutationsUnder(@"C:\Windows"));
+        Assert.True(await InSlot(App + @"\a"));
     }
 
     [Fact]
@@ -703,10 +631,10 @@ public sealed class PermanentDeleteTests
         Assert.NotEqual(RemovalStatus.DeletedPermanently, Assert.Single(result.Items).Status);
         Assert.True(appends >= 2);
         Assert.True(_f.Fs.Exists(App + @"\a"));
-        Assert.Equal(0, _f.Fs.CallCount(FakeFileSystemOperation.DeleteFile));
+        Assert.DoesNotContain(_f.World.Mutations.All, m => m.Kind == MutationKind.DeleteFile && m.Target.StartsWith(App, StringComparison.OrdinalIgnoreCase));
     }
 
-    // ---- AC-5: partial failure, cancellation, no restore ----
+    // ---- AC-5: partial failure, no restore ----
 
     [Fact]
     public async Task AC5_PartialFailure_SeparatesDeletedFromRemaining_DeletedCannotBeRestored()
@@ -719,36 +647,6 @@ public sealed class PermanentDeleteTests
         Assert.Equal("Busy", result.Items[1].ReasonCode);
         Assert.True(_f.Fs.Exists(App + @"\b"));
         Assert.False(_f.Fs.Exists(App + @"\a") || _f.Fs.Exists(App + @"\c"));
-        var items = await Items();
-        Assert.Equal(QuarantineItemState.DeletedPermanently, items.Single(i => i.Source == App + @"\a").State);
-        Assert.Equal(QuarantineItemState.Failed, items.Single(i => i.Source == App + @"\b").State);
-
-        var id = (await _f.World.CreateStore().EnumerateAsync(Ct)).Single().OperationId;
-        using var executor = new RestoreExecutor(_f.World.CreateStore(), [new FileRemovalHandler()], _f.World.Journal,
-            (targets, _) => Task.FromResult<ForeignInstallIndex?>(new(targets, 1, [], PathTrie.Build([]), [])));
-        var restored = await executor.RestoreAsync(new(id), cancellationToken: Ct);
-        Assert.DoesNotContain(restored.Items, r => r.Outcome.Status is RestoreStatus.Restored or RestoreStatus.Renamed);
-        Assert.False(_f.Fs.Exists(App + @"\a"));
-    }
-
-    [Fact]
-    public async Task AC5_CancelBetweenElements_NextElementIsNotTouched()
-    {
-        _f.Fs.AddFile(App + @"\a", "123").AddFile(App + @"\b", "4567").AddFile(App + @"\c", "89");
-        using var cancel = new CancellationTokenSource();
-        _f.Fs.OnOperation = (op, _) =>
-        {
-            if (op == FakeFileSystemOperation.DeleteFile)
-            {
-                cancel.Cancel();
-            }
-        };
-
-        var result = await Exec(Permanent(Sel(Sized(App + @"\a", 3), Sized(App + @"\b", 4), Sized(App + @"\c", 2))), cancel.Token);
-
-        Assert.True(result.Cancelled);
-        Assert.Equal(1, _f.Fs.CallCount(FakeFileSystemOperation.DeleteFile));
-        Assert.Equal(2, new[] { "a", "b", "c" }.Count(n => _f.Fs.Exists(App + @"\" + n)));
-        Assert.Equal(2, result.Items.Count(i => i.Status == RemovalStatus.NotExecuted));
+        Assert.DoesNotContain(await Items(), i => i.State == QuarantineItemState.InQuarantine); // nothing of the erased files to restore
     }
 }

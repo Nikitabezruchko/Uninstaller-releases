@@ -304,9 +304,6 @@
   <data name="Category.EmptyApps" xml:space="preserve">
     <value>No se han encontrado aplicaciones</value>
   </data>
-  <data name="Category.Recent" xml:space="preserve">
-    <value>Recientes</value>
-  </data>
   <data name="Category.Large" xml:space="preserve">
     <value>Grandes</value>
   </data>
@@ -626,37 +623,31 @@
     <value>Continuar</value>
   </data>
   <data name="Flow.Step.closeProcesses" xml:space="preserve">
-    <value>Cerrar aplicaciones</value>
+    <value>Finalizar procesos</value>
   </data>
   <data name="Flow.Process.Title" xml:space="preserve">
-    <value>Aplicaciones en ejecución</value>
-  </data>
-  <data name="Flow.Process.Warning" xml:space="preserve">
-    <value>Guarde su trabajo antes de cerrar estas aplicaciones. Los cambios sin guardar pueden perderse.</value>
+    <value>Quedan procesos activos</value>
   </data>
   <data name="Flow.Process.Remaining" xml:space="preserve">
-    <value>No se ha podido confirmar el cierre de algunas aplicaciones. ¿Continuar sin cerrarlas?</value>
-  </data>
-  <data name="Flow.Process.Close" xml:space="preserve">
-    <value>Cerrar las aplicaciones de la lista</value>
+    <value>Si omites este paso, podrían quedar algunos archivos.</value>
   </data>
   <data name="Flow.Process.Skip" xml:space="preserve">
-    <value>Continuar sin cerrar</value>
+    <value>Omitir</value>
   </data>
   <data name="Flow.Step.prepare" xml:space="preserve">
     <value>Preparación</value>
   </data>
   <data name="Flow.Step.uninstaller" xml:space="preserve">
-    <value>Desinstalador</value>
+    <value>Desinstalación</value>
   </data>
   <data name="Flow.Step.scan" xml:space="preserve">
     <value>Búsqueda de restos</value>
   </data>
   <data name="Flow.Step.selection" xml:space="preserve">
-    <value>Selección</value>
+    <value>Elegir restos</value>
   </data>
   <data name="Flow.Step.removal" xml:space="preserve">
-    <value>Eliminación de restos</value>
+    <value>Limpieza</value>
   </data>
   <data name="Flow.Step.summary" xml:space="preserve">
     <value>Resumen</value>
@@ -910,9 +901,6 @@
   <data name="Summary.Metric.Permanent" xml:space="preserve">
     <value>Eliminados definitivamente</value>
   </data>
-  <data name="Permanent.Later" xml:space="preserve">
-    <value>Cerrar (a la cuarentena)</value>
-  </data>
   <data name="Summary.Metric.Skipped" xml:space="preserve">
     <value>Conservados</value>
   </data>
@@ -1089,22 +1077,6 @@
   </data>
   <data name="Results.FreedLater" xml:space="preserve">
     <value>Al vaciar la cuarentena: {0}</value>
-  </data>
-  <data name="Permanent.Title" xml:space="preserve">
-    <value>¿Cuarentena o eliminación definitiva?</value>
-  </data>
-  <data name="Permanent.Message" xml:space="preserve">
-    <value>Los archivos y carpetas seleccionados son grandes: {0}. Elija qué hacer con ellos.
-
-Cuarentena (recomendado, se pueden restaurar): se libera ahora {1}; al vaciar la cuarentena {2}.
-
-Eliminar definitivamente (no se pueden restaurar): se libera ahora {3}; al vaciar la cuarentena {4}. Solo los archivos sueltos se eliminan definitivamente. Las carpetas siempre pasan a la cuarentena.</value>
-  </data>
-  <data name="Permanent.Quarantine" xml:space="preserve">
-    <value>Mover a la cuarentena</value>
-  </data>
-  <data name="Permanent.Permanent" xml:space="preserve">
-    <value>Eliminar archivos definitivamente</value>
   </data>
   <data name="Force.Refused.Stale" xml:space="preserve">
     <value>El programa ha cambiado o ha desaparecido desde que lo seleccionó. No se ha cambiado nada. Selecciónelo de nuevo</value>
@@ -1704,31 +1676,16 @@ Eliminar definitivamente (no se pueden restaurar): se libera ahora {3}; al vacia
     <value>Mostrar restos de otros programas (solo lectura)</value>
   </data>
   <data name="Settings.SilentUninstall" xml:space="preserve">
-    <value>Desinstalar sin ventanas adicionales (si es posible)</value>
-  </data>
-  <data name="Settings.CloseProcesses" xml:space="preserve">
-    <value>Cerrar los procesos del programa</value>
+    <value>Ocultar las ventanas del desinstalador del programa</value>
   </data>
   <data name="Settings.RetentionDays" xml:space="preserve">
     <value>Plazo de conservación, días</value>
-  </data>
-  <data name="Settings.LimitGb" xml:space="preserve">
-    <value>Límite de tamaño, GB</value>
   </data>
   <data name="Settings.UseFileQuarantine" xml:space="preserve">
     <value>Usar la cuarentena para archivos</value>
   </data>
   <data name="Settings.Hint.UseFileQuarantine" xml:space="preserve">
     <value>Si está desactivada, todo se elimina en el acto y sin más preguntas. Los archivos, las partidas guardadas y las entradas del registro no se pueden restaurar: no se guardan copias.</value>
-  </data>
-  <data name="Settings.Threshold" xml:space="preserve">
-    <value>Umbral de «cuarentena o definitivo»</value>
-  </data>
-  <data name="Settings.Unit.Mb" xml:space="preserve">
-    <value>MB</value>
-  </data>
-  <data name="Settings.Unit.Gb" xml:space="preserve">
-    <value>GB</value>
   </data>
   <data name="Settings.Folder" xml:space="preserve">
     <value>Carpeta de cuarentena (solo en el volumen del sistema)</value>
@@ -1806,7 +1763,7 @@ Eliminar definitivamente (no se pueden restaurar): se libera ahora {3}; al vacia
     <value>Cambiar la carpeta</value>
   </data>
   <data name="Flow.Step.games" xml:space="preserve">
-    <value>Eliminar los juegos elegidos</value>
+    <value>Eliminar software relacionado</value>
   </data>
   <data name="Library.Title" xml:space="preserve">
     <value>Juegos del lanzador</value>
@@ -2140,14 +2097,8 @@ Eliminar definitivamente (no se pueden restaurar): se libera ahora {3}; al vacia
   <data name="Flow.RemovalFiles" xml:space="preserve">
     <value>En esta carpeta: {0} de {1}</value>
   </data>
-  <data name="Flow.Process.Recheck" xml:space="preserve">
-    <value>Comprobar de nuevo</value>
-  </data>
-  <data name="Flow.Process.Terminate" xml:space="preserve">
-    <value>Forzar cierre</value>
-  </data>
-  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
-    <value>Puedes cerrarlas tú y comprobar de nuevo. Forzar el cierre las detiene al instante: se perderán los datos sin guardar.</value>
+  <data name="Flow.Process.Retry" xml:space="preserve">
+    <value>Reintentar</value>
   </data>
   <data name="Summary.Kept.Text" xml:space="preserve">
     <value>Siguen en cuarentena: {0}, {1}. La cuarentena está desactivada, pero estos elementos no se borraron.</value>

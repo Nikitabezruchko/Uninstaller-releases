@@ -24,8 +24,8 @@ public sealed class ProgramsScreenRefreshTests : IDisposable
         _culture.Dispose();
     }
 
-    private static ProgramRecord Rec(string id, string name, bool hidden = false, DateOnly? date = null) =>
-        new(new ProgramId(id), "registry", null, 0, new ProgramData { DisplayName = name, KeyName = id, InstallDate = date, ParentKeyName = hidden ? "parent" : null }, [id]);
+    private static ProgramRecord Rec(string id, string name, bool hidden = false) =>
+        new(new ProgramId(id), "registry", null, 0, new ProgramData { DisplayName = name, KeyName = id, ParentKeyName = hidden ? "parent" : null }, [id]);
 
     [Fact]
     public async Task Start_StartsTheCoordinatorOnce_AndSignalsFromThePoolReachTheScreenOnlyThroughTheUiQueue_AC17()
@@ -133,10 +133,10 @@ public sealed class ProgramsScreenRefreshTests : IDisposable
     [Fact]
     public async Task SelectionStays_WhenTheProgramIsInTheNewCategory_AC13()
     {
-        await _rig.LoadAsync(Rec("old", "Old"), Rec("new", "New", date: DateOnly.FromDateTime(_rig.Time.GetLocalNow().DateTime)));
+        await _rig.LoadAsync(Rec("old", "Old"), Rec("new", "New"));
         _rig.Screen.SelectedRow = _rig.Screen.Rows.Single(r => r.Name == "New");
 
-        _rig.Categories.Selected = _rig.Categories.Items.Single(i => i.Category == ProgramCategory.Recent);
+        _rig.Categories.Selected = _rig.Categories.Items.Single(i => i.Category == ProgramCategory.Apps);
 
         Assert.Equal("New", _rig.Selection.Current?.DisplayName);
     }

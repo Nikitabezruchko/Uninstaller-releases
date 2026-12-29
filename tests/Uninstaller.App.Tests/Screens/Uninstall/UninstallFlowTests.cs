@@ -45,7 +45,7 @@ public sealed class UninstallFlowTests : IDisposable
         var quarantine = new QuarantineRig();
         var screen = new QuarantineScreenViewModel(quarantine.Store, quarantine.Restore, quarantine.Catalog, quarantine.Dialogs,
             quarantine.L, NullLogger<QuarantineScreenViewModel>.Instance);
-        using var categories = new ProgramCategoriesViewModel(Substitute.For<ISettingsStore>(), TimeProvider.System, quarantine.L,
+        using var categories = new ProgramCategoriesViewModel(Substitute.For<ISettingsStore>(), quarantine.L,
             new ImmediateDispatcher(), new ListLogger<ProgramCategoriesViewModel>());
         using var nav = new QuarantineNavViewModel(_rig.Navigation, _rig.Shell, screen, new QuarantineInspectorViewModel(screen),
             categories, quarantine.L, removal: _rig.Coordinator);
@@ -66,36 +66,73 @@ public sealed class UninstallFlowTests : IDisposable
         Assert.Same(screen, _rig.Navigation.CurrentScreen);
     }
 
+    [Fact]
+    public void RelatedSoftwareStepIsHiddenUntilItRuns()
+    {
+        var step = new FlowStepItem("games", "Related software");
+        Assert.False(step.IsVisible);
+        step.State = StepState.Running;
+        Assert.True(step.IsVisible);
+        step.State = StepState.Done;
+        Assert.True(step.IsVisible);
+        step.State = StepState.Skipped;
+        Assert.False(step.IsVisible);
+        step.SkippedByUser = true;
+        Assert.True(step.IsVisible);
+    }
+
     [Theory]
-    [InlineData(true, 0, ProcessAnswer.CloseListed)]
-    [InlineData(true, 2, ProcessAnswer.Cancel)]
-    [InlineData(false, 0, ProcessAnswer.Recheck)] // BUG-047-02
-    [InlineData(false, 1, ProcessAnswer.Terminate)]
-    [InlineData(false, 2, ProcessAnswer.ContinueWithoutClosing)]
-    [InlineData(false, 3, ProcessAnswer.Cancel)]
-    public async Task ProcessPromptsDefaultToCancel(bool first, int button, ProcessAnswer expected)
+    [InlineData(0, ProcessAnswer.ContinueWithoutClosing)]
+    [InlineData(1, ProcessAnswer.Retry)]
+    [InlineData(-1, ProcessAnswer.Cancel)]
+    public async Task OnlyFailedProcessesPromptForSkipOrRetry(int button, ProcessAnswer expected)
     {
         IUninstallInteraction interaction = await ResultsAsync();
         var process = new ProcessInstance(42, 10, 1, "user", @"C:\Zephyr\Zephyr.exe");
-        UninstallQuestion<ProcessAnswer> question = first ? new CloseProcessesQuestion([process]) : new ProcessesRemainingQuestion([process]);
-        var answer = interaction.AskAsync(question, UninstallRig.Ct);
+        var answer = interaction.AskAsync(new ProcessesRemainingQuestion([process]), UninstallRig.Ct);
         var dialog = await _rig.DialogAsync<ProcessQuestionViewModel>();
-        Assert.Same(dialog.Buttons[^1], dialog.DefaultButton);
-        Assert.Contains(process.Path, dialog.Message);
-        UninstallRig.Click(dialog, button);
+        Assert.Equal(2, dialog.Buttons.Count);
+        Assert.Equal("Zephyr.exe", Assert.IsType<ProcessQuestionBody>(dialog.Body).Executables);
+        if (button < 0)
+        {
+            dialog.CancelCommand.Execute(null);
+        }
+        else
+        {
+            UninstallRig.Click(dialog, button);
+        }
+
         await _rig.UntilAsync(() => answer.IsCompleted);
         Assert.Equal(expected, await answer);
     }
 
-    /// <summary>F-055, F-069: closing a question of the workflow is its careful answer — nothing is erased for good and no game is lost.</summary>
+    [Theory]
+    [InlineData(false, ProcessAnswer.Retry)]
+    [InlineData(true, ProcessAnswer.Cancel)]
+    public async Task ProcessesEndingByThemselves_CloseThePrompt_ButNeverOverturnACancel(bool cancelFirst, ProcessAnswer expected)
+    {
+        IUninstallInteraction interaction = await ResultsAsync();
+        using var ended = new CancellationTokenSource();
+        var process = new ProcessInstance(42, 10, 1, "user", @"C:\Zephyr\Zephyr.exe");
+        var answer = interaction.AskAsync(new ProcessesRemainingQuestion([process], ended.Token), UninstallRig.Ct);
+        var dialog = await _rig.DialogAsync<ProcessQuestionViewModel>();
+        if (cancelFirst)
+        {
+            dialog.CancelCommand.Execute(null);
+        }
+
+        await ended.CancelAsync();
+        await _rig.UntilAsync(() => answer.IsCompleted);
+        Assert.Equal(expected, await answer);
+    }
+
+    /// <summary>F-069: closing a question of the workflow is its careful answer — no game is lost.</summary>
     [Fact]
     public async Task ClosedQuestions_AreAnsweredCarefully()
     {
         IUninstallInteraction interaction = await ResultsAsync();
-        var permanent = new PermanentDeleteQuestion(new PermanentDeleteAssessment(1024, 0, false), SpaceEstimates.Empty, SpaceEstimates.Empty);
         var library = new LibraryQuestion(3, 1024, SizeIncomplete: false);
 
-        Assert.Equal(PermanentDeleteAnswer.Quarantine, await AnswerAsync<PermanentDeleteQuestionViewModel, PermanentDeleteAnswer>(interaction.AskAsync(permanent, UninstallRig.Ct), Close));
         Assert.Equal(LibraryAnswer.Keep, await AnswerAsync<LibraryQuestionViewModel, LibraryAnswer>(interaction.AskAsync(library, UninstallRig.Ct), Close));
         Assert.Same(GameChoice.Closed, await AnswerAsync<GameChoiceViewModel, GameChoice>(interaction.ChooseGamesAsync(new GameChoiceRequest([]), UninstallRig.Ct), Close));
         Assert.Equal(ProcessAnswer.Cancel, await interaction.AskAsync(new UnknownQuestion(), UninstallRig.Ct)); // nobody is asked what the screen cannot show

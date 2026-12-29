@@ -15,12 +15,12 @@ public sealed class QaM5QuarantineTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static QuarantineWorld World(long limit = 10 * G)
+    private static QuarantineWorld World()
     {
         var world = new QuarantineWorld().WithRoot(CRoot);
         world.Settings.Current.Returns(new AppSettings
         {
-            QuarantineFolder = CRoot, PreviousQuarantineFolders = new PathList([]), QuarantineLimitBytes = limit,
+            QuarantineFolder = CRoot, PreviousQuarantineFolders = new PathList([]),
         });
         return world;
     }
@@ -70,11 +70,10 @@ public sealed class QaM5QuarantineTests
     [Fact]
     public async Task IsQuarantineInUse_FalseAfterFailedOrFinishedPurgeRun()
     {
-        var world = World(limit: 1);
+        var world = World();
         Record(world, 40, 3 * G);
         var store = world.CreateStore();
 
-        await store.PurgeOverLimitAsync(Ct);
         await store.PurgeExpiredAsync(Ct);
 
         Assert.False(store.IsQuarantineInUse);
@@ -90,7 +89,7 @@ public sealed class QaM5QuarantineTests
 
         world.Settings.Current.Returns(new AppSettings
         {
-            QuarantineFolder = DRoot, PreviousQuarantineFolders = new PathList([CRoot]), QuarantineLimitBytes = 10 * G,
+            QuarantineFolder = DRoot, PreviousQuarantineFolders = new PathList([CRoot]),
         });
         var second = session.Plan(File(@"C:\Users\u\b.txt")).Item;
 
@@ -108,38 +107,38 @@ public sealed class QaM5QuarantineTests
     [Fact]
     public async Task T7_ManifestAppendFails_NextRunWritesPurgedWithoutDeletingAgain()
     {
-        var world = World(limit: 1);
+        var world = World();
         var first = Record(world, 40, 3 * G);
-        var second = Record(world, 20, 3 * G);
+        var second = Record(world, 35, 3 * G);
         world.Fs.InjectFault(FakeFileSystemOperation.AppendLine, first.Manifest, IoErrorKind.DiskFull, times: 1);
         var store = world.CreateStore();
 
-        var run1 = await store.PurgeOverLimitAsync(Ct);
-        Assert.True(run1.Purge.Stopped);
+        var run1 = await store.PurgeExpiredAsync(Ct);
+        Assert.True(run1.Stopped);
         Assert.False(world.Fs.Exists(first.Slot));
         Assert.True(world.Fs.Exists(second.Slot));
 
-        var run2 = await world.CreateStore().PurgeOverLimitAsync(Ct);
+        await world.CreateStore().PurgeExpiredAsync(Ct);
 
         var firstDone = !world.Fs.Exists(first.Manifest) || world.Lines(first.Manifest).Any(l => l.Contains("Purged", StringComparison.Ordinal));
         Assert.True(firstDone);
         Assert.Contains(world.Journal.Entries, e => e.OperationId == first.Op && e.Kind == JournalActionKind.PurgedFromQuarantine);
-        Assert.False(world.Fs.Exists(second.Slot) && run2.LimitReached);
+        Assert.False(world.Fs.Exists(second.Slot));
     }
 
     [Fact]
     public async Task T7_JournalFailsAfterPurgedInManifest_NextRunDoesNotDuplicatePurgedAndDoesNotCrash()
     {
-        var world = World(limit: 1);
+        var world = World();
         var first = Record(world, 40, 3 * G);
-        Record(world, 20, 3 * G);
+        Record(world, 35, 3 * G);
         world.Journal.Fail = true;
 
-        var run1 = await world.CreateStore().PurgeOverLimitAsync(Ct);
-        Assert.True(run1.Purge.Stopped);
+        var run1 = await world.CreateStore().PurgeExpiredAsync(Ct);
+        Assert.True(run1.Stopped);
 
         world.Journal.Fail = false;
-        await world.CreateStore().PurgeOverLimitAsync(Ct);
+        await world.CreateStore().PurgeExpiredAsync(Ct);
 
         var purgedLines = world.Fs.Exists(first.Manifest) ? world.Lines(first.Manifest).Count(l => l.Contains("Purged", StringComparison.Ordinal)) : 1;
         Assert.Equal(1, purgedLines);
@@ -149,14 +148,14 @@ public sealed class QaM5QuarantineTests
         Assert.True(world.Journal.Entries.Count(e => e.Kind == JournalActionKind.PurgedFromQuarantine) <= 1);
     }
 
-    // ---- P-44/P-45/P-46 races: age purge x limit purge x manual purge x restore reservation ----
+    // ---- P-44/P-45/P-46 races: age purge x manual purge x restore reservation ----
 
     [Fact]
     public async Task AllPurgePathsAndRestoreReservationAtOnce_EachItemPurgedAtMostOnce_RestoredOneUntouched()
     {
         for (var round = 0; round < 15; round++)
         {
-            var world = World(limit: 1);
+            var world = World();
             var records = Enumerable.Range(0, 6).Select(i => Record(world, 40 + i, 3 * G)).ToList();
             var held = records[2];
             var store = world.CreateStore();
@@ -167,7 +166,6 @@ public sealed class QaM5QuarantineTests
             var tasks = new List<Task>
             {
                 Task.Run(() => store.PurgeExpiredAsync(Ct), Ct),
-                Task.Run(() => store.PurgeOverLimitAsync(Ct), Ct),
                 Task.Run(() => store.PurgeExpiredAsync(Ct), Ct),
             };
             tasks.AddRange(items.Select(item => Task.Run(() => store.PurgeItemAsync(item, "manual", Ct), Ct)));

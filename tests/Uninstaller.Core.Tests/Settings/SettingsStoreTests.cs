@@ -31,12 +31,9 @@ public sealed class SettingsStoreTests
             Language = AppLanguage.Ru,
             AutoRefresh = true,
             ShowSystemComponents = false,
-            SilentUninstall = false,
-            CloseProcesses = true,
+            SilentUninstall = true,
             ShowLowConfidence = true,
             QuarantineRetentionDays = 30,
-            PermanentDeleteThresholdBytes = 1L << 30,
-            QuarantineLimitBytes = 10L << 30,
             QuarantineFolder = DefaultQuarantine,
             PreviousQuarantineFolders = PathList.Empty,
         };
@@ -134,7 +131,6 @@ public sealed class SettingsStoreTests
         var settings = await world.CreateSettingsStore().LoadAsync(Ct);
 
         Assert.Equal(AppTheme.Light, settings.Theme);
-        Assert.Equal(10L << 30, settings.QuarantineLimitBytes);
         Assert.Empty(world.SettingsLog.Warnings);
         Assert.Empty(world.SettingsLog.Errors);
     }
@@ -149,11 +145,10 @@ public sealed class SettingsStoreTests
         var settings = await world.CreateSettingsStore().LoadAsync(Ct);
 
         Assert.Equal(30, settings.QuarantineRetentionDays);
-        Assert.Equal(1L << 30, settings.PermanentDeleteThresholdBytes);
         Assert.Equal(AppTheme.Dark, settings.Theme);
         Assert.Equal(AppLanguage.En, settings.Language);
         Assert.True(settings.SilentUninstall);
-        Assert.Equal(3, world.SettingsLog.Warnings.Count);
+        Assert.Equal(2, world.SettingsLog.Warnings.Count); // the retired threshold key is not a field any more
     }
 
     [Theory]
@@ -412,6 +407,11 @@ public sealed class SettingsStoreTests
 
         Assert.Equal(first, second);
         Assert.Equal(@"C:\Кар", second.QuarantineFolder);
+        Assert.True(second.SilentUninstall);
+        var saved = Encoding.UTF8.GetString(world.Fs.ReadAllBytes(SettingsPath));
+        Assert.DoesNotContain("closeProcesses", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("permanentDeleteThresholdBytes", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("quarantineLimitBytes", saved, StringComparison.Ordinal);
         Assert.Empty(world.SettingsLog.Warnings);
         Assert.Contains("\"schemaVersion\": 1", Encoding.UTF8.GetString(world.Fs.ReadAllBytes(SettingsPath)), StringComparison.Ordinal);
     }

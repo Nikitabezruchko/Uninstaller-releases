@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
+using Uninstaller.Core.Launchers;
 using Uninstaller.Core.Programs;
 
 namespace Uninstaller.Core.Uninstall;
@@ -225,6 +226,13 @@ public sealed partial class UninstallSession
         {
             var plugin = _workflow.Plugins[i];
             var step = Steps[i + 1];
+            // Not even shown as running for a moment: without selected games the step does not apply.
+            if (plugin is LibraryGamesRemovalStep && context.Targets.Additional.Count == 0)
+            {
+                EndStep(step, StepState.Skipped);
+                continue;
+            }
+
             var ct = BeginStep(step, abort);
             StepOutcome? outcome;
             try

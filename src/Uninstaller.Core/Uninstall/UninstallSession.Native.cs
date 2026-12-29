@@ -226,7 +226,7 @@ public sealed partial class UninstallSession
         {
             if (_workflow.Settings?.Current.UseFileQuarantine == false && _workflow.Files is { } files)
             {
-                _scanIdentities = PermanentDeleteGate.CaptureIdentities([.. scan.All], files, withFolders: true, ct.ThrowIfCancellationRequested);
+                _scanIdentities = PermanentDeleteGate.CaptureIdentities([.. scan.All], files, ct.ThrowIfCancellationRequested);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

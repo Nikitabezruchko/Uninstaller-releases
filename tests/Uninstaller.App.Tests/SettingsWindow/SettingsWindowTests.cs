@@ -17,10 +17,7 @@ public sealed class SettingsWindowTests
         ShowSystemComponents = true,
         ShowLowConfidence = false,
         SilentUninstall = true,
-        CloseProcesses = false,
         QuarantineRetentionDays = 7,
-        QuarantineLimitBytes = 20L << 30,
-        PermanentDeleteThresholdBytes = 500L << 20,
         QuarantineFolder = @"C:\Q1",
         PreviousQuarantineFolders = new PathList([@"C:\Old", @"C:\Older"]),
     };
@@ -28,7 +25,7 @@ public sealed class SettingsWindowTests
     // ---- AC-1, AC-2 ----
 
     [Fact]
-    public void Open_ShowsEveryValueOfTheSnapshot_UnitChosen_NoIo_AC1()
+    public void Open_ShowsEveryValueOfTheSnapshot_NoIo_AC1()
     {
         var rig = new SettingsRig(Custom);
 
@@ -40,18 +37,12 @@ public sealed class SettingsWindowTests
         Assert.True(form.ShowSystemComponents);
         Assert.False(form.ShowLowConfidence);
         Assert.True(form.SilentUninstall);
-        Assert.False(form.CloseProcesses);
         Assert.Equal("7", form.RetentionText);
-        Assert.Equal("20", form.LimitText);
-        Assert.Equal(("500", ThresholdUnit.Mb), (form.ThresholdText, form.SelectedThresholdUnit));
         Assert.Equal(@"C:\Q1", form.FolderText);
         Assert.Contains("2", form.PreviousFoldersHint, StringComparison.Ordinal);
         Assert.Empty(rig.Calls);
         _ = rig.Store.DidNotReceive().LoadAsync(Arg.Any<CancellationToken>());
         Assert.Empty(rig.Saved);
-
-        var oneGb = new SettingsRig(Custom with { PermanentDeleteThresholdBytes = 1L << 30 }).NewForm();
-        Assert.Equal(("1", ThresholdUnit.Gb), (oneGb.ThresholdText, oneGb.SelectedThresholdUnit));
     }
 
     [Fact]
@@ -97,21 +88,19 @@ public sealed class SettingsWindowTests
         Check(expected with { ShowOtherPrograms = form.ShowOtherPrograms });
         form.SilentUninstall = !form.SilentUninstall;
         Check(expected with { SilentUninstall = form.SilentUninstall });
-        form.CloseProcesses = !form.CloseProcesses;
-        Check(expected with { CloseProcesses = form.CloseProcesses });
         form.UseFileQuarantine = false; // S-12: on by default, off only by the person
         Check(expected with { UseFileQuarantine = false });
         form.ExplorerMenuEnabled = true;
         Check(expected with { ExplorerMenuEnabled = true });
         form.CheckUpdatesAutomatically = false;
         Check(expected with { CheckUpdatesAutomatically = false });
-        Assert.Equal(11, rig.Saved.Count);
+        Assert.Equal(10, rig.Saved.Count);
     }
 
     [Fact]
-    public void OpenAndCloseUntouched_NothingWritten_FractionalValuesNotRounded_AC2()
+    public void OpenAndCloseUntouched_NothingWritten_AC2()
     {
-        var rig = new SettingsRig(Custom with { QuarantineLimitBytes = (3L << 30) + 5, PermanentDeleteThresholdBytes = (500L << 20) + 7 });
+        var rig = new SettingsRig(Custom);
         var dialog = rig.NewDialog();
         var form = (SettingsFormViewModel)dialog.Body!;
 
@@ -173,38 +162,26 @@ public sealed class SettingsWindowTests
     // ---- AC-3, AC-4: number fields ----
 
     [Theory]
-    [InlineData("0", "10", "1", ThresholdUnit.Gb, false)]
-    [InlineData("366", "10", "1", ThresholdUnit.Gb, false)]
-    [InlineData("abc", "10", "1", ThresholdUnit.Gb, false)]
-    [InlineData("", "10", "1", ThresholdUnit.Gb, false)]
-    [InlineData("1.5", "10", "1", ThresholdUnit.Gb, false)]
-    [InlineData("30", "0", "1", ThresholdUnit.Gb, false)]
-    [InlineData("30", "1025", "1", ThresholdUnit.Gb, false)]
-    [InlineData("30", "10", "99", ThresholdUnit.Mb, false)]
-    [InlineData("30", "10", "101", ThresholdUnit.Gb, false)]
-    [InlineData("1", "1", "100", ThresholdUnit.Mb, true)]
-    [InlineData("365", "1024", "100", ThresholdUnit.Gb, true)]
-    public void Numbers_OutOfRangeOrBroken_ShowErrorAndAreNotSaved_BoundariesPass_AC3(
-        string days, string limit, string threshold, ThresholdUnit unit, bool valid)
+    [InlineData("0", false)]
+    [InlineData("366", false)]
+    [InlineData("abc", false)]
+    [InlineData("", false)]
+    [InlineData("1.5", false)]
+    [InlineData("1", true)]
+    [InlineData("365", true)]
+    public void Numbers_OutOfRangeOrBroken_ShowErrorAndAreNotSaved_BoundariesPass_AC3(string days, bool valid)
     {
         var rig = new SettingsRig();
         var form = rig.NewForm();
 
-        form.SelectedThresholdUnit = unit;
-        rig.Saved.Clear(); // the unit alone may be a valid change
         form.RetentionText = days;
-        form.LimitText = limit;
-        form.ThresholdText = threshold;
         Assert.Empty(rig.Saved); // typing saves nothing
         form.CommitNumbersCommand.Execute(null);
 
-        Assert.Equal(valid, form.RetentionError is null && form.LimitError is null && form.ThresholdError is null);
+        Assert.Equal(valid, form.RetentionError is null);
         if (!valid)
         {
-            var saved = rig.Current;
-            Assert.InRange(saved.QuarantineRetentionDays, AppSettings.MinRetentionDays, AppSettings.MaxRetentionDays);
-            Assert.InRange(saved.QuarantineLimitBytes, AppSettings.MinQuarantineLimitBytes, AppSettings.MaxQuarantineLimitBytes);
-            Assert.InRange(saved.PermanentDeleteThresholdBytes, AppSettings.MinPermanentDeleteThresholdBytes, AppSettings.MaxPermanentDeleteThresholdBytes);
+            Assert.InRange(rig.Current.QuarantineRetentionDays, AppSettings.MinRetentionDays, AppSettings.MaxRetentionDays);
         }
     }
 
@@ -222,28 +199,10 @@ public sealed class SettingsWindowTests
         Assert.Single(rig.Saved);
 
         form.RetentionText = "900";
-        form.LimitText = "20";
         form.CommitNumbersCommand.Execute(null);
 
         Assert.NotNull(form.RetentionError);
         Assert.Equal(60, rig.Current.QuarantineRetentionDays);
-        Assert.Equal(20L << 30, rig.Current.QuarantineLimitBytes);
-    }
-
-    [Fact]
-    public void ThresholdUnit_SavedAtOnceWhenThePairIsValid_AC4()
-    {
-        var rig = new SettingsRig(Custom);
-        var form = rig.NewForm(); // 500 MB
-
-        form.SelectedThresholdUnit = ThresholdUnit.Gb; // 500 GB is out of range
-        Assert.NotNull(form.ThresholdError);
-        Assert.Empty(rig.Saved);
-
-        form.ThresholdText = "2";
-        form.SelectedThresholdUnit = ThresholdUnit.Mb;
-        form.SelectedThresholdUnit = ThresholdUnit.Gb;
-        Assert.Equal(2L << 30, rig.Current.PermanentDeleteThresholdBytes);
     }
 
     [Theory]
@@ -256,7 +215,6 @@ public sealed class SettingsWindowTests
         {
             var form = (SettingsFormViewModel)((SettingsDialogViewModel)d).Body!;
             form.RetentionText = "45";
-            form.LimitText = "9999";
             if (byPerson)
             {
                 d.CancelCommand.Execute(null);
@@ -272,7 +230,6 @@ public sealed class SettingsWindowTests
         await rig.Service.OpenAsync();
 
         Assert.Equal(45, rig.Current.QuarantineRetentionDays);
-        Assert.Equal(new AppSettings { QuarantineFolder = SettingsRig.Folder }.QuarantineLimitBytes, rig.Current.QuarantineLimitBytes);
         Assert.Single(rig.Dialogs.Shown);
     }
 

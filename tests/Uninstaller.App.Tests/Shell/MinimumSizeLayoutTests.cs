@@ -53,7 +53,7 @@ public sealed class MinimumSizeLayoutTests
     {
         using var rig = new ProgramsRig(ProgramTestData.Localizer(AppLanguage.Ru), likeTheApp: true);
         await rig.LoadAsync(Program("a", withNew));
-        Assert.Equal(withNew ? 10 : 9, rig.Categories.Items.Count(i => !i.IsAbsent));
+        Assert.Equal(withNew ? 8 : 7, rig.Categories.Items.Count(i => !i.IsAbsent));
         WpfApplication.Ensure();
 
         WpfHost.Run(() =>
@@ -111,7 +111,7 @@ public sealed class MinimumSizeLayoutTests
             var without = WpfHost.Run(() => panel.Arrange(640));
 
             await RefreshAsync(rig, Program("a", isNew: false), Program("b", isNew: true));
-            Assert.Equal(10, rig.Categories.Items.Count(i => !i.IsAbsent));
+            Assert.Equal(8, rig.Categories.Items.Count(i => !i.IsAbsent));
             var with = WpfHost.Run(() => panel.Arrange(640));
             AssertInPlace(with, 640);
             Assert.True(with.DisksViewport < without.DisksViewport - 20, $"the drives did not give room to the new item: {without.DisksViewport} -> {with.DisksViewport}");
@@ -120,7 +120,7 @@ public sealed class MinimumSizeLayoutTests
             Assert.True(taller.DisksViewport > with.DisksViewport + 300);
 
             await RefreshAsync(rig, Program("a", isNew: false));
-            Assert.Equal(9, rig.Categories.Items.Count(i => !i.IsAbsent));
+            Assert.Equal(7, rig.Categories.Items.Count(i => !i.IsAbsent));
             var back = WpfHost.Run(() => panel.Arrange(640));
             Assert.Equal(without.DisksViewport, back.DisksViewport, 1.0);
 
@@ -233,7 +233,7 @@ public sealed class MinimumSizeLayoutTests
             _root = (FrameworkElement)_window.Content;
             _root.DataContext = shell;
             _categories = new CategoriesView { DataContext = rig.Categories };
-            _footer = new QuarantineNavView { DataContext = new { HeldText = "Held 1.2 GB", Title = "Quarantine", CounterText = "12", IsOpen = false, ExtrasTitle = "Extras", IsExtrasOpen = false } };
+            _footer = new QuarantineNavView { DataContext = new { HeldText = "Held 1.2 GB", Title = "Quarantine", CounterText = "12", IsOpen = false, ExtrasTitle = "Extras", IsExtrasOpen = false, IsAvailable = true } };
             ((ContentControl)_window.FindName("Sidebar")).Content = _categories;
             ((ContentControl)_window.FindName("SidebarFooter")).Content = _footer;
             ((FrameworkElement)_window.FindName("ReportSlot")).Visibility = Visibility.Visible; // F-094: with the place of the report button

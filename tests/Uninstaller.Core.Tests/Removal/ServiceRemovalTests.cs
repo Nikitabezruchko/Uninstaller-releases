@@ -324,8 +324,8 @@ public sealed class ServiceRemovalTests
 
         var summary = await Executor().ExecuteAsync(new(_f.Targets, [service], QuarantineMode.PermanentByUserChoice)
         {
-            Consent = PermanentDeleteGate.TryConsent([service], PermanentDeleteGate.Assess([service], 1, quarantineDisabled: true), true,
-                PermanentDeleteGate.CaptureIdentities([service], _f.Fs, withFolders: true)),
+            Consent = PermanentDeleteGate.TryConsent([service], PermanentDeleteGate.Assess([service], true),
+                PermanentDeleteGate.CaptureIdentities([service], _f.Fs)),
         }, Index(), cancellationToken: Ct);
 
         Assert.Equal(status, summary.Items[0].Status);

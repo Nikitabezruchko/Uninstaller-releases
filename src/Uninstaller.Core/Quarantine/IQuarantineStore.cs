@@ -6,15 +6,20 @@ public interface IQuarantineStore
     /// <summary>FR-7. Nothing is written until the first Plan; one session per removal target.</summary>
     QuarantineSession OpenSession(QuarantineSessionInfo info);
 
-    /// <summary>FR-13–FR-15: reads manifests only; creates nothing, changes nothing. Off the calling thread.</summary>
+    /// <summary>FR-13–FR-15: reads manifests only; creates nothing, changes nothing. Off the calling thread.
+    /// The store returns a <see cref="QuarantineListing"/>, which says whether something could not be read.</summary>
     Task<IReadOnlyList<QuarantineRecord>> EnumerateAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Looks at the slot of one item (enumeration does not, FR-13): true — there is nothing in it. False also when it cannot
+    /// be checked. Deletes and changes nothing.</summary>
+    Task<bool> IsSlotAbsentAsync(QuarantineItem item, CancellationToken cancellationToken = default);
 
     /// <summary>FR-16–FR-19: the first call starts it, later calls return the same task; never faults (errors are logged).
     /// F-040–F-043 await it before touching a record.</summary>
     Task<QuarantineReconcileReport> ReconcileAsync();
 
     /// <summary>
-    /// F-041 FR-4/FR-5, the shared purge mechanism (F-042, F-043 call it too): permanently deletes the slot of ONE item "in quarantine",
+    /// F-041 FR-4/FR-5, the shared purge mechanism (F-043 calls it too): permanently deletes the slot of ONE item "in quarantine",
     /// then writes Purged to the manifest, then to the journal (<paramref name="reasonCode"/>: <see cref="QuarantinePurgeReasons"/>).
     /// An operation whose removal is still running is refused; a finished one of this run is purged only with the reason
     /// <see cref="QuarantinePurgeReasons.Manual"/> or <see cref="QuarantinePurgeReasons.UserChoice"/>.
@@ -37,11 +42,6 @@ public interface IQuarantineStore
     /// <summary>F-041 FR-1–FR-3, FR-6, FR-7: purges the items of records older than the retention period (settings). One run at a time
     /// (a second call returns an empty report); cancellation ends it between items (<see cref="QuarantinePurgeReport.Cancelled"/>).</summary>
     Task<QuarantinePurgeReport> PurgeExpiredAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>F-042 FR-1–FR-5: while the total size of the records (manifests) exceeds the limit (settings), purges the oldest
-    /// whole record first (reason <c>limit</c>); records younger than 24 h, untrusted and in-use records are never purged.
-    /// Shares the one-run-at-a-time rule with <see cref="PurgeExpiredAsync"/> (a second call returns <see cref="QuarantineLimitReport.NotRun"/>).</summary>
-    Task<QuarantineLimitReport> PurgeOverLimitAsync(CancellationToken cancellationToken = default);
 
     /// <summary>F-043 FR-3/FR-5: the operation is live in this run (its removal has not finished)
     /// or is being restored: nothing may be restored or purged. Cheap, in memory.</summary>

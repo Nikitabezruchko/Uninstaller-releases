@@ -105,7 +105,7 @@ public sealed class NewProgramsTests
         var settings = Substitute.For<ISettingsStore>();
         settings.Current.Returns(new AppSettings { QuarantineFolder = @"C:\Q" });
         using var culture = new CultureScope();
-        using var vm = new ProgramCategoriesViewModel(settings, TimeProvider.System, ProgramTestData.Localizer(AppLanguage.En),
+        using var vm = new ProgramCategoriesViewModel(settings, ProgramTestData.Localizer(AppLanguage.En),
             new ManualDispatcher(), new ListLogger<ProgramCategoriesViewModel>(), tracker);
         var item = vm.Items.Single(i => i.Category == ProgramCategory.New);
         Assert.True(item.IsAbsent);

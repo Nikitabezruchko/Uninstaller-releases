@@ -37,9 +37,8 @@ internal sealed class RemovalJournal(IJournal journal, IQuarantineStore store, P
             && !await WriteAsync(owner, JournalActionKind.PermanentDeleteChosen, JournalResult.Ok, null, new()
             {
                 ["knownBytes"] = Number(estimate.KnownBytes),
-                ["thresholdBytes"] = Number(estimate.ThresholdBytes),
                 ["incomplete"] = estimate.IsIncomplete ? "true" : "false",
-                ["reason"] = estimate.QuarantineDisabled ? "quarantineOff" : "threshold",
+                ["reason"] = "quarantineOff",
             }))
         {
             return null;

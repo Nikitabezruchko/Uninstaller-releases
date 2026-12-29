@@ -594,6 +594,20 @@ public sealed class AnchorService(
     private static bool IsConfirmedByExecutable(NormalizedPath root, NormalizedPath exe) =>
         exe.Segments.Count == root.Segments.Count + 1 || StructuralFolders.Contains(exe.Segments[root.Segments.Count]);
 
+    /// <summary>P-91: may an exe that no record names be taken for the program's by its place alone? Only right in the install folder or
+    /// below nothing but structural and version folders: any other subfolder may hold another program that is in no catalog.</summary>
+    internal static bool IsOwnByPlace(NormalizedPath root, NormalizedPath exe) =>
+        exe.IsDescendantOf(root) && exe.Segments.Skip(root.Segments.Count).SkipLast(1)
+            .All(folder => StructuralFolders.Contains(folder) || IsVersionFolder(folder));
+
+    /// <summary>"1.2.3", "v2.0", "app-1.0.9" (Squirrel).</summary>
+    private static bool IsVersionFolder(string name)
+    {
+        var digits = name.StartsWith("app-", StringComparison.OrdinalIgnoreCase) ? name[4..] : name.TrimStart('v', 'V');
+        var parts = digits.Split('.');
+        return parts.Length > 1 && parts.All(p => p.Length > 0 && p.All(char.IsAsciiDigit));
+    }
+
     /// <summary>An exe lying in a foreign root confirms nothing (P-11 safety-2 O-7).</summary>
     private static IEnumerable<NormalizedPath> OwnExecutablesBelow(ProgramAnchors anchors, AnchorRoot root, PathTrie foreignTrie) =>
         anchors.Executables.Where(exe => exe.IsDescendantOf(root.Path) && foreignTrie.GetOwners(exe).Programs.Count == 0);

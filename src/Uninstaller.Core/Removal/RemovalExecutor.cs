@@ -26,7 +26,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
     {
         // F-055 FR-2: the permanent mode is accepted only with the one-time consent of exactly this selection and a confirmed reason.
         var permanent = plan.Mode == QuarantineMode.PermanentByUserChoice && plan.Consent is { } consent
-            && consent.Matches(plan.Selected) && PermanentDeleteGate.Assess(plan.Selected, consent.Assessment.ThresholdBytes, consent.Assessment.QuarantineDisabled) == consent.Assessment
+            && consent.Matches(plan.Selected) && PermanentDeleteGate.Assess(plan.Selected, consent.Assessment.QuarantineDisabled) == consent.Assessment
             && PermanentDeleteGate.Warrants(plan.Selected, consent.Assessment)
             && consent.TryUse() ? consent : null;
         if ((plan.Mode != QuarantineMode.Quarantine && permanent is null) || plan.Selected.IsDefaultOrEmpty)
@@ -421,26 +421,13 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                 Moved: moved + parent.Moved, StopOperation: parent.StopOperation);
         }
 
-        /// <summary>F-055 FR-3 / S1-1: only a top-level FILE or link whose identity equals the one in the consent (read at the question; quarantine off: at the end of the scan) is deleted
-        /// permanently; no record -> quarantine (restorable); another object at the path -> skipped. Folders and their content never.
-        /// With the quarantine switched off (P-77) nothing is deleted here: everything is moved and erased by <see cref="OwnRunErasure"/>.</summary>
-        private RemovalOutcome? PermanentGate(ref RemovalAction action)
-        {
-            if (consent is null || action.Target != action.Finding.Target || action.Target is not FileSystemTarget { IsDirectory: false } file
-                || action.Kind is not (QuarantineItemKind.File or QuarantineItemKind.Link)
-                || !consent.Identities.TryGetValue(file.Path.Value, out var seen))
-            {
-                return null;
-            }
-
-            if (action.Identity != seen)
-            {
-                return Skip("ObjectChanged");
-            }
-
-            action = action with { Permanent = !consent.Assessment.QuarantineDisabled };
-            return null;
-        }
+        /// <summary>S1-1: with the quarantine switched off (P-77) another object at the path of a top-level file or link than the one
+        /// recorded in the consent is skipped. Nothing is deleted here: everything is moved and erased by <see cref="OwnRunErasure"/>.</summary>
+        private RemovalOutcome? ConsentGate(RemovalAction action) =>
+            consent is not null && action.Target == action.Finding.Target && action.Target is FileSystemTarget { IsDirectory: false } file
+                && action.Kind is QuarantineItemKind.File or QuarantineItemKind.Link
+                && consent.Identities.TryGetValue(file.Path.Value, out var seen) && action.Identity != seen
+                    ? Skip("ObjectChanged") : null;
 
         /// <summary>P-77: only the very file recorded in the consent of a switched-off quarantine is marked for erasing after the reboot.</summary>
         private bool ErasedAfterReboot(RemovalAction action) => consent is { Assessment.QuarantineDisabled: true }
@@ -463,7 +450,7 @@ public sealed class RemovalExecutor(IFileSystem files, IRegistry registry, ISyst
                     return JournalFailure;
                 }
 
-                result = CheckIdentity(action) ?? PermanentGate(ref action) ?? await handler.RemoveAsync(action, session);
+                result = CheckIdentity(action) ?? ConsentGate(action) ?? await handler.RemoveAsync(action, session);
                 if (pending is not null && result is { Status: RemovalStatus.Failed, ReasonCode: "Busy", StopOperation: false }
                     && target is FileSystemTarget { IsDirectory: false } && action.Identity is not null && action.Kind == QuarantineItemKind.File)
                 {

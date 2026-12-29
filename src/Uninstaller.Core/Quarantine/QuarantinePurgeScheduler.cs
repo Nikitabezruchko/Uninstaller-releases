@@ -33,7 +33,6 @@ public sealed class QuarantinePurgeScheduler(IQuarantineStore store, TimeProvide
                 if (!skip)
                 {
                     await store.PurgeExpiredAsync(token).ConfigureAwait(false);
-                    await store.PurgeOverLimitAsync(token).ConfigureAwait(false); // F-042 FR-1: right after the age purge
                 }
 
                 skip = false;

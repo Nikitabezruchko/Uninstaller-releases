@@ -69,7 +69,7 @@ public sealed class SettingsStoreIntegrationTests : IDisposable
         var form = new SettingsFormViewModel(store, localization, operations, new FakePicker(), system.Environment, saver, checker);
         var window = new SettingsDialogViewModel(form, localization);
         var englishTitle = window.Title;
-        var englishUnit = form.ThresholdUnits[1].Label;
+        var englishTheme = form.Themes[1].Label;
 
         form.Theme = AppTheme.Light;
         await form.Pending;
@@ -80,8 +80,8 @@ public sealed class SettingsStoreIntegrationTests : IDisposable
         Assert.True(theme.IsLight);
         Assert.Equal("ru-RU", localization.Culture.Name);
         Assert.NotEqual(englishTitle, window.Title);
-        Assert.NotEqual(englishUnit, form.ThresholdUnits[1].Label);
-        Assert.Equal(localization["Settings.Unit.Gb"], form.ThresholdUnits[1].Label);
+        Assert.NotEqual(englishTheme, form.Themes[1].Label);
+        Assert.Equal(localization.FormatEnum(form.Themes[1].Value), form.Themes[1].Label);
 
         Assert.True(await form.ApplyFolderAsync(@"C:\Parent\Q2"));
 

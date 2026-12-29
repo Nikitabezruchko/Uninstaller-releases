@@ -304,9 +304,6 @@
   <data name="Category.EmptyApps" xml:space="preserve">
     <value>Aucune application trouvée</value>
   </data>
-  <data name="Category.Recent" xml:space="preserve">
-    <value>Récents</value>
-  </data>
   <data name="Category.Large" xml:space="preserve">
     <value>Volumineux</value>
   </data>
@@ -626,37 +623,31 @@
     <value>Continuer</value>
   </data>
   <data name="Flow.Step.closeProcesses" xml:space="preserve">
-    <value>Fermeture des applications</value>
+    <value>Arrêt des processus</value>
   </data>
   <data name="Flow.Process.Title" xml:space="preserve">
-    <value>Applications en cours d'exécution</value>
-  </data>
-  <data name="Flow.Process.Warning" xml:space="preserve">
-    <value>Enregistrez votre travail avant de fermer ces applications. Les modifications non enregistrées peuvent être perdues.</value>
+    <value>Des processus restent actifs</value>
   </data>
   <data name="Flow.Process.Remaining" xml:space="preserve">
-    <value>La fermeture de certaines applications n'a pas pu être confirmée. Continuer sans les fermer ?</value>
-  </data>
-  <data name="Flow.Process.Close" xml:space="preserve">
-    <value>Fermer les applications listées</value>
+    <value>Si vous passez cette étape, certains fichiers risquent de rester.</value>
   </data>
   <data name="Flow.Process.Skip" xml:space="preserve">
-    <value>Continuer sans fermer</value>
+    <value>Passer</value>
   </data>
   <data name="Flow.Step.prepare" xml:space="preserve">
     <value>Préparation</value>
   </data>
   <data name="Flow.Step.uninstaller" xml:space="preserve">
-    <value>Désinstallateur</value>
+    <value>Désinstallation</value>
   </data>
   <data name="Flow.Step.scan" xml:space="preserve">
     <value>Recherche des restes</value>
   </data>
   <data name="Flow.Step.selection" xml:space="preserve">
-    <value>Sélection</value>
+    <value>Choix des résidus</value>
   </data>
   <data name="Flow.Step.removal" xml:space="preserve">
-    <value>Suppression des restes</value>
+    <value>Nettoyage</value>
   </data>
   <data name="Flow.Step.summary" xml:space="preserve">
     <value>Résumé</value>
@@ -910,9 +901,6 @@
   <data name="Summary.Metric.Permanent" xml:space="preserve">
     <value>Supprimés définitivement</value>
   </data>
-  <data name="Permanent.Later" xml:space="preserve">
-    <value>Fermer (en quarantaine)</value>
-  </data>
   <data name="Summary.Metric.Skipped" xml:space="preserve">
     <value>Laissés en place</value>
   </data>
@@ -1089,22 +1077,6 @@
   </data>
   <data name="Results.FreedLater" xml:space="preserve">
     <value>Une fois la quarantaine vidée : {0}</value>
-  </data>
-  <data name="Permanent.Title" xml:space="preserve">
-    <value>Quarantaine ou suppression définitive ?</value>
-  </data>
-  <data name="Permanent.Message" xml:space="preserve">
-    <value>Les fichiers et dossiers sélectionnés sont volumineux : {0}. Choisissez ce qu'il faut en faire.
-
-Quarantaine (recommandé, restauration possible) : libéré maintenant {1} ; une fois la quarantaine vidée {2}.
-
-Suppression définitive (restauration impossible) : libéré maintenant {3} ; une fois la quarantaine vidée {4}. Seuls les fichiers isolés sont supprimés définitivement. Les dossiers vont toujours en quarantaine.</value>
-  </data>
-  <data name="Permanent.Quarantine" xml:space="preserve">
-    <value>Mettre en quarantaine</value>
-  </data>
-  <data name="Permanent.Permanent" xml:space="preserve">
-    <value>Supprimer les fichiers définitivement</value>
   </data>
   <data name="Force.Refused.Stale" xml:space="preserve">
     <value>Le programme a changé ou disparu depuis sa sélection. Rien n'a été modifié. Sélectionnez-le à nouveau</value>
@@ -1704,31 +1676,16 @@ Suppression définitive (restauration impossible) : libéré maintenant {3} ; un
     <value>Afficher les restes d'autres programmes (lecture seule)</value>
   </data>
   <data name="Settings.SilentUninstall" xml:space="preserve">
-    <value>Désinstaller sans fenêtres supplémentaires (si possible)</value>
-  </data>
-  <data name="Settings.CloseProcesses" xml:space="preserve">
-    <value>Fermer les processus du programme</value>
+    <value>Masquer les fenêtres du désinstalleur du programme</value>
   </data>
   <data name="Settings.RetentionDays" xml:space="preserve">
     <value>Durée de conservation, jours</value>
-  </data>
-  <data name="Settings.LimitGb" xml:space="preserve">
-    <value>Limite de taille, Go</value>
   </data>
   <data name="Settings.UseFileQuarantine" xml:space="preserve">
     <value>Utiliser la quarantaine pour les fichiers</value>
   </data>
   <data name="Settings.Hint.UseFileQuarantine" xml:space="preserve">
     <value>Si elle est désactivée, tout est supprimé immédiatement sans autre question. Les fichiers, les sauvegardes et les entrées de registre ne peuvent pas être restaurés : aucune copie n'est conservée.</value>
-  </data>
-  <data name="Settings.Threshold" xml:space="preserve">
-    <value>Seuil « quarantaine ou définitif »</value>
-  </data>
-  <data name="Settings.Unit.Mb" xml:space="preserve">
-    <value>Mo</value>
-  </data>
-  <data name="Settings.Unit.Gb" xml:space="preserve">
-    <value>Go</value>
   </data>
   <data name="Settings.Folder" xml:space="preserve">
     <value>Dossier de quarantaine (volume système uniquement)</value>
@@ -1806,7 +1763,7 @@ Suppression définitive (restauration impossible) : libéré maintenant {3} ; un
     <value>Changer le dossier</value>
   </data>
   <data name="Flow.Step.games" xml:space="preserve">
-    <value>Suppression des jeux choisis</value>
+    <value>Suppression des logiciels liés</value>
   </data>
   <data name="Library.Title" xml:space="preserve">
     <value>Jeux du lanceur</value>
@@ -2140,14 +2097,8 @@ Suppression définitive (restauration impossible) : libéré maintenant {3} ; un
   <data name="Flow.RemovalFiles" xml:space="preserve">
     <value>Dans ce dossier : {0} sur {1}</value>
   </data>
-  <data name="Flow.Process.Recheck" xml:space="preserve">
-    <value>Vérifier à nouveau</value>
-  </data>
-  <data name="Flow.Process.Terminate" xml:space="preserve">
-    <value>Forcer l’arrêt</value>
-  </data>
-  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
-    <value>Vous pouvez les fermer vous-même puis vérifier à nouveau. L’arrêt forcé les interrompt immédiatement : les données non enregistrées seront perdues.</value>
+  <data name="Flow.Process.Retry" xml:space="preserve">
+    <value>Réessayer</value>
   </data>
   <data name="Summary.Kept.Text" xml:space="preserve">
     <value>Encore en quarantaine : {0}, {1}. La quarantaine est désactivée, mais ces éléments n’ont pas été effacés.</value>

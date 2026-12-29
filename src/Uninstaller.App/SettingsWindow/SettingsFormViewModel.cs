@@ -18,12 +18,9 @@ namespace Uninstaller.App.SettingsWindow;
 /// </summary>
 public sealed partial class SettingsFormViewModel : ObservableObject
 {
-    private const long OneMb = 1L << 20;
-    private const long OneGb = 1L << 30;
-
     private static readonly HashSet<string> InputProperties =
     [
-        nameof(RetentionText), nameof(LimitText), nameof(ThresholdText), nameof(SelectedThresholdUnit), nameof(FolderText),
+        nameof(RetentionText), nameof(FolderText),
     ];
 
     private readonly ISettingsStore _store;
@@ -55,12 +52,6 @@ public sealed partial class SettingsFormViewModel : ObservableObject
         var initial = store.Current; // the snapshot: no I/O (FR-1)
         Languages = [.. Enum.GetValues<AppLanguage>().Select(v => new SettingsOption<AppLanguage>(v, l.FormatEnum(v)))];
         Themes = [.. Enum.GetValues<AppTheme>().Select(v => new SettingsOption<AppTheme>(v, l.FormatEnum(v)))];
-        ThresholdUnits =
-        [
-            new SettingsOption<ThresholdUnit>(ThresholdUnit.Mb, l["Settings.Unit.Mb"]),
-            new SettingsOption<ThresholdUnit>(ThresholdUnit.Gb, l["Settings.Unit.Gb"]),
-        ];
-
         _language = initial.Language;
         _theme = initial.Theme;
         _autoRefresh = initial.AutoRefresh;
@@ -68,14 +59,11 @@ public sealed partial class SettingsFormViewModel : ObservableObject
         _showLowConfidence = initial.ShowLowConfidence;
         _showOtherPrograms = initial.ShowOtherPrograms;
         _silentUninstall = initial.SilentUninstall;
-        _closeProcesses = initial.CloseProcesses;
         _useFileQuarantine = initial.UseFileQuarantine;
         _explorerMenuEnabled = initial.ExplorerMenuEnabled;
         _checkUpdatesAutomatically = initial.CheckUpdatesAutomatically;
         _lastUpdateCheckText = FormatLastCheck(initial.LastUpdateCheckUtc);
         _retentionText = RetentionOf(initial);
-        _limitText = LimitOf(initial);
-        (_thresholdText, _selectedThresholdUnit) = ThresholdOf(initial);
         _folderText = initial.QuarantineFolder;
         IsFolderEditable = !operations.IsOperationRunning; // FR-8: decided when the window opens
         Revalidate();
@@ -153,8 +141,6 @@ public sealed partial class SettingsFormViewModel : ObservableObject
 
     public IReadOnlyList<SettingsOption<AppTheme>> Themes { get; }
 
-    public IReadOnlyList<SettingsOption<ThresholdUnit>> ThresholdUnits { get; }
-
     /// <summary>FR-8: false while an operation that uses the quarantine runs; fixed when the window opens.</summary>
     public bool IsFolderEditable { get; }
 
@@ -195,9 +181,6 @@ public sealed partial class SettingsFormViewModel : ObservableObject
     private bool _silentUninstall;
 
     [ObservableProperty]
-    private bool _closeProcesses;
-
-    [ObservableProperty]
     private bool _useFileQuarantine;
 
     [ObservableProperty]
@@ -207,25 +190,10 @@ public sealed partial class SettingsFormViewModel : ObservableObject
     private string _retentionText;
 
     [ObservableProperty]
-    private string _limitText;
-
-    [ObservableProperty]
-    private string _thresholdText;
-
-    [ObservableProperty]
-    private ThresholdUnit _selectedThresholdUnit;
-
-    [ObservableProperty]
     private string _folderText;
 
     [ObservableProperty]
     private string? _retentionError;
-
-    [ObservableProperty]
-    private string? _limitError;
-
-    [ObservableProperty]
-    private string? _thresholdError;
 
     /// <summary>The folder is refused by the check (FR-5) or could not be saved; cleared when the text changes.</summary>
     [ObservableProperty]
@@ -257,8 +225,6 @@ public sealed partial class SettingsFormViewModel : ObservableObject
 
     partial void OnSilentUninstallChanged(bool value) => Save(nameof(SilentUninstall), s => s with { SilentUninstall = value });
 
-    partial void OnCloseProcessesChanged(bool value) => Save(nameof(CloseProcesses), s => s with { CloseProcesses = value });
-
     partial void OnUseFileQuarantineChanged(bool value) => Save(nameof(UseFileQuarantine), s => s with { UseFileQuarantine = value });
 
     partial void OnExplorerMenuEnabledChanged(bool value)
@@ -279,21 +245,6 @@ public sealed partial class SettingsFormViewModel : ObservableObject
         if (RetentionError is null && TryParseWhole(RetentionText, out var days))
         {
             Save(nameof(RetentionText), s => s with { QuarantineRetentionDays = (int)days });
-        }
-
-        if (LimitError is null && TryParseWhole(LimitText, out var gb))
-        {
-            // The same text as the saved value shows: kept as it is, even if it is not a whole number of GB.
-            var text = gb.ToString(CultureInfo.InvariantCulture);
-            Save(nameof(LimitText), s => LimitOf(s) == text ? s : s with { QuarantineLimitBytes = gb * OneGb });
-        }
-
-        if (ThresholdError is null && TryParseWhole(ThresholdText, out var value))
-        {
-            var unit = SelectedThresholdUnit;
-            var typed = (value.ToString(CultureInfo.InvariantCulture), unit);
-            var bytes = value * (unit == ThresholdUnit.Gb ? OneGb : OneMb);
-            Save(nameof(ThresholdText), s => ThresholdOf(s) == typed ? s : s with { PermanentDeleteThresholdBytes = bytes });
         }
     }
 
@@ -354,13 +305,10 @@ public sealed partial class SettingsFormViewModel : ObservableObject
                 case nameof(ShowOtherPrograms): ShowOtherPrograms = current.ShowOtherPrograms; break;
                 case nameof(ShowLowConfidence): ShowLowConfidence = current.ShowLowConfidence; break;
                 case nameof(SilentUninstall): SilentUninstall = current.SilentUninstall; break;
-                case nameof(CloseProcesses): CloseProcesses = current.CloseProcesses; break;
                 case nameof(UseFileQuarantine): UseFileQuarantine = current.UseFileQuarantine; break;
                 case nameof(ExplorerMenuEnabled): ExplorerMenuEnabled = current.ExplorerMenuEnabled; break;
                 case nameof(CheckUpdatesAutomatically): CheckUpdatesAutomatically = current.CheckUpdatesAutomatically; break;
                 case nameof(RetentionText): RetentionText = RetentionOf(current); break;
-                case nameof(LimitText): LimitText = LimitOf(current); break;
-                case nameof(ThresholdText): (ThresholdText, SelectedThresholdUnit) = ThresholdOf(current); break;
                 default: break;
             }
         }
@@ -491,11 +439,6 @@ public sealed partial class SettingsFormViewModel : ObservableObject
             option.Label = _l.FormatEnum(option.Value);
         }
 
-        foreach (var option in ThresholdUnits)
-        {
-            option.Label = _l[option.Value == ThresholdUnit.Mb ? "Settings.Unit.Mb" : "Settings.Unit.Gb"];
-        }
-
         Revalidate();
         FolderError = null; // captured text of the old language
         SaveError = null;
@@ -524,12 +467,6 @@ public sealed partial class SettingsFormViewModel : ObservableObject
             }
 
             Revalidate();
-
-            // The unit is a list: saved as soon as the pair is valid.
-            if (e.PropertyName == nameof(SelectedThresholdUnit) && !_reverting)
-            {
-                CommitNumbers();
-            }
         }
     }
 
@@ -538,29 +475,9 @@ public sealed partial class SettingsFormViewModel : ObservableObject
         RetentionError = TryParseWhole(RetentionText, out var days) && days is >= AppSettings.MinRetentionDays and <= AppSettings.MaxRetentionDays
             ? null
             : _l.Format("Settings.Error.Range", AppSettings.MinRetentionDays, AppSettings.MaxRetentionDays);
-        var minGb = AppSettings.MinQuarantineLimitBytes / OneGb;
-        var maxGb = AppSettings.MaxQuarantineLimitBytes / OneGb;
-        LimitError = TryParseWhole(LimitText, out var gb) && gb >= minGb && gb <= maxGb ? null : _l.Format("Settings.Error.Range", minGb, maxGb);
-        var (minUnit, maxUnit) = ThresholdRange(SelectedThresholdUnit);
-        ThresholdError = TryParseWhole(ThresholdText, out var value) && value >= minUnit && value <= maxUnit
-            ? null
-            : _l.Format("Settings.Error.Range", minUnit, maxUnit);
     }
 
     private static string RetentionOf(AppSettings settings) => settings.QuarantineRetentionDays.ToString(CultureInfo.InvariantCulture);
-
-    private static string LimitOf(AppSettings settings) => (settings.QuarantineLimitBytes / OneGb).ToString(CultureInfo.InvariantCulture);
-
-    private static (string Text, ThresholdUnit Unit) ThresholdOf(AppSettings settings)
-    {
-        var wholeGb = settings.PermanentDeleteThresholdBytes % OneGb == 0;
-        var number = settings.PermanentDeleteThresholdBytes / (wholeGb ? OneGb : OneMb);
-        return (number.ToString(CultureInfo.InvariantCulture), wholeGb ? ThresholdUnit.Gb : ThresholdUnit.Mb);
-    }
-
-    private static (long Min, long Max) ThresholdRange(ThresholdUnit unit) => unit == ThresholdUnit.Gb
-        ? (AppSettings.MinPermanentDeleteThresholdBytes / OneGb + (AppSettings.MinPermanentDeleteThresholdBytes % OneGb == 0 ? 0 : 1) , AppSettings.MaxPermanentDeleteThresholdBytes / OneGb)
-        : (AppSettings.MinPermanentDeleteThresholdBytes / OneMb, AppSettings.MaxPermanentDeleteThresholdBytes / OneMb);
 
     private static bool TryParseWhole(string? text, out long value) =>
         long.TryParse(text?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out value);

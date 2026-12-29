@@ -104,36 +104,13 @@ public sealed class TaskRemovalTests
 
     private bool Deleted() => _tasks.Calls.Any(c => c.StartsWith("Delete:", StringComparison.Ordinal));
 
-    /// <summary>F-055 AC-3: in the permanent mode a task is still copied into quarantine before it is deleted (only files lose the restore).</summary>
-    [Fact]
-    public async Task F055_PermanentMode_TaskDefinitionIsStillSaved_FileIsDeleted()
-    {
-        var definition = Definition();
-        _tasks.Add(definition);
-        var original = _tasks.Find(Path)!;
-        _f.Fs.AddFile(App + @"\big.bin", "1234567");
-        var selected = System.Collections.Immutable.ImmutableArray.Create(_f.File(App + @"\big.bin").WithSize(7), TaskFinding(definition));
-        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, 5), true, PermanentDeleteGate.CaptureIdentities(selected, _f.Fs))!;
-        var executor = new RemovalExecutor(_f.Fs, _f.Registry, _f.World.System.Environment, _f.Normalizer, _f.Guard, _store, _f.World.Journal,
-            [new FileRemovalHandler(), Handler()], new ListLogger<RemovalExecutor>());
-
-        var summary = await executor.ExecuteAsync(
-            new(_f.Targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = consent }, Index(), cancellationToken: Ct);
-
-        Assert.Equal([RemovalStatus.DeletedPermanently, RemovalStatus.Quarantined], summary.Items.Select(i => i.Status));
-        Assert.False(_f.Fs.Exists(App + @"\big.bin"));
-        Assert.Null(_tasks.Find(Path));
-        Assert.True(TaskBackup.Matches(_f.Fs.ReadAllBytes(SlotFiles().Single()), original));
-        Assert.Contains((await _store.EnumerateAsync(Ct)).SelectMany(r => r.Parts).SelectMany(p => p.Items),
-            i => i.Kind == QuarantineItemKind.ScheduledTask && i.State == QuarantineItemState.InQuarantine);
-    }
     [Fact]
     public async Task P77_QuarantineOff_TheTaskCopyIsErasedToo()
     {
         var definition = Definition();
         _tasks.Add(definition);
         var selected = System.Collections.Immutable.ImmutableArray.Create(TaskFinding(definition));
-        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, 5, quarantineDisabled: true), true)!;
+        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, true))!;
         var executor = new RemovalExecutor(_f.Fs, _f.Registry, _f.World.System.Environment, _f.Normalizer, _f.Guard, _store, _f.World.Journal,
             [new FileRemovalHandler(), Handler()], new ListLogger<RemovalExecutor>());
 

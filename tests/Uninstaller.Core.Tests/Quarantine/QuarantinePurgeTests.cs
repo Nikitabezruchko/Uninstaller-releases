@@ -750,7 +750,6 @@ public sealed class QuarantinePurgeTests
         var before = world.Mutations.All.Count;
 
         Assert.Equal(0, (await store.PurgeExpiredAsync(Ct)).ItemsPurged);
-        await store.PurgeOverLimitAsync(Ct);
 
         Assert.Empty(world.Mutations.All.Skip(before));
         Assert.True(world.Fs.Exists(rec.SlotOf(1)));

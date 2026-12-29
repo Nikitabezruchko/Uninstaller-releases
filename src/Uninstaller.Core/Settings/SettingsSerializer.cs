@@ -72,7 +72,6 @@ public static class SettingsSerializer
             writer.WriteBoolean("autoRefresh", settings.AutoRefresh);
             writer.WriteBoolean("showSystemComponents", settings.ShowSystemComponents);
             writer.WriteBoolean("silentUninstall", settings.SilentUninstall);
-            writer.WriteBoolean("closeProcesses", settings.CloseProcesses);
             writer.WriteBoolean("showLowConfidence", settings.ShowLowConfidence);
             writer.WriteBoolean("showOtherPrograms", settings.ShowOtherPrograms);
             writer.WriteBoolean("explorerMenuEnabled", settings.ExplorerMenuEnabled);
@@ -89,8 +88,6 @@ public static class SettingsSerializer
 
             writer.WriteNumber("quarantineRetentionDays", settings.QuarantineRetentionDays);
             writer.WriteBoolean("useFileQuarantine", settings.UseFileQuarantine);
-            writer.WriteNumber("permanentDeleteThresholdBytes", settings.PermanentDeleteThresholdBytes);
-            writer.WriteNumber("quarantineLimitBytes", settings.QuarantineLimitBytes);
             writer.WriteString("quarantineFolder", settings.QuarantineFolder);
             writer.WriteStartArray("previousQuarantineFolders");
             foreach (var folder in settings.PreviousQuarantineFolders)
@@ -138,9 +135,6 @@ public static class SettingsSerializer
                 case "silentUninstall":
                     result = TryBool(value, out var silent) ? result with { SilentUninstall = silent } : Invalid(result, defaults, property, logger);
                     break;
-                case "closeProcesses":
-                    result = TryBool(value, out var close) ? result with { CloseProcesses = close } : Invalid(result, defaults, property, logger);
-                    break;
                 case "explorerMenuEnabled":
                     result = TryBool(value, out var menu) ? result with { ExplorerMenuEnabled = menu } : Invalid(result, defaults, property, logger);
                     break;
@@ -171,16 +165,6 @@ public static class SettingsSerializer
                     break;
                 case "useFileQuarantine":
                     result = TryBool(value, out var useQuarantine) ? result with { UseFileQuarantine = useQuarantine } : Invalid(result, defaults, property, logger);
-                    break;
-                case "permanentDeleteThresholdBytes":
-                    result = TryLong(value, AppSettings.MinPermanentDeleteThresholdBytes, AppSettings.MaxPermanentDeleteThresholdBytes, out var threshold)
-                        ? result with { PermanentDeleteThresholdBytes = threshold }
-                        : Invalid(result, defaults, property, logger);
-                    break;
-                case "quarantineLimitBytes":
-                    result = TryLong(value, AppSettings.MinQuarantineLimitBytes, AppSettings.MaxQuarantineLimitBytes, out var limit)
-                        ? result with { QuarantineLimitBytes = limit }
-                        : Invalid(result, defaults, property, logger);
                     break;
                 case "quarantineFolder":
                     if (value.ValueKind == JsonValueKind.String)
@@ -254,7 +238,6 @@ public static class SettingsSerializer
             "autoRefresh" => result with { AutoRefresh = defaults.AutoRefresh },
             "showSystemComponents" => result with { ShowSystemComponents = defaults.ShowSystemComponents },
             "silentUninstall" => result with { SilentUninstall = defaults.SilentUninstall },
-            "closeProcesses" => result with { CloseProcesses = defaults.CloseProcesses },
             "explorerMenuEnabled" => result with { ExplorerMenuEnabled = defaults.ExplorerMenuEnabled },
             "showLowConfidence" => result with { ShowLowConfidence = defaults.ShowLowConfidence },
             "showOtherPrograms" => result with { ShowOtherPrograms = defaults.ShowOtherPrograms },
@@ -263,8 +246,6 @@ public static class SettingsSerializer
             "skippedUpdateVersion" => result with { SkippedUpdateVersion = defaults.SkippedUpdateVersion },
             "quarantineRetentionDays" => result with { QuarantineRetentionDays = defaults.QuarantineRetentionDays },
             "useFileQuarantine" => result with { UseFileQuarantine = defaults.UseFileQuarantine },
-            "permanentDeleteThresholdBytes" => result with { PermanentDeleteThresholdBytes = defaults.PermanentDeleteThresholdBytes },
-            "quarantineLimitBytes" => result with { QuarantineLimitBytes = defaults.QuarantineLimitBytes },
             "quarantineFolder" => result with { QuarantineFolder = defaults.QuarantineFolder },
             _ => result,
         };
@@ -280,11 +261,5 @@ public static class SettingsSerializer
     {
         result = value.ValueKind == JsonValueKind.True;
         return value.ValueKind is JsonValueKind.True or JsonValueKind.False;
-    }
-
-    private static bool TryLong(JsonElement value, long min, long max, out long result)
-    {
-        result = 0;
-        return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out result) && result >= min && result <= max;
     }
 }

@@ -88,8 +88,8 @@ public sealed class PendingRebootTests
     private async Task<RemovalSummary> RunOff(params Finding[] items)
     {
         System.Collections.Immutable.ImmutableArray<Finding> selected = [.. items];
-        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, 5, quarantineDisabled: true), true,
-            PermanentDeleteGate.CaptureIdentities(selected, _f.Fs, withFolders: true))!;
+        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, true),
+            PermanentDeleteGate.CaptureIdentities(selected, _f.Fs))!;
         return await Executor().ExecuteAsync(new(_f.Targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = consent }, _f.Index,
             cancellationToken: Ct);
     }
@@ -208,8 +208,8 @@ public sealed class PendingRebootTests
         _f.Fs.AddFile(Next, "1");
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         System.Collections.Immutable.ImmutableArray<Finding> selected = [_f.File(Busy), _f.File(Next)];
-        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, 5, quarantineDisabled: true), true,
-            PermanentDeleteGate.CaptureIdentities(selected, _f.Fs, withFolders: true))!;
+        var consent = PermanentDeleteGate.TryConsent(selected, PermanentDeleteGate.Assess(selected, true),
+            PermanentDeleteGate.CaptureIdentities(selected, _f.Fs))!;
         _renames.OnSchedule = (_, _) => cancel.Cancel();
 
         var result = await Executor().ExecuteAsync(new(_f.Targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = consent },

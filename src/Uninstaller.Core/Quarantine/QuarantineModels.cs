@@ -161,6 +161,14 @@ public sealed record QuarantineItem(
     string? ReasonCode,
     string? ActualPath = null);
 
+/// <summary>The result of <see cref="IQuarantineStore.EnumerateAsync"/>.</summary>
+/// <param name="isIncomplete">A root, a manifest or the list of roots could not be read: records may be missing.</param>
+public sealed class QuarantineListing(IList<QuarantineRecord> records, bool isIncomplete)
+    : ReadOnlyCollection<QuarantineRecord>(records)
+{
+    public bool IsIncomplete { get; } = isIncomplete;
+}
+
 /// <summary>The part of an operation in one root (one manifest).</summary>
 public sealed record QuarantinePart(string RootPath, string ManifestPath, QuarantineRecordFlags Flags, IReadOnlyList<QuarantineItem> Items)
 {

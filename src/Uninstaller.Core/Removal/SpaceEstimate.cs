@@ -30,21 +30,14 @@ public readonly record struct SpaceEstimates(SpaceFigure Now, SpaceFigure AfterP
 }
 
 /// <summary>
-/// F-060: the two estimates of the freed space from the already known selection and sizes (no disk walk, FR-2). Pure and O(n).
-/// Quarantine: now = 0, after purge = all selected. Permanent: only single files of the top level of the selection (not inside a
-/// selected folder, S-12 of F-055) are freed now; folders and what is inside them go to quarantine. Files waiting for a restart (F-053)
-/// free nothing now, which is why "now" is an upper bound for the permanent mode.
+/// F-060: the estimates of the freed space from the already known selection and sizes (no disk walk, FR-2). Pure and O(n).
+/// Quarantine: now = 0, after purge = all selected.
 /// </summary>
 public static class SpaceEstimator
 {
-    public static SpaceEstimates ForQuarantine(ImmutableArray<Finding> selected) => new(SpaceFigure.Zero, Total(selected, topLevelFilesOnly: false, inverse: false));
+    public static SpaceEstimates ForQuarantine(ImmutableArray<Finding> selected) => new(SpaceFigure.Zero, Total(selected));
 
-    /// <summary>The estimates for the answer "delete permanently". Used only to show the option; it does not enable the mode.</summary>
-    public static SpaceEstimates ForPermanent(ImmutableArray<Finding> selected) =>
-        new(Total(selected, topLevelFilesOnly: true, inverse: false), Total(selected, topLevelFilesOnly: true, inverse: true));
-
-    // topLevelFilesOnly=false: every counted object. true: only single files outside selected folders (inverse: everything else).
-    private static SpaceFigure Total(ImmutableArray<Finding> selected, bool topLevelFilesOnly, bool inverse)
+    private static SpaceFigure Total(ImmutableArray<Finding> selected)
     {
         if (selected.IsDefaultOrEmpty)
         {
@@ -53,7 +46,6 @@ public static class SpaceEstimator
 
         var files = new List<(FileSystemTarget Target, long? Size)>();
         var knownFolders = new HashSet<NormalizedPath>();
-        var anyFolders = new HashSet<NormalizedPath>();
         foreach (var finding in selected)
         {
             if (!finding.IsSelectable || finding.Target is not FileSystemTarget target)
@@ -62,13 +54,9 @@ public static class SpaceEstimator
             }
 
             files.Add((target, finding.SizeBytes));
-            if (target.IsDirectory)
+            if (target.IsDirectory && finding.SizeBytes is not null)
             {
-                anyFolders.Add(target.Path);
-                if (finding.SizeBytes is not null)
-                {
-                    knownFolders.Add(target.Path);
-                }
+                knownFolders.Add(target.Path);
             }
         }
 
@@ -81,11 +69,6 @@ public static class SpaceEstimator
             if (!counted.Add(target.Path) || HasAncestorIn(target.Path, knownFolders))
             {
                 continue; // a duplicate, or already part of a folder whose size is known (FR-2)
-            }
-
-            if (topLevelFilesOnly && (!target.IsDirectory && !HasAncestorIn(target.Path, anyFolders)) == inverse)
-            {
-                continue;
             }
 
             any = true;

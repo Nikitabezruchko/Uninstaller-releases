@@ -69,10 +69,10 @@ public sealed class UninstallWorkflow
 
     internal ILogger Log { get; }
 
-    /// <summary>F-055: the threshold of the permanent deletion; without it the question is never asked (quarantine only).</summary>
+    /// <summary>F-055: the quarantine setting; without it nothing is deleted permanently (quarantine only).</summary>
     internal ISettingsStore? Settings { get; }
 
-    /// <summary>F-055 / S1-1: reads the identity of the selected files when the question is asked; without it nothing is deleted permanently.</summary>
+    /// <summary>F-055 / S1-1: reads the identity of the selected files before the list is shown; without it nothing is deleted permanently.</summary>
     internal IFileSystem? Files { get; }
 
     /// <summary>F-057 FR-2: without it a forced request is refused (fail-closed).</summary>

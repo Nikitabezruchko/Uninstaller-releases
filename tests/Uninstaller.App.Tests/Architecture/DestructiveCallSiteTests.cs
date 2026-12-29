@@ -239,29 +239,24 @@ public sealed class DestructiveCallSiteTests
         Assert.DoesNotContain(calls, call => call.Owner.EndsWith("ReconcileRule", StringComparison.Ordinal));
     }
 
-    /// <summary>F-055 (S-12 exception): files are deleted permanently by <c>QuarantineSession.DeleteChecked</c> only (a session of the permanent
-    /// mode), and it is called only by <c>FileRemovalHandler</c>; the log rotation is the only other caller of the delete primitives.</summary>
+    /// <summary>S-12: no removal deletes a file object in place (P-92 retired that path). The delete primitives serve only the end of a
+    /// quarantine item's life, the log rotation and the update folder.</summary>
     [Fact]
-    public void Core_PermanentFileDeletion_OnlyQuarantineSessionDeleteChecked_CalledOnlyByFileRemovalHandler()
+    public void Core_FileDeletion_OnlyInThePurgeLogRotationAndUpdateFolder()
     {
         var core = typeof(SafetyGuard).Assembly.Location;
         var primitives = FindCalls(core, t => t.StartsWith(typeof(IFileSystem).FullName + ".", StringComparison.Ordinal)
             && (t.EndsWith(".DeleteFile", StringComparison.Ordinal) || t.EndsWith(".DeleteEmptyDirectory", StringComparison.Ordinal)
                 || t.EndsWith(".DeleteReparsePoint", StringComparison.Ordinal))).ToList();
-        Assert.Contains(primitives, call => call.Owner == "Uninstaller.Core.Quarantine.QuarantineSession");
         // F-041 (safety review required): the end of a quarantine item's life — slot trees via QuarantineTree, the emptied record shell
         // in QuarantinePurger — and nothing else; QuarantineTree is entered from QuarantinePurger only.
         Assert.All(primitives, call => Assert.True(
-            call.Owner is "Uninstaller.Core.Quarantine.QuarantineSession" or "Uninstaller.Core.Quarantine.QuarantinePurger"
-                or "Uninstaller.Core.Quarantine.QuarantineTree" or LogRetentionType or UpdateFolderType, call.Owner));
+            call.Owner is "Uninstaller.Core.Quarantine.QuarantinePurger" or "Uninstaller.Core.Quarantine.QuarantineTree"
+                or LogRetentionType or UpdateFolderType, call.Owner));
         Assert.Contains(primitives, call => call.Owner == "Uninstaller.Core.Quarantine.QuarantineTree");
         var treeDeletes = FindCalls(core, t => t.EndsWith("QuarantineTree.Delete", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(treeDeletes);
         Assert.All(treeDeletes, call => Assert.Equal("Uninstaller.Core.Quarantine.QuarantinePurger", call.Owner));
-
-        var checkedDeletes = FindCalls(core, t => t.EndsWith("QuarantineSession.DeleteChecked", StringComparison.Ordinal)).ToList();
-        Assert.NotEmpty(checkedDeletes);
-        Assert.All(checkedDeletes, call => Assert.Equal("Uninstaller.Core.Removal.FileRemovalHandler", call.Owner));
     }
 
     /// <summary>F-055 R1-2: a quarantine session (the only place that can be opened in the permanent mode) is opened by <c>RemovalJournal</c> only,

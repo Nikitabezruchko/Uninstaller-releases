@@ -20,13 +20,12 @@ public sealed class ProgramCategoriesViewModelTests : IDisposable
     private readonly LocalizationService _l = Localizer(AppLanguage.En);
     private readonly ISettingsStore _settings = Substitute.For<ISettingsStore>();
     private readonly ManualDispatcher _ui = new();
-    private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _time = TestClock.Create(new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero));
     private readonly ProgramCategoriesViewModel _vm;
 
     public ProgramCategoriesViewModelTests()
     {
         _settings.Current.Returns(Settings(false));
-        _vm = new ProgramCategoriesViewModel(_settings, _time, _l, _ui, new ListLogger<ProgramCategoriesViewModel>());
+        _vm = new ProgramCategoriesViewModel(_settings, _l, _ui, new ListLogger<ProgramCategoriesViewModel>());
     }
 
     public void Dispose()
@@ -47,6 +46,22 @@ public sealed class ProgramCategoriesViewModelTests : IDisposable
         Assert.Equal(Enum.GetValues<ProgramCategory>(), _vm.Items.Select(i => i.Category));
         Assert.Equal(ProgramCategory.All, _vm.Selected.Category);
         Assert.Equal("All programs", _vm.Title);
+    }
+
+    [Fact]
+    public void P92_BrokenEntries_InTheMenuOnlyWhenThereAreSome_TheSelectionFallsBackToAll()
+    {
+        var broken = Item(ProgramCategory.Broken);
+        Assert.True(broken.IsAbsent); // nothing read yet: no flicker
+
+        _vm.Recount(With(P("b", "B", traits: ProgramTraits.Broken)));
+        Assert.False(broken.IsAbsent);
+        _vm.Selected = broken;
+
+        _vm.Recount(With(P("a", "A")));
+
+        Assert.True(broken.IsAbsent);
+        Assert.Equal(ProgramCategory.All, _vm.Selected.Category);
     }
 
     [Fact]
@@ -139,7 +154,7 @@ public sealed class ProgramCategoriesViewModelTests : IDisposable
         _l.Apply(AppLanguage.Ru);
         _ui.RunAll();
 
-        Assert.Equal("Недавние", Item(ProgramCategory.Recent).Title);
+        Assert.Equal("Большие", Item(ProgramCategory.Large).Title);
     }
 
     // ---- wired into the list ----
@@ -171,11 +186,11 @@ public sealed class ProgramCategoriesViewModelTests : IDisposable
         model.Apply(snapshot, new ProgramQuery(string.Empty, SortSpec.Default, _vm.Predicate));
         Assert.Equal(10, model.Rows.Count);
 
-        _vm.Selected = Item(ProgramCategory.Recent);
+        _vm.Selected = Item(ProgramCategory.Large);
         model.Requery(new ProgramQuery(string.Empty, SortSpec.Default, _vm.Predicate));
 
-        Assert.Equal(["Prog0", "Prog1", "Prog2"], model.Rows.Select(r => r.Name).Order());
-        Assert.Equal("Recent", _vm.Title);
+        Assert.Equal(["Prog0"], model.Rows.Select(r => r.Name).Order());
+        Assert.Equal("Large", _vm.Title);
     }
 
     [Fact]

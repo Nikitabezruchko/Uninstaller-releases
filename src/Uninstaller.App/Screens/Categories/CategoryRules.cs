@@ -3,14 +3,13 @@ using Uninstaller.Core.Programs;
 
 namespace Uninstaller.App.Screens.Categories;
 
-/// <summary>What the rules need besides the program: the "show system components" setting and the first day of "recent".</summary>
-public readonly record struct CategoryContext(bool ShowSystem, DateOnly RecentFrom, IReadOnlySet<ProgramId>? NewPrograms = null);
+/// <summary>What the rules need besides the program: the "show system components" setting and the ids of the new programs.</summary>
+public readonly record struct CategoryContext(bool ShowSystem, IReadOnlySet<ProgramId>? NewPrograms = null);
 
 /// <summary>F-023 FR-2: category membership. Pure; display only — nothing here affects what a removal may touch (S-15).</summary>
 public static class CategoryRules
 {
     public const long LargeBytes = 1L << 30;
-    public const int RecentDays = 14;
     public static readonly int CategoryCount = Enum.GetValues<ProgramCategory>().Length;
 
     public static bool Matches(InstalledProgram program, ProgramCategory category, in CategoryContext context)
@@ -41,7 +40,6 @@ public static class CategoryRules
             ProgramCategory.All => true,
             ProgramCategory.Apps => IsApplication(program),
             ProgramCategory.New => context.NewPrograms?.Contains(program.Id) == true,
-            ProgramCategory.Recent => data.InstallDate is { } date && date >= context.RecentFrom,
             ProgramCategory.Large => data.SizeState != SizeState.Calculating && data.SizeBytes is { } size && size >= LargeBytes,
             ProgramCategory.Games => (traits & ProgramTraits.Game) != 0,
             ProgramCategory.Store => data.InstallerType == InstallerType.Store || program.SourceId == "store",
@@ -89,11 +87,6 @@ public static class CategoryRules
             }
 
             var data = program.Data;
-            if (data.InstallDate is { } date && date >= context.RecentFrom)
-            {
-                counts[(int)ProgramCategory.Recent]++;
-            }
-
             if (data.SizeState != SizeState.Calculating && data.SizeBytes is { } size && size >= LargeBytes)
             {
                 counts[(int)ProgramCategory.Large]++;

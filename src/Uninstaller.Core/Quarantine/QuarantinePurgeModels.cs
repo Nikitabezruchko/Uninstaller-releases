@@ -56,40 +56,6 @@ public static class QuarantinePurgeReasons
     /// <summary>P-77: a file of such a removal that Windows moved at the next boot, erased by the following start of the app.</summary>
     public const string AfterReboot = "userChoiceReboot";
 
-    /// <summary>F-042: the size limit.</summary>
-    public const string Limit = "limit";
-
     /// <summary>F-043: the user chose it.</summary>
     public const string Manual = "manual";
-}
-
-/// <summary>F-042 FR-4: why the size limit could not be reached (several may apply).</summary>
-[Flags]
-public enum QuarantineLimitBlockers
-{
-    None = 0,
-
-    /// <summary>Records younger than 24 hours are never purged by the limit.</summary>
-    FreshRecords = 1,
-
-    /// <summary>Untrusted/damaged/no-header/incompatible records, untrusted roots, records in use: counted, never purged.</summary>
-    UntrustedRecords = 2,
-
-    /// <summary>Items that are skipped (pending reboot, unfinished, busy) and stay.</summary>
-    SkippedItems = 4,
-
-    /// <summary>I/O or manifest/journal errors, or the run stopped or was cancelled.</summary>
-    Errors = 8,
-}
-
-/// <summary>The result of a limit run. <paramref name="Ran"/> false — another run was in progress or the settings are not loaded (nothing done).
-/// Sizes come from the manifests (Planned of items "in quarantine" and "pending reboot"; negative as 0), not from the disk; they include
-/// untrusted records, but only trusted ones decide whether anything is purged.</summary>
-public sealed record QuarantineLimitReport(
-    bool Ran, long LimitBytes, long SizeBeforeBytes, long SizeAfterBytes, QuarantinePurgeReport Purge, QuarantineLimitBlockers Blockers)
-{
-    /// <summary>The size is within the limit after the run ("limit not reached" otherwise, see <see cref="Blockers"/>).</summary>
-    public bool LimitReached => Ran && SizeAfterBytes <= LimitBytes;
-
-    public static QuarantineLimitReport NotRun { get; } = new(false, 0, 0, 0, QuarantinePurgeReport.Empty, QuarantineLimitBlockers.None);
 }

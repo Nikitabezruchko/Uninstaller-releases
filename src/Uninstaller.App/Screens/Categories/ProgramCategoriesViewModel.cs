@@ -30,8 +30,8 @@ public sealed partial class CategoryItem(ProgramCategory category, SymbolRegular
     /// <summary>The counter text; null until the source of the category is read for the first time (the view shows an indicator instead).</summary>
     public string? Counter => IsLoading ? null : Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
-    /// <summary>"Since the last start" is in the menu only when there is something in it.</summary>
-    public bool IsAbsent => Category == ProgramCategory.New && Count == 0;
+    /// <summary>"Since the last start" and "broken entries" are in the menu only when there is something in them.</summary>
+    public bool IsAbsent => Category is ProgramCategory.New or ProgramCategory.Broken && Count == 0;
 }
 
 /// <summary>
@@ -44,7 +44,6 @@ public sealed partial class ProgramCategoriesViewModel : ObservableObject, IDisp
     private const string StoreSource = "store";
 
     private readonly ISettingsStore _settings;
-    private readonly TimeProvider _time;
     private readonly ILocalizer _l;
     private readonly IUiDispatcher _ui;
     private readonly ILogger<ProgramCategoriesViewModel> _log;
@@ -63,11 +62,10 @@ public sealed partial class ProgramCategoriesViewModel : ObservableObject, IDisp
     [NotifyPropertyChangedFor(nameof(EmptyText))]
     private CategoryItem _selected;
 
-    public ProgramCategoriesViewModel(ISettingsStore settings, TimeProvider time, ILocalizer l, IUiDispatcher ui, ILogger<ProgramCategoriesViewModel> log,
+    public ProgramCategoriesViewModel(ISettingsStore settings, ILocalizer l, IUiDispatcher ui, ILogger<ProgramCategoriesViewModel> log,
         NewPrograms? newPrograms = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _time = time ?? throw new ArgumentNullException(nameof(time));
         _l = l ?? throw new ArgumentNullException(nameof(l));
         _ui = ui ?? throw new ArgumentNullException(nameof(ui));
         _log = log ?? throw new ArgumentNullException(nameof(log));
@@ -77,7 +75,6 @@ public sealed partial class ProgramCategoriesViewModel : ObservableObject, IDisp
             new(ProgramCategory.All, SymbolRegular.Grid24, _l["Category.All"]),
             new(ProgramCategory.Apps, SymbolRegular.Apps24, _l["Category.Apps"]),
             new(ProgramCategory.New, SymbolRegular.Sparkle24, _l["Category.New"]),
-            new(ProgramCategory.Recent, SymbolRegular.Clock24, _l["Category.Recent"]),
             new(ProgramCategory.Large, SymbolRegular.Database24, _l["Category.Large"]),
             new(ProgramCategory.Games, SymbolRegular.Games24, _l["Category.Games"]),
             new(ProgramCategory.Store, SymbolRegular.ShoppingBag24, _l["Category.Store"]),
@@ -130,7 +127,7 @@ public sealed partial class ProgramCategoriesViewModel : ObservableObject, IDisp
         _l.PropertyChanged -= OnLocalizerChanged;
     }
 
-    /// <summary>Counters for a snapshot (one pass). The date of "recent" is today's; it is renewed with every snapshot.</summary>
+    /// <summary>Counters for a snapshot (one pass).</summary>
     public void Recount(CatalogSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -207,7 +204,7 @@ public sealed partial class ProgramCategoriesViewModel : ObservableObject, IDisp
             _log.LogWarning(e, "Settings are unavailable; system components stay hidden.");
         }
 
-        return new CategoryContext(showSystem, DateOnly.FromDateTime(_time.GetLocalNow().DateTime).AddDays(-CategoryRules.RecentDays), _newIds);
+        return new CategoryContext(showSystem, _newIds);
     }
 
     // Pool thread: only marshal to the UI thread (F-023 FR-3, ≤ 1 s).

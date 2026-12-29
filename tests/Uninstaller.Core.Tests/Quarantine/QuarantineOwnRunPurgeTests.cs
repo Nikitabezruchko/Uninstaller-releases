@@ -11,7 +11,7 @@ using static Uninstaller.Core.Tests.Quarantine.QuarantineWorld;
 namespace Uninstaller.Core.Tests.Quarantine;
 
 /// <summary>
-/// BUG-041-01: a record of this run can be purged by the user as soon as its removal has finished; the age and limit runs still leave it
+/// BUG-041-01: a record of this run can be purged by the user as soon as its removal has finished; the age run still leaves it
 /// to a later start. Every test uses ONE store (a new one would be a new run). Fakes only (S-17).
 /// </summary>
 public sealed class QuarantineOwnRunPurgeTests
@@ -75,7 +75,6 @@ public sealed class QuarantineOwnRunPurgeTests
 
     [Theory]
     [InlineData(QuarantinePurgeReasons.Age)]
-    [InlineData(QuarantinePurgeReasons.Limit)]
     [InlineData("something")]
     public async Task OnlyAManualPurgeTakesARecordOfThisRun(string reason)
     {
@@ -90,21 +89,20 @@ public sealed class QuarantineOwnRunPurgeTests
     }
 
     [Fact]
-    public async Task AgeAndLimitRuns_LeaveARecordOfThisRun()
+    public async Task AgeRun_LeavesARecordOfThisRun()
     {
         _world.Settings.Current.Returns(new AppSettings
         {
-            QuarantineFolder = CRoot, PreviousQuarantineFolders = new([]), QuarantineRetentionDays = 30, QuarantineLimitBytes = 1L << 30,
+            QuarantineFolder = CRoot, PreviousQuarantineFolders = new([]), QuarantineRetentionDays = 30,
         });
         var session = _store.OpenSession(Info());
-        var handle = Move(session, size: 2L << 30);
+        var handle = Move(session);
         session.End();
         _world.Clock.Advance(TimeSpan.FromDays(31));
 
         var byAge = await _store.PurgeExpiredAsync(Ct);
-        var byLimit = await _store.PurgeOverLimitAsync(Ct);
 
-        Assert.Equal((0, 0), (byAge.ItemsPurged, byLimit.Purge.ItemsPurged));
+        Assert.Equal(0, byAge.ItemsPurged);
         Assert.True(_world.Fs.Exists(handle.SlotPath!));
         Assert.Equal(QuarantinePurgeStatus.Purged, (await Manual(Assert.Single(await Items(session.OperationId)))).Status);
     }

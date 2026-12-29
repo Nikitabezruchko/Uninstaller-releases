@@ -11,29 +11,21 @@ using Uninstaller.Core.Uninstall;
 
 namespace Uninstaller.App.Screens.Uninstall;
 
+public sealed record ProcessQuestionBody(ProgramCard Card, string Executables);
+
 public sealed class ProcessQuestionViewModel : DialogViewModel<Choice<ProcessAnswer>>
 {
-    public ProcessQuestionViewModel(IEnumerable<ProcessInstance> processes, bool offerClose, ILocalizer l, ILogger log)
-        : base(l["Flow.Process.Title"], (offerClose ? l["Flow.Process.Warning"] : l["Flow.Process.Remaining"] + " " + l["Flow.Process.TerminateWarning"]) + "\n\n" +
-            string.Join(Environment.NewLine, processes.Select(p => $"{p.Path} (PID {p.Pid})")),
-            DialogSeverity.Warning, null, log)
+    public ProcessQuestionViewModel(ProgramCard card, IEnumerable<ProcessInstance> processes, ILocalizer l, ILogger log,
+        CancellationToken ended = default)
+        : base(l["Flow.Process.Title"], null, null, null, log)
     {
-        var skip = CreateButton(l["Flow.Process.Skip"], () => Complete(new Choice<ProcessAnswer>(ProcessAnswer.ContinueWithoutClosing)));
-        var cancel = CreateButton(l["Dialog.Cancel"], Cancel, isCancel: true);
-        if (offerClose)
-        {
-            SetButtons(CreateButton(l["Flow.Process.Close"], () => Complete(new Choice<ProcessAnswer>(ProcessAnswer.CloseListed))), skip, cancel);
-        }
-        else
-        {
-            // F-047 FR-5: never the default, so neither Enter nor Esc presses it.
-            SetButtons(
-                CreateButton(l["Flow.Process.Recheck"], () => Complete(new Choice<ProcessAnswer>(ProcessAnswer.Recheck))),
-                CreateButton(l["Flow.Process.Terminate"], () => Complete(new Choice<ProcessAnswer>(ProcessAnswer.Terminate)), isDanger: true),
-                skip, cancel);
-        }
-
-        SetDefaultButton(cancel);
+        var names = processes.Select(p => System.IO.Path.GetFileName(p.Path)).Distinct(StringComparer.OrdinalIgnoreCase);
+        Body = new ProcessQuestionBody(card, string.Join(", ", names));
+        SetButtons(
+            CreateButton(l["Flow.Process.Skip"], () => Complete(new Choice<ProcessAnswer>(ProcessAnswer.ContinueWithoutClosing))),
+            CreateButton(l["Flow.Process.Retry"], () => Complete(new Choice<ProcessAnswer>(ProcessAnswer.Retry)), isPrimary: true));
+        // Completing is first-wins: processes that ended cannot overturn the cross or Esc pressed a moment earlier.
+        ended.Register(() => Complete(new Choice<ProcessAnswer>(ProcessAnswer.Retry)));
     }
 }
 
@@ -89,29 +81,6 @@ public static class SpaceText
         SpaceCompleteness.KnownPart => l.Format("Space.KnownPart", l.FormatSize(figure.Bytes)),
         _ => l.FormatSize(figure.Bytes),
     };
-}
-
-/// <summary>
-/// F-055 FR-2 / F-060 FR-1: "quarantine or delete permanently?" with the estimates of BOTH answers before the answer. Quarantine is the
-/// default button; Esc and closing mean quarantine. The text says that only single files are deleted permanently (SAFETY S-12).
-/// </summary>
-public sealed class PermanentDeleteQuestionViewModel : DialogViewModel<Choice<PermanentDeleteAnswer>>
-{
-    public PermanentDeleteQuestionViewModel(PermanentDeleteQuestion question, ILocalizer l, ILogger log)
-        : base(l["Permanent.Title"], Text(question, l), DialogSeverity.Warning, null, log)
-    {
-        var quarantine = CreateButton(l["Permanent.Quarantine"], () => Answer(PermanentDeleteAnswer.Quarantine), isPrimary: true);
-        var permanent = CreateButton(l["Permanent.Permanent"], () => Answer(PermanentDeleteAnswer.Permanent), isDanger: true);
-        SetButtons(quarantine, permanent, CreateButton(l["Permanent.Later"], Cancel, isCancel: true));
-        SetDefaultButton(quarantine);
-    }
-
-    private void Answer(PermanentDeleteAnswer answer) => Complete(new Choice<PermanentDeleteAnswer>(answer));
-
-    internal static string Text(PermanentDeleteQuestion q, ILocalizer l) => l.Format("Permanent.Message",
-        SpaceText.Format(new SpaceFigure(q.Assessment.KnownBytes, q.Assessment.IsIncomplete ? SpaceCompleteness.KnownPart : SpaceCompleteness.Exact), l),
-        SpaceText.Format(q.Quarantine.Now, l), SpaceText.Format(q.Quarantine.AfterPurge, l),
-        SpaceText.Format(q.Permanent.Now, l), SpaceText.Format(q.Permanent.AfterPurge, l));
 }
 
 /// <summary>

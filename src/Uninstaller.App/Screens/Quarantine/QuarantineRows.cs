@@ -12,6 +12,9 @@ public sealed class QuarantineRecordRow(QuarantineRecord record, bool isLive, IL
 
     public bool IsLive { get; } = isLive;
 
+    /// <summary>The record is history only: nothing in it can be restored or erased.</summary>
+    public bool NothingLeft { get; init; }
+
     public RecordBlock Block { get; } = QuarantineActionRules.BlockOf(record, isLive);
 
     public string Name => Record.Header?.Info.Program.Name is { Length: > 0 } name ? name : l["Quarantine.UnknownProgram"];

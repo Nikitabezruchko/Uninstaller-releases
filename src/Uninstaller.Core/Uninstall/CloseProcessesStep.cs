@@ -10,20 +10,17 @@ using Uninstaller.Core.Paths;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Safety;
 using Uninstaller.Core.Scanning;
-using Uninstaller.Core.Settings;
 
 namespace Uninstaller.Core.Uninstall;
 
-/// <summary>Recheck and Terminate answer only <see cref="ProcessesRemainingQuestion"/> (F-047 FR-5).</summary>
-public enum ProcessAnswer { Cancel, ContinueWithoutClosing, CloseListed, Recheck, Terminate }
+public enum ProcessAnswer { Cancel, ContinueWithoutClosing, Retry }
 
-public sealed record CloseProcessesQuestion(ImmutableArray<ProcessInstance> Processes)
+/// <param name="Ended">Fires when all the processes have ended by themselves: the question then answers
+/// <see cref="ProcessAnswer.Retry"/>, unless the user has answered first.</param>
+public sealed record ProcessesRemainingQuestion(ImmutableArray<ProcessInstance> Processes, CancellationToken Ended = default)
     : UninstallQuestion<ProcessAnswer>(ProcessAnswer.Cancel);
 
-public sealed record ProcessesRemainingQuestion(ImmutableArray<ProcessInstance> Processes)
-    : UninstallQuestion<ProcessAnswer>(ProcessAnswer.Cancel);
-
-public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore settings, IFileSystem files, ISafetyGuard guard,
+public sealed class CloseProcessesStep(IProcessManager manager, IFileSystem files, ISafetyGuard guard,
     ICatalogRefresh catalog, IAnchorService anchors, IJournal journal, ILogger<CloseProcessesStep> log) : IUninstallStep
 {
     public const string StepId = "closeProcesses";
@@ -39,13 +36,13 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
     public async Task<StepOutcome> RunAsync(UninstallStepContext context, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (!settings.Current.CloseProcesses || context.IsSystemComponent)
+        if (context.IsSystemComponent)
         {
             return StepOutcome.Skipped;
         }
 
         var snapshot = await manager.ListAsync(ct).ConfigureAwait(false);
-        var candidates = new List<ProcessInstance>();
+        var remaining = new List<ProcessInstance>();
         var conflicts = new OwnershipResolver(context.Index, context.Targets.Additional);
         var skipped = new Dictionary<string, int>();
         if (snapshot.Inaccessible > 0)
@@ -61,7 +58,7 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
                 || process.Sid != snapshot.Sid ? "DifferentAccountOrSession" : Reject(process, context.Index, conflicts);
             if (reason is null)
             {
-                candidates.Add(process);
+                remaining.Add(process);
             }
             else
             {
@@ -74,58 +71,33 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
             await RecordAsync(context, JournalResult.Skipped, reason, count).ConfigureAwait(false);
         }
 
-        if (candidates.Count == 0)
+        if (remaining.Count == 0)
         {
             return StepOutcome.Skipped;
         }
 
-        var answer = await context.AskAsync(new CloseProcessesQuestion([.. candidates]), ct).ConfigureAwait(false);
-        if (answer != ProcessAnswer.CloseListed)
-        {
-            return await DecisionAsync(context, answer, candidates.Count, ct).ConfigureAwait(false);
-        }
-
-        var remaining = new List<ProcessInstance>();
-        foreach (var process in candidates)
-        {
-            if (!await EndAsync(context, process, terminate: false, ct).ConfigureAwait(false))
-            {
-                remaining.Add(process);
-            }
-        }
-
-        // Before asking: one listed earlier (no window) may have ended after the main process was closed.
-        await DropEndedAsync(context, remaining, remaining.Count < candidates.Count ? ExitGrace : TimeSpan.Zero, ct).ConfigureAwait(false);
-
-        // F-047 FR-5: asked until nothing is left or the user decides to go on or to stop; every round needs his answer.
+        // Keep the original instances across retries. A newly started process is never added.
         while (remaining.Count > 0)
         {
-            var decision = await context.AskAsync(new ProcessesRemainingQuestion([.. remaining]), ct).ConfigureAwait(false);
-            if (ct.IsCancellationRequested)
+            var before = remaining.Count;
+            foreach (var process in remaining.ToArray())
             {
-                decision = ProcessAnswer.Cancel; // recorded as a cancellation, then thrown
-            }
-
-            if (decision == ProcessAnswer.Recheck)
-            {
-                await DropEndedAsync(context, remaining, TimeSpan.Zero, ct).ConfigureAwait(false);
-            }
-            else if (decision == ProcessAnswer.Terminate)
-            {
-                var asked = remaining.Count;
-                foreach (var process in remaining.ToList())
+                if (await EndAsync(context, process, ct).ConfigureAwait(false))
                 {
-                    if (await EndAsync(context, process, terminate: true, ct).ConfigureAwait(false))
-                    {
-                        remaining.Remove(process);
-                    }
+                    remaining.Remove(process);
                 }
-
-                await DropEndedAsync(context, remaining, remaining.Count < asked ? ExitGrace : TimeSpan.Zero, ct).ConfigureAwait(false);
             }
-            else
+
+            await DropEndedAsync(context, remaining, remaining.Count < before ? ExitGrace : TimeSpan.Zero, ct).ConfigureAwait(false);
+            if (remaining.Count == 0)
             {
-                return await DecisionAsync(context, decision, remaining.Count, ct).ConfigureAwait(false);
+                break;
+            }
+
+            var answer = await AskWhileRunningAsync(context, remaining, ct).ConfigureAwait(false);
+            if (ct.IsCancellationRequested || answer != ProcessAnswer.Retry)
+            {
+                return await DecisionAsync(context, answer, remaining.Count, ct).ConfigureAwait(false);
             }
         }
 
@@ -133,9 +105,47 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
         return StepOutcome.Continue;
     }
 
-    /// <summary>One request to one instance - to close or, on the explicit choice, to terminate - and its journal record.
-    /// True when the instance has ended.</summary>
-    private async Task<bool> EndAsync(UninstallStepContext context, ProcessInstance process, bool terminate, CancellationToken ct)
+    private async Task<ProcessAnswer> AskWhileRunningAsync(UninstallStepContext context, List<ProcessInstance> remaining, CancellationToken ct)
+    {
+        using var prompt = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var ended = new CancellationTokenSource();
+        var answer = context.AskAsync(new ProcessesRemainingQuestion([.. remaining], ended.Token), prompt.Token);
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (!answer.IsCompleted)
+            {
+                var tick = timer.WaitForNextTickAsync(prompt.Token).AsTask();
+                if (await Task.WhenAny(answer, tick).ConfigureAwait(false) == answer || !await tick.ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                await DropEndedAsync(context, remaining, TimeSpan.Zero, ct).ConfigureAwait(false);
+                if (remaining.Count == 0 && !answer.IsCompleted)
+                {
+                    // The question answers itself; an answer the user gave at the same moment wins (never overwrite a cancel).
+                    await ended.CancelAsync().ConfigureAwait(false);
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // DecisionAsync records the cancellation.
+        }
+        finally
+        {
+            if (!answer.IsCompleted)
+            {
+                await prompt.CancelAsync().ConfigureAwait(false);
+            }
+        }
+
+        return await answer.ConfigureAwait(false);
+    }
+
+    private async Task<bool> EndAsync(UninstallStepContext context, ProcessInstance process, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         string reason;
@@ -144,8 +154,8 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
             // An ended process needs no fresh catalog and no request; one that fails may have ended meanwhile.
             reason = await manager.HasExitedAsync(process, TimeSpan.Zero, ct).ConfigureAwait(false)
                 ? AlreadyExited
-                : await RequestAsync(context, process, terminate, ct).ConfigureAwait(false);
-            if (reason is not (AlreadyExited or Terminated or nameof(CloseResult.Closed))
+                : await RequestAsync(context, process, ct).ConfigureAwait(false);
+            if (reason is not (AlreadyExited or Terminated)
                 && await manager.HasExitedAsync(process, TimeSpan.Zero, CancellationToken.None).ConfigureAwait(false)) // the request is out: its true outcome is recorded
             {
                 reason = AlreadyExited;
@@ -162,7 +172,7 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
             throw new OperationCanceledException(ct);
         }
 
-        var ended = reason is nameof(CloseResult.Closed) or Terminated or AlreadyExited;
+        var ended = reason is Terminated or AlreadyExited;
         await RecordAsync(context, ended ? JournalResult.Ok : JournalResult.Skipped, reason, 1, process).ConfigureAwait(false);
         return ended;
     }
@@ -182,7 +192,7 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
         }
     }
 
-    private async Task<string> RequestAsync(UninstallStepContext context, ProcessInstance process, bool terminate, CancellationToken ct)
+    private async Task<string> RequestAsync(UninstallStepContext context, ProcessInstance process, CancellationToken ct)
     {
         var fresh = await catalog.RefreshAsync(ct).ConfigureAwait(false);
         if (fresh.Find(context.Program.Id) is null)
@@ -204,11 +214,6 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
         }
 
         ct.ThrowIfCancellationRequested();
-        if (!terminate)
-        {
-            return (await manager.CloseAsync(process, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false)).ToString();
-        }
-
         var result = await manager.TerminateAsync(process, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
         return result == CloseResult.Closed ? Terminated : result.ToString();
     }
@@ -234,7 +239,8 @@ public sealed class CloseProcessesStep(IProcessManager manager, ISettingsStore s
 
         var primary = index.Targets.Primary;
         if (!file.Path.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            || !(installRoots.Any(file.Path.IsDescendantOf) // BUG-027-01: a helper of the program that no record names
+            // BUG-027-01: a helper that no record names. P-91: nobody is asked any more, so its place must speak for itself.
+            || !(installRoots.Any(root => AnchorService.IsOwnByPlace(root, file.Path))
                 || (index.GetTargetExecutables(primary).Contains(file.Path)
                     && index.GetTargetRoots(primary).Any(r => r.Trust == RootTrust.Full && file.Path.IsDescendantOf(r.Root.Path)))))
         {

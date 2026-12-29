@@ -6,6 +6,20 @@
                     xmlns:local="clr-namespace:Uninstaller.App.Screens.Uninstall">
 
     <!-- F-061: the flow screen and its right panel. -->
+    <DataTemplate DataType="{x:Type local:ProcessQuestionBody}">
+        <StackPanel>
+            <DockPanel>
+                <controls:IconTile Letter="{Binding Card.Letter}" Image="{Binding Card.Icon}" BaseColor="{DynamicResource Color.Icon}"
+                                   VerticalAlignment="Center" Margin="0,0,12,0" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Card.Name}" Style="{DynamicResource Text.Body}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Executables}" Style="{DynamicResource Text.Subtitle}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+            <TextBlock Text="{l:Loc Flow.Process.Remaining}" Style="{DynamicResource Text.Body}" TextWrapping="Wrap" Margin="0,12,0,0" />
+        </StackPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="{x:Type local:UninstallFlowViewModel}">
         <local:UninstallFlowView />
     </DataTemplate>

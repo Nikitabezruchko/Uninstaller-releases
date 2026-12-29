@@ -585,8 +585,12 @@ internal sealed class QuarantineRoots
     /// FR-13: "$UninstallerQuarantine" of every supported volume, the current and every previous folder of the settings that
     /// F-008 FR-23 allows (others: a warning, nothing read). Normalized, without duplicates. Creates and changes nothing.
     /// </summary>
-    public IReadOnlyList<string> EnumerationRoots()
+    public IReadOnlyList<string> EnumerationRoots() => EnumerationRoots(out _);
+
+    /// <summary><paramref name="incomplete"/>: the volumes or the settings could not be read, so roots may be missing.</summary>
+    public IReadOnlyList<string> EnumerationRoots(out bool incomplete)
     {
+        incomplete = false;
         var roots = new List<string>();
         IReadOnlyList<VolumeInfo> volumes;
         try
@@ -596,6 +600,7 @@ internal sealed class QuarantineRoots
         catch (SystemIoException e)
         {
             _logger.LogWarning(e, "Quarantine: the volumes cannot be listed.");
+            incomplete = true;
             volumes = [];
         }
 
@@ -617,6 +622,7 @@ internal sealed class QuarantineRoots
         catch (InvalidOperationException e)
         {
             _logger.LogWarning(e, "Quarantine: the settings are not loaded; the folders from the settings are not listed.");
+            incomplete = true;
             return roots;
         }
 

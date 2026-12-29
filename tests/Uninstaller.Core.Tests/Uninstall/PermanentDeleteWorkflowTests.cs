@@ -11,16 +11,15 @@ using static Uninstaller.Core.Tests.Uninstall.WorkflowFixture;
 
 namespace Uninstaller.Core.Tests.Uninstall;
 
-/// <summary>F-055 FR-1/FR-2 in the workflow: when the question is asked and what each way out of it leads to. Fakes only (S-17).</summary>
+/// <summary>F-055 / P-77 in the workflow: only the switched-off quarantine leads to a permanent deletion, nothing is asked. Fakes only (S-17).</summary>
 public sealed class PermanentDeleteWorkflowTests
 {
-    private const long Limit = 100;
     private readonly WorkflowFixture _f = new();
 
-    private void Arrange(long? size, PermanentDeleteAnswer? answer, bool useQuarantine = true, bool folder = true)
+    private void Arrange(long? size, bool useQuarantine = true, bool folder = true)
     {
         var settings = Substitute.For<ISettingsStore>();
-        settings.Current.Returns(new AppSettings { QuarantineFolder = @"C:\$UninstallerQuarantine", PermanentDeleteThresholdBytes = Limit, UseFileQuarantine = useQuarantine });
+        settings.Current.Returns(new AppSettings { QuarantineFolder = @"C:\$UninstallerQuarantine", UseFileQuarantine = useQuarantine });
         _f.Settings = settings;
         _f.Scanner.ScanAsync(Arg.Any<ScanRequest>(), Arg.Any<IProgress<ScanProgress>?>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
@@ -30,8 +29,6 @@ public sealed class PermanentDeleteWorkflowTests
                 targets.Primary, targets, size);
             return new ScanResult(ScanStatus.Completed, [finding], [], [], [], false, new ScanSummary(1, 0, 0));
         });
-        _f.Interaction.AskAsync(Arg.Any<UninstallQuestion<PermanentDeleteAnswer>>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(answer ?? PermanentDeleteAnswer.Quarantine));
     }
 
     private async Task<(UninstallSummary? Summary, RemovalPlan? Plan)> Execute()
@@ -43,80 +40,23 @@ public sealed class PermanentDeleteWorkflowTests
         return (result.Summary, plan);
     }
 
-    private int Questions => _f.Interaction.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IUninstallInteraction.AskAsync)
-        && c.GetArguments()[0] is PermanentDeleteQuestion);
+    private int Questions => _f.Interaction.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IUninstallInteraction.AskAsync));
 
     [Theory]
-    [InlineData(Limit, false)]
-    [InlineData(Limit - 1, false)]
-    [InlineData(Limit + 1, true)]
-    public async Task AC1_TheQuestionOnlyForASumStrictlyAboveTheThreshold(long size, bool asked)
+    [InlineData(1L)]
+    [InlineData(null)]
+    [InlineData(50L << 30)]
+    public async Task P92_QuarantineOn_AnySize_NothingIsAsked_QuarantineMode(long? size)
     {
-        Arrange(size, null);
-
-        var (_, plan) = await Execute();
-
-        Assert.Equal(asked ? 1 : 0, Questions);
-        Assert.Equal(QuarantineMode.Quarantine, plan!.Mode);
-    }
-
-    [Fact]
-    public async Task AC2_ExplicitPermanent_GivesTheConsentOfThisSelection_OnlyThen()
-    {
-        Arrange(Limit + 1, PermanentDeleteAnswer.Permanent);
-
-        var (summary, plan) = await Execute();
-
-        Assert.Equal(WorkflowEnd.Completed, summary!.End);
-        Assert.Equal(QuarantineMode.PermanentByUserChoice, plan!.Mode);
-        Assert.NotNull(plan.Consent);
-        Assert.True(plan.Consent.Assessment.Exceeds);
-    }
-
-    [Fact]
-    public async Task F060_AC1_TheQuestionCarriesTheEstimatesOfBothAnswers_AndChangesNeitherModeNorSelection()
-    {
-        Arrange(Limit + 1, null);
-
-        var (_, plan) = await Execute();
-
-        var question = _f.Interaction.ReceivedCalls().Select(c => c.GetArguments()[0]).OfType<PermanentDeleteQuestion>().Single();
-        Assert.Equal(new SpaceEstimates(SpaceFigure.Zero, new(Limit + 1, SpaceCompleteness.Exact)), question.Quarantine);
-        // O-7: the selected item is a folder, so it is quarantined whatever the answer is: nothing is freed now.
-        Assert.Equal(new SpaceEstimates(SpaceFigure.Zero, new(Limit + 1, SpaceCompleteness.Exact)), question.Permanent);
-        Assert.Equal(QuarantineMode.Quarantine, plan!.Mode);
-    }
-
-    [Fact]
-    public async Task AC2_NoAnswerOrAFailingDialog_IsQuarantine()
-    {
-        Arrange(Limit + 1, null);
-        _f.Interaction.AskAsync(Arg.Any<UninstallQuestion<PermanentDeleteAnswer>>(), Arg.Any<CancellationToken>())
-            .Returns<PermanentDeleteAnswer>(_ => throw new OperationCanceledException());
-
-        var (_, plan) = await Execute();
-
-        Assert.Equal(QuarantineMode.Quarantine, plan!.Mode);
-        Assert.Null(plan.Consent);
-    }
-
-    [Fact]
-    public async Task AC2_CancelledScenarioDuringTheQuestion_ExecutesNothing()
-    {
-        Arrange(Limit + 1, null);
-        UninstallSession? current = null;
-        _f.Interaction.AskAsync(Arg.Any<UninstallQuestion<PermanentDeleteAnswer>>(), Arg.Any<CancellationToken>()).Returns(_ =>
-        {
-            current!.CancelCurrentStep();
-            return Task.FromResult(PermanentDeleteAnswer.Permanent);
-        });
+        Arrange(size);
         var (session, scan) = await _f.RunAsync();
-        current = session;
+        var before = Questions;
 
-        var result = await session.ExecuteAsync(scan.Scan!.DefaultSelection, Ct);
+        await session.ExecuteAsync(scan.Scan!.DefaultSelection, Ct);
 
-        Assert.Equal(WorkflowEnd.Cancelled, result.Summary!.End);
-        Assert.DoesNotContain(_f.Calls, c => c == "Execute");
+        Assert.Equal(before, Questions);
+        Assert.Equal(QuarantineMode.Quarantine, Plan().Mode);
+        Assert.Null(Plan().Consent);
     }
 
     // ---- P-77: the file quarantine switched off ----
@@ -124,23 +64,25 @@ public sealed class PermanentDeleteWorkflowTests
     [Theory]
     [InlineData(1L, false)]
     [InlineData(null, false)]
-    [InlineData(Limit + 1, false)]
-    [InlineData(Limit + 1, true)]
+    [InlineData(50L << 30, true)]
     public async Task P77_QuarantineOff_NeverAsks_TheSettingIsTheConsent(long? size, bool folder)
     {
-        Arrange(size, null, useQuarantine: false, folder: folder);
+        Arrange(size, useQuarantine: false, folder: folder);
+        var (session, scan) = await _f.RunAsync();
+        var before = Questions;
 
-        var (_, plan) = await Execute();
+        await session.ExecuteAsync(scan.Scan!.DefaultSelection, Ct);
 
-        Assert.Equal(0, Questions);
-        Assert.Equal(QuarantineMode.PermanentByUserChoice, plan!.Mode);
+        var plan = Plan();
+        Assert.Equal(before, Questions);
+        Assert.Equal(QuarantineMode.PermanentByUserChoice, plan.Mode);
         Assert.True(plan.Consent!.Assessment.QuarantineDisabled);
     }
 
     [Fact]
     public async Task P77_TheContentIsRecordedAtTheEndOfTheScan_NotAtTheRemoval()
     {
-        Arrange(1, null, useQuarantine: false);
+        Arrange(1, useQuarantine: false);
         _f.Files.AddFile(Roaming + @"\old", "1");
         var (session, scan) = await _f.RunAsync();
         _f.Files.AddFile(Roaming + @"\my notes.txt", "1"); // while the user looks at the list
@@ -155,7 +97,7 @@ public sealed class PermanentDeleteWorkflowTests
     [Fact]
     public async Task P77_QuarantineSwitchedOffAfterTheScan_NothingOfTheFilesIsRecorded()
     {
-        Arrange(1, null);
+        Arrange(1);
         _f.Files.AddFile(Roaming + @"\old", "1");
         var (session, scan) = await _f.RunAsync();
         _f.Settings!.Current.Returns(new AppSettings { QuarantineFolder = @"C:\$UninstallerQuarantine", UseFileQuarantine = false });
@@ -168,7 +110,7 @@ public sealed class PermanentDeleteWorkflowTests
     [Fact]
     public async Task P77_CancelledWhileRecordingTheContent_TheScanIsCancelled()
     {
-        Arrange(1, null, useQuarantine: false);
+        Arrange(1, useQuarantine: false);
         _f.Files.AddFile(Roaming + @"\old", "1");
         var session = _f.Start();
         _f.Files.OnOperation = (op, _) =>
@@ -191,14 +133,13 @@ public sealed class PermanentDeleteWorkflowTests
     [Fact]
     public async Task P77_UnreadableSettings_CountAsQuarantineOn()
     {
-        Arrange(1, PermanentDeleteAnswer.Permanent, useQuarantine: false, folder: false);
+        Arrange(1, useQuarantine: false, folder: false);
         var settings = Substitute.For<ISettingsStore>();
         settings.Current.Returns(_ => throw new InvalidOperationException("not loaded"));
         _f.Settings = settings;
 
         var (_, plan) = await Execute();
 
-        Assert.Equal(0, Questions);
         Assert.Equal(QuarantineMode.Quarantine, plan!.Mode);
         Assert.Null(plan.Consent);
     }
@@ -206,7 +147,7 @@ public sealed class PermanentDeleteWorkflowTests
     [Fact]
     public async Task P77_QuarantineOff_CancelledBeforeTheRemoval_IsCancelledNotFailed()
     {
-        Arrange(1, null, useQuarantine: false, folder: false);
+        Arrange(1, useQuarantine: false, folder: false);
         UninstallSession? current = null;
         var settings = Substitute.For<ISettingsStore>();
         settings.Current.Returns(_ =>
@@ -225,14 +166,13 @@ public sealed class PermanentDeleteWorkflowTests
     }
 
     [Fact]
-    public async Task NoSettingsStore_NeverAsks()
+    public async Task NoSettingsStore_IsQuarantine()
     {
-        Arrange(Limit + 1, PermanentDeleteAnswer.Permanent);
+        Arrange(1, useQuarantine: false);
         _f.Settings = null;
 
         var (_, plan) = await Execute();
 
-        Assert.Equal(0, Questions);
         Assert.Equal(QuarantineMode.Quarantine, plan!.Mode);
     }
 }

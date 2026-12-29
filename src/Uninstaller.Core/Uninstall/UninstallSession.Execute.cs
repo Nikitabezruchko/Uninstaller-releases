@@ -31,42 +31,28 @@ public sealed partial class UninstallSession
         }
     }
 
-    /// <summary>F-055 FR-1/FR-2: one question, only when the known sum is strictly above the threshold; every other way out is quarantine.
-    /// P-77: with the file quarantine switched off there is no question at all - the setting is the consent of the user.</summary>
-    private async Task<PermanentDeleteConsent?> AskPermanentAsync(ImmutableArray<Finding> selected, CancellationToken ct)
+    /// <summary>P-77: the only source of a permanent deletion is the switched-off file quarantine - the setting is the consent of the
+    /// user, nothing is asked. Every other way out is quarantine.</summary>
+    private PermanentDeleteConsent? ConsentForErasing(ImmutableArray<Finding> selected, CancellationToken ct)
     {
         // F-093: whose a lost folder is, is only a guess: it must stay restorable whatever the settings say.
-        if (_request.IsLost || _workflow.Settings is not { } settings || _workflow.Files is not { } files)
+        if (_request.IsLost || _workflow.Settings is not { } settings || _workflow.Files is null)
         {
             return null;
         }
 
         try
         {
-            var current = settings.Current;
-            var assessment = PermanentDeleteGate.Assess(selected, current.PermanentDeleteThresholdBytes, !current.UseFileQuarantine);
-            if (!PermanentDeleteGate.Warrants(selected, assessment) || ct.IsCancellationRequested)
-            {
-                return null;
-            }
+            var assessment = PermanentDeleteGate.Assess(selected, !settings.Current.UseFileQuarantine);
 
-            // P-77: quarantine off - only what was recorded before the list was shown. No record (switched off after the scan,
-            // unreadable) = the files stay in quarantine.
-            IReadOnlyDictionary<string, FileObjectIdentity> identities = assessment.QuarantineDisabled
-                ? _scanIdentities ?? []
-                : PermanentDeleteGate.CaptureIdentities(selected, files, checkCancelled: ct.ThrowIfCancellationRequested);
-            var chosen = assessment.QuarantineDisabled
-                || await AskConservativeAsync(_request.Interaction, new PermanentDeleteQuestion(assessment, SpaceEstimator.ForQuarantine(selected), SpaceEstimator.ForPermanent(selected)), ct).ConfigureAwait(false) == PermanentDeleteAnswer.Permanent;
-            return PermanentDeleteGate.TryConsent(selected, assessment, chosen && !ct.IsCancellationRequested, identities);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return null; // the caller sees the cancelled scenario and executes nothing
+            // Only what was recorded before the list was shown. No record (switched off after the scan, unreadable) = the files
+            // stay in quarantine.
+            return ct.IsCancellationRequested ? null : PermanentDeleteGate.TryConsent(selected, assessment, _scanIdentities ?? []);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Settings not loaded, a failing dialog: the conservative way — quarantine.
-            _log.LogWarning(ex, "Uninstall workflow {Id}: the permanent-deletion question failed; quarantine is used.", Id);
+            // Settings not loaded: the conservative way — quarantine.
+            _log.LogWarning(ex, "Uninstall workflow {Id}: the quarantine setting cannot be read; quarantine is used.", Id);
             return null;
         }
     }
@@ -78,7 +64,7 @@ public sealed partial class UninstallSession
         var targets = _targets!;
         _gameFindings = selected.Count(f => f.Owner.IsAdditional); // F-069 FR-10
         var plan = new RemovalPlan(targets, selected, QuarantineMode.Quarantine);
-        if (await AskPermanentAsync(selected, ct).ConfigureAwait(false) is { } consent)
+        if (ConsentForErasing(selected, ct) is { } consent)
         {
             plan = new RemovalPlan(targets, selected, QuarantineMode.PermanentByUserChoice) { Consent = consent };
         }

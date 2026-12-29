@@ -8,6 +8,7 @@ using Uninstaller.App.Dialogs;
 using Uninstaller.App.Localization;
 using Uninstaller.App.Services;
 using Uninstaller.App.Shell;
+using Uninstaller.Core.Launchers;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Reports;
 using Uninstaller.Core.Uninstall;
@@ -29,7 +30,16 @@ public enum FlowStage
 public sealed partial class FlowStepItem(string id, string name) : ObservableObject
 {
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsVisible))]
     private StepState _state = StepState.Pending;
+
+    /// <summary>The user pressed "Skip": the step applied, so it stays in the list.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsVisible))]
+    private bool _skippedByUser;
+
+    public bool IsVisible => (State != StepState.Skipped || SkippedByUser)
+        && (Id != LibraryGamesRemovalStep.StepId || State != StepState.Pending);
 
     [ObservableProperty]
     private string _stateText = string.Empty;
@@ -289,23 +299,17 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
 
     async Task<TAnswer> IUninstallInteraction.AskAsync<TAnswer>(UninstallQuestion<TAnswer> question, CancellationToken ct)
     {
-        var processPrompt = question switch
+        if (question is ProcessesRemainingQuestion remaining)
         {
-            CloseProcessesQuestion first => new ProcessQuestionViewModel(first.Processes, true, _l, _log),
-            ProcessesRemainingQuestion remaining => new ProcessQuestionViewModel(remaining.Processes, false, _l, _log),
-            _ => null,
-        };
-        if (processPrompt is not null)
-        {
+            var processPrompt = new ProcessQuestionViewModel(Card, remaining.Processes, _l, _log, remaining.Ended);
             var response = await _dialogs.ShowAsync(processPrompt, ct).ConfigureAwait(false);
-            return response is null ? question.Conservative : (TAnswer)(object)response.Value;
-        }
+            if (response?.Value == ProcessAnswer.ContinueWithoutClosing
+                && Steps.FirstOrDefault(s => s.Id == CloseProcessesStep.StepId) is { } step)
+            {
+                step.SkippedByUser = true;
+            }
 
-        if (question is PermanentDeleteQuestion permanent)
-        {
-            // F-055 FR-2 / F-060 FR-1: the estimates of both answers are on screen before the answer; closing = quarantine.
-            var answer = await _dialogs.ShowAsync(new PermanentDeleteQuestionViewModel(permanent, _l, _log), ct).ConfigureAwait(false);
-            return answer is null ? question.Conservative : (TAnswer)(object)answer.Value;
+            return response is null ? question.Conservative : (TAnswer)(object)response.Value;
         }
 
         if (question is LibraryQuestion library)

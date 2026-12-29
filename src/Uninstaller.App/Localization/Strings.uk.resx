@@ -304,9 +304,6 @@
   <data name="Category.EmptyApps" xml:space="preserve">
     <value>Застосунків не знайдено</value>
   </data>
-  <data name="Category.Recent" xml:space="preserve">
-    <value>Нещодавні</value>
-  </data>
   <data name="Category.Large" xml:space="preserve">
     <value>Великі</value>
   </data>
@@ -626,37 +623,31 @@
     <value>Продовжити</value>
   </data>
   <data name="Flow.Step.closeProcesses" xml:space="preserve">
-    <value>Закриття застосунків</value>
+    <value>Завершення процесів</value>
   </data>
   <data name="Flow.Process.Title" xml:space="preserve">
-    <value>Запущені застосунки</value>
-  </data>
-  <data name="Flow.Process.Warning" xml:space="preserve">
-    <value>Збережіть зміни перед закриттям цих застосунків. Незбережені дані може бути втрачено.</value>
+    <value>Не вдалося завершити процеси</value>
   </data>
   <data name="Flow.Process.Remaining" xml:space="preserve">
-    <value>Не вдалося підтвердити закриття цих застосунків. Продовжити без закриття?</value>
-  </data>
-  <data name="Flow.Process.Close" xml:space="preserve">
-    <value>Закрити перелічені</value>
+    <value>Якщо пропустити цей крок, деякі файли можуть залишитися.</value>
   </data>
   <data name="Flow.Process.Skip" xml:space="preserve">
-    <value>Продовжити без закриття</value>
+    <value>Пропустити</value>
   </data>
   <data name="Flow.Step.prepare" xml:space="preserve">
     <value>Підготовка</value>
   </data>
   <data name="Flow.Step.uninstaller" xml:space="preserve">
-    <value>Деінсталятор</value>
+    <value>Основне видалення</value>
   </data>
   <data name="Flow.Step.scan" xml:space="preserve">
     <value>Пошук залишків</value>
   </data>
   <data name="Flow.Step.selection" xml:space="preserve">
-    <value>Вибір</value>
+    <value>Вибір залишків</value>
   </data>
   <data name="Flow.Step.removal" xml:space="preserve">
-    <value>Видалення залишків</value>
+    <value>Очищення</value>
   </data>
   <data name="Flow.Step.summary" xml:space="preserve">
     <value>Підсумок</value>
@@ -910,9 +901,6 @@
   <data name="Summary.Metric.Permanent" xml:space="preserve">
     <value>Видалено назавжди</value>
   </data>
-  <data name="Permanent.Later" xml:space="preserve">
-    <value>Закрити (до карантину)</value>
-  </data>
   <data name="Summary.Metric.Skipped" xml:space="preserve">
     <value>Пропущено</value>
   </data>
@@ -1089,22 +1077,6 @@
   </data>
   <data name="Results.FreedLater" xml:space="preserve">
     <value>Після очищення карантину: {0}</value>
-  </data>
-  <data name="Permanent.Title" xml:space="preserve">
-    <value>До карантину чи видалити назавжди?</value>
-  </data>
-  <data name="Permanent.Message" xml:space="preserve">
-    <value>Вибрані файли та папки великі: {0}. Виберіть, що з ними зробити.
-
-До карантину (рекомендовано, можна відновити): зараз звільниться {1}; після очищення карантину {2}.
-
-Видалити назавжди (відновити не можна): зараз звільниться {3}; після очищення карантину {4}. Назавжди видаляються лише окремі файли. Папки в будь-якому разі потрапляють до карантину.</value>
-  </data>
-  <data name="Permanent.Quarantine" xml:space="preserve">
-    <value>Перемістити до карантину</value>
-  </data>
-  <data name="Permanent.Permanent" xml:space="preserve">
-    <value>Видалити файли назавжди</value>
   </data>
   <data name="Force.Refused.Stale" xml:space="preserve">
     <value>Програма змінилася або зникла з моменту вибору. Нічого не змінено. Виберіть її знову</value>
@@ -1704,31 +1676,16 @@
     <value>Показувати чуже в залишках (лише перегляд)</value>
   </data>
   <data name="Settings.SilentUninstall" xml:space="preserve">
-    <value>Видаляти без зайвих вікон (де це можливо)</value>
-  </data>
-  <data name="Settings.CloseProcesses" xml:space="preserve">
-    <value>Закривати процеси програми</value>
+    <value>Не показувати вікна деінсталятора програми</value>
   </data>
   <data name="Settings.RetentionDays" xml:space="preserve">
     <value>Строк зберігання, днів</value>
-  </data>
-  <data name="Settings.LimitGb" xml:space="preserve">
-    <value>Ліміт розміру, ГБ</value>
   </data>
   <data name="Settings.UseFileQuarantine" xml:space="preserve">
     <value>Використовувати карантин для файлів</value>
   </data>
   <data name="Settings.Hint.UseFileQuarantine" xml:space="preserve">
     <value>Якщо вимкнути, усе видаляється одразу й без додаткового запитання. Повернути файли, збереження та записи реєстру буде неможливо: копії не зберігаються.</value>
-  </data>
-  <data name="Settings.Threshold" xml:space="preserve">
-    <value>Поріг «карантин чи назавжди»</value>
-  </data>
-  <data name="Settings.Unit.Mb" xml:space="preserve">
-    <value>МБ</value>
-  </data>
-  <data name="Settings.Unit.Gb" xml:space="preserve">
-    <value>ГБ</value>
   </data>
   <data name="Settings.Folder" xml:space="preserve">
     <value>Папка карантину (лише системний диск)</value>
@@ -1806,7 +1763,7 @@
     <value>Змінити папку</value>
   </data>
   <data name="Flow.Step.games" xml:space="preserve">
-    <value>Видалення вибраних ігор</value>
+    <value>Видалення пов’язаних програм</value>
   </data>
   <data name="Library.Title" xml:space="preserve">
     <value>Ігри лаунчера</value>
@@ -2150,14 +2107,8 @@
   <data name="Flow.RemovalFiles" xml:space="preserve">
     <value>У цій папці: {0} із {1}</value>
   </data>
-  <data name="Flow.Process.Recheck" xml:space="preserve">
-    <value>Перевірити знову</value>
-  </data>
-  <data name="Flow.Process.Terminate" xml:space="preserve">
-    <value>Завершити примусово</value>
-  </data>
-  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
-    <value>Можна закрити їх самому й перевірити знову. Примусове завершення зупинить їх одразу: незбережені дані буде втрачено.</value>
+  <data name="Flow.Process.Retry" xml:space="preserve">
+    <value>Повторити</value>
   </data>
   <data name="Summary.Kept.Text" xml:space="preserve">
     <value>У карантині залишилися: {0}, {1}. Карантин вимкнено, але ці елементи не було стерто.</value>

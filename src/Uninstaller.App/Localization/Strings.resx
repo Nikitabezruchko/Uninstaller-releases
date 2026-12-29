@@ -304,9 +304,6 @@
   <data name="Category.EmptyApps" xml:space="preserve">
     <value>No applications found</value>
   </data>
-  <data name="Category.Recent" xml:space="preserve">
-    <value>Recent</value>
-  </data>
   <data name="Category.Large" xml:space="preserve">
     <value>Large</value>
   </data>
@@ -626,37 +623,31 @@
     <value>Continue</value>
   </data>
   <data name="Flow.Step.closeProcesses" xml:space="preserve">
-    <value>Close applications</value>
+    <value>Ending processes</value>
   </data>
   <data name="Flow.Process.Title" xml:space="preserve">
-    <value>Running applications</value>
-  </data>
-  <data name="Flow.Process.Warning" xml:space="preserve">
-    <value>Save your work before closing these applications. Unsaved changes may be lost.</value>
+    <value>Couldn’t end all processes</value>
   </data>
   <data name="Flow.Process.Remaining" xml:space="preserve">
-    <value>Some applications could not be confirmed as closed. Continue without closing them?</value>
-  </data>
-  <data name="Flow.Process.Close" xml:space="preserve">
-    <value>Close listed apps</value>
+    <value>If you skip this step, some files may be left behind.</value>
   </data>
   <data name="Flow.Process.Skip" xml:space="preserve">
-    <value>Continue without closing</value>
+    <value>Skip</value>
   </data>
   <data name="Flow.Step.prepare" xml:space="preserve">
     <value>Preparation</value>
   </data>
   <data name="Flow.Step.uninstaller" xml:space="preserve">
-    <value>Uninstaller</value>
+    <value>Uninstalling</value>
   </data>
   <data name="Flow.Step.scan" xml:space="preserve">
     <value>Leftover search</value>
   </data>
   <data name="Flow.Step.selection" xml:space="preserve">
-    <value>Selection</value>
+    <value>Select leftovers</value>
   </data>
   <data name="Flow.Step.removal" xml:space="preserve">
-    <value>Removing leftovers</value>
+    <value>Cleanup</value>
   </data>
   <data name="Flow.Step.summary" xml:space="preserve">
     <value>Summary</value>
@@ -904,9 +895,6 @@
   <data name="Summary.Metric.Permanent" xml:space="preserve">
     <value>Deleted permanently</value>
   </data>
-  <data name="Permanent.Later" xml:space="preserve">
-    <value>Close (to quarantine)</value>
-  </data>
   <data name="Summary.Metric.Skipped" xml:space="preserve">
     <value>Left in place</value>
   </data>
@@ -1083,22 +1071,6 @@
   </data>
   <data name="Results.FreedLater" xml:space="preserve">
     <value>After the quarantine is emptied: {0}</value>
-  </data>
-  <data name="Permanent.Title" xml:space="preserve">
-    <value>Quarantine or delete permanently?</value>
-  </data>
-  <data name="Permanent.Message" xml:space="preserve">
-    <value>The selected files and folders are large: {0}. Choose what to do with them.
-
-Quarantine (recommended, can be restored): freed now {1}; after the quarantine is emptied {2}.
-
-Delete permanently (cannot be restored): freed now {3}; after the quarantine is emptied {4}. Only single files are deleted permanently. Folders always go to quarantine.</value>
-  </data>
-  <data name="Permanent.Quarantine" xml:space="preserve">
-    <value>Move to quarantine</value>
-  </data>
-  <data name="Permanent.Permanent" xml:space="preserve">
-    <value>Delete files permanently</value>
   </data>
   <data name="Force.Refused.Stale" xml:space="preserve">
     <value>The program changed or disappeared since you selected it. Nothing was changed. Select it again</value>
@@ -1666,16 +1638,11 @@ Delete permanently (cannot be restored): freed now {3}; after the quarantine is 
   <data name="Settings.ShowLowConfidence" xml:space="preserve"><value>Show low-confidence findings</value></data>
   <data name="Settings.ShowOtherPrograms" xml:space="preserve"><value>Show leftovers of other programs (view only)</value></data>
   <data name="Settings.SilentUninstall" xml:space="preserve">
-    <value>Uninstall without extra windows (where possible)</value>
+    <value>Hide the program's uninstaller windows</value>
   </data>
-  <data name="Settings.CloseProcesses" xml:space="preserve"><value>Close the program's processes</value></data>
   <data name="Settings.RetentionDays" xml:space="preserve"><value>Retention period, days</value></data>
-  <data name="Settings.LimitGb" xml:space="preserve"><value>Size limit, GB</value></data>
   <data name="Settings.UseFileQuarantine" xml:space="preserve"><value>Use quarantine for files</value></data>
   <data name="Settings.Hint.UseFileQuarantine" xml:space="preserve"><value>When off, everything is deleted at once with no extra question. Files, saves and registry entries cannot be restored: no copies are kept.</value></data>
-  <data name="Settings.Threshold" xml:space="preserve"><value>"Quarantine or permanent" threshold</value></data>
-  <data name="Settings.Unit.Mb" xml:space="preserve"><value>MB</value></data>
-  <data name="Settings.Unit.Gb" xml:space="preserve"><value>GB</value></data>
   <data name="Settings.Folder" xml:space="preserve"><value>Quarantine folder (system volume only)</value></data>
   <data name="Settings.Browse" xml:space="preserve"><value>Browse...</value></data>
   <data name="Settings.Default" xml:space="preserve"><value>Default</value></data>
@@ -1701,7 +1668,7 @@ Delete permanently (cannot be restored): freed now {3}; after the quarantine is 
   <data name="Settings.Confirm.Title" xml:space="preserve"><value>Change the quarantine folder?</value></data>
   <data name="Settings.Confirm.Message" xml:space="preserve"><value>New operations will use the folder {0}. Records in the previous folder stay there, remain visible in the quarantine and can be restored; the previous folder stays protected.</value></data>
   <data name="Settings.Confirm.Accept" xml:space="preserve"><value>Change folder</value></data>
-  <data name="Flow.Step.games" xml:space="preserve"><value>Remove chosen games</value></data>
+  <data name="Flow.Step.games" xml:space="preserve"><value>Removing related software</value></data>
   <data name="Library.Title" xml:space="preserve"><value>Games of the launcher</value></data>
   <data name="Library.Message" xml:space="preserve"><value>{0} has {1} installed game(s), {2}. Uninstaller does not touch them unless you choose them, but the launcher's own uninstaller may delete the games without the quarantine.</value></data>
   <data name="Library.Size.AtLeast" xml:space="preserve"><value>at least {0}</value></data>
@@ -1838,14 +1805,8 @@ Delete permanently (cannot be restored): freed now {3}; after the quarantine is 
   <data name="Flow.RemovalFiles" xml:space="preserve">
     <value>In this folder: {0} of {1}</value>
   </data>
-  <data name="Flow.Process.Recheck" xml:space="preserve">
-    <value>Check again</value>
-  </data>
-  <data name="Flow.Process.Terminate" xml:space="preserve">
-    <value>Force quit</value>
-  </data>
-  <data name="Flow.Process.TerminateWarning" xml:space="preserve">
-    <value>You can close them yourself and check again. Force quit ends them at once: unsaved data will be lost.</value>
+  <data name="Flow.Process.Retry" xml:space="preserve">
+    <value>Retry</value>
   </data>
   <data name="Summary.Kept.Text" xml:space="preserve">
     <value>Still in quarantine: {0}, {1}. The quarantine is switched off, but these were not erased.</value>

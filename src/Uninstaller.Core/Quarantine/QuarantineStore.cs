@@ -22,7 +22,7 @@ public sealed class QuarantineStore : IQuarantineStore
     private readonly Lazy<Task<QuarantineReconcileReport>> _reconcile;
 
     /// <summary>Operations opened by this instance (this run): never reconciled (P-13 review R1-1 / S1-1) and never purged by the age
-    /// or the limit run (F-041 FR-3). The user may purge one once its removal has finished.</summary>
+    /// (F-041 FR-3). The user may purge one once its removal has finished.</summary>
     private readonly ConcurrentDictionary<Guid, byte> _ownOperations = new();
     private readonly ConcurrentDictionary<Guid, byte> _liveSessions = new(); // the removal has not finished yet: nothing purges such a record
 
@@ -306,7 +306,7 @@ public sealed class QuarantineStore : IQuarantineStore
     }
 
     /// <summary>The removal that opened the session has finished (RemovalFinished is written): the record is no longer "running" and the
-    /// user may purge it. Age/limit purges still skip it until the app restarts (F-041 FR-3).</summary>
+    /// user may purge it. Age purges still skip it until the app restarts (F-041 FR-3).</summary>
     internal void EndSession(Guid operationId) => _liveSessions.TryRemove(operationId, out _);
 
     public Task<bool> RemoveFinishedRecordAsync(Guid operationId, CancellationToken cancellationToken = default) =>
@@ -322,22 +322,45 @@ public sealed class QuarantineStore : IQuarantineStore
     public Task<QuarantinePurgeReport> PurgeExpiredAsync(CancellationToken cancellationToken = default) =>
         _purger.RunExpiredAsync(cancellationToken);
 
-    public Task<QuarantineLimitReport> PurgeOverLimitAsync(CancellationToken cancellationToken = default) =>
-        _purger.RunOverLimitAsync(cancellationToken);
+    public Task<bool> IsSlotAbsentAsync(QuarantineItem item, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return Task.Run(
+            () =>
+            {
+                if (item.Slot is null)
+                {
+                    return true;
+                }
+
+                try
+                {
+                    var folder = item.ManifestPath[..item.ManifestPath.LastIndexOf('\\')];
+                    return Files.GetEntry(QuarantineLayout.Join(folder, item.Slot)) is null;
+                }
+                catch (Exception e) when (e is SystemIoException or ArgumentException)
+                {
+                    Logger.LogWarning(e, "Quarantine: the slot of item {Item} of {Manifest} cannot be checked.", item.Number, item.ManifestPath);
+                    return false; // not known: the slot counts as taken
+                }
+            },
+            cancellationToken);
+    }
 
     // ---- enumeration (FR-13 – FR-15) ----
 
     private IReadOnlyList<QuarantineRecord> Enumerate(CancellationToken cancellationToken)
     {
         var parts = new List<(Guid OperationId, ManifestReadResult Read)>();
-        foreach (var root in Roots.EnumerationRoots())
+        var roots = Roots.EnumerationRoots(out var incomplete);
+        foreach (var root in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ReadRoot(root, parts, cancellationToken);
+            incomplete |= !ReadRoot(root, parts, cancellationToken);
         }
 
         var systemRoot = SystemDriveRoot();
-        return [.. parts
+        return new QuarantineListing([.. parts
             .GroupBy(p => p.OperationId)
             .OrderBy(g => g.Key.ToString("D"), StringComparer.Ordinal)
             .Select(g =>
@@ -348,11 +371,12 @@ public sealed class QuarantineStore : IQuarantineStore
                     .Select(r => r.Header)
                     .FirstOrDefault();
                 return new QuarantineRecord(g.Key, header, [.. reads.Select(r => r.Part)]);
-            })];
+            })], incomplete);
     }
 
-    /// <summary>One root: its record folders with a manifest (FR-14). Links are never read; errors of one root do not stop others.</summary>
-    private void ReadRoot(string root, List<(Guid, ManifestReadResult)> parts, CancellationToken cancellationToken)
+    /// <summary>One root: its record folders with a manifest (FR-14). Links are never read; errors of one root do not stop others.
+    /// False — something in the root could not be read (an absent root or manifest is not an error).</summary>
+    private bool ReadRoot(string root, List<(Guid, ManifestReadResult)> parts, CancellationToken cancellationToken)
     {
         IReadOnlyList<FileSystemEntry> children;
         try
@@ -360,13 +384,13 @@ public sealed class QuarantineStore : IQuarantineStore
             var entry = Files.GetEntry(root);
             if (entry is null)
             {
-                return;
+                return true;
             }
 
             if (entry.IsReparsePoint || !entry.IsDirectory)
             {
                 Logger.LogWarning("Quarantine: the root {Root} is a link or not a folder; it is not read.", root);
-                return;
+                return false;
             }
 
             children = Files.EnumerateDirectory(root);
@@ -374,9 +398,10 @@ public sealed class QuarantineStore : IQuarantineStore
         catch (Exception e) when (e is SystemIoException or ArgumentException)
         {
             Logger.LogWarning(e, "Quarantine: the root {Root} cannot be read: {Reason}", root, e.Message);
-            return;
+            return e is SystemIoException { Kind: IoErrorKind.NotFound };
         }
 
+        var complete = true;
         foreach (var child in children)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -399,6 +424,7 @@ public sealed class QuarantineStore : IQuarantineStore
             catch (Exception e) when (e is SystemIoException or ArgumentException)
             {
                 Logger.LogWarning(e, "Quarantine: the manifest {Manifest} cannot be read: {Reason}", manifest, e.Message);
+                complete = false;
                 continue;
             }
 
@@ -424,6 +450,8 @@ public sealed class QuarantineStore : IQuarantineStore
 
             parts.Add((operationId, read));
         }
+
+        return complete;
     }
 
     private string? SystemDriveRoot()

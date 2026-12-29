@@ -7,7 +7,7 @@ namespace Uninstaller.Core.Quarantine;
 
 /// <summary>
 /// F-041: the one safe way to end the life of a quarantine item (slot deleted for good) and the age-based run on top of it.
-/// F-042 (size limit) and F-043 (manual) call <see cref="PurgeItemAsync"/>. Only the slot of a verified record is ever deleted,
+/// F-043 (manual) calls <see cref="PurgeItemAsync"/>. Only the slot of a verified record is ever deleted,
 /// only with link-free primitives (<see cref="QuarantineTree"/>); the general SafetyGuard is deliberately not used here (the
 /// quarantine is protected in it) — the FR-4 checks stand in its place. Everything is decided from data read just now.
 /// </summary>
@@ -16,7 +16,7 @@ internal sealed class QuarantinePurger(QuarantineStore store)
     private readonly SemaphoreSlim _itemGate = new(1, 1);
     private int _running;
 
-    /// <summary>An age or limit run is in progress (F-062 FR-8).</summary>
+    /// <summary>An age run is in progress (F-062 FR-8).</summary>
     internal bool IsRunning => Volatile.Read(ref _running) != 0;
 
     // ---- the shared mechanism (FR-4, FR-5) ----
@@ -501,130 +501,6 @@ internal sealed class QuarantinePurger(QuarantineStore store)
         return report;
     }
 
-    // ---- the size-limit run (F-042) ----
-
-    private static readonly TimeSpan FreshProtection = TimeSpan.FromHours(24);
-
-    public async Task<QuarantineLimitReport> RunOverLimitAsync(CancellationToken cancellationToken)
-    {
-        if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
-        {
-            store.Logger.LogInformation("Quarantine: a purge run is already in progress.");
-            return QuarantineLimitReport.NotRun;
-        }
-
-        var tally = new RunTally();
-        var ineligible = 0;
-        long limit = 0, untrustedBytes = 0, before = long.MaxValue, size = long.MaxValue; // MaxValue: the size is unknown (the run failed early)
-        var cancelled = false;
-        var blockers = QuarantineLimitBlockers.None;
-        try
-        {
-            if (LimitBytes() is not { } configured)
-            {
-                return QuarantineLimitReport.NotRun;
-            }
-
-            limit = configured;
-            await store.ReconcileAsync().WaitAsync(cancellationToken).ConfigureAwait(false); // FR-1 / AC-10
-            var records = await store.EnumerateAsync(cancellationToken).ConfigureAwait(false);
-            var roots = await Task.Run(store.Roots.EnumerationRoots, cancellationToken).ConfigureAwait(false);
-            var now = store.Time.GetUtcNow();
-
-            // FR-2: the decision "over the limit" rests only on the records this run may purge (trusted, in trusted roots); the size of
-            // the others (untrusted, damaged, in use) is only reported - it is not verified and must never cause a permanent deletion.
-            var candidates = new List<QuarantineRecord>();
-            size = 0;
-            foreach (var record in records)
-            {
-                var bytes = record.TotalBytes; // negative sizes in a manifest count as 0
-                if (!IsEligible(record, now, TimeSpan.MinValue, roots, out var skipReason))
-                {
-                    untrustedBytes += bytes;
-                    blockers |= QuarantineLimitBlockers.UntrustedRecords;
-                    ineligible++;
-                    store.Logger.LogInformation("Quarantine: record {Operation} is not purged by the limit: {Reason}.", record.OperationId, skipReason);
-                    continue;
-                }
-
-                size += bytes;
-                if (record.CountByState.GetValueOrDefault(QuarantineItemState.PendingReboot) > 0)
-                {
-                    blockers |= QuarantineLimitBlockers.SkippedItems;
-                }
-
-                if (record.CountByState.GetValueOrDefault(QuarantineItemState.InQuarantine) == 0)
-                {
-                    continue;
-                }
-
-                if (now - record.Header!.StartedUtc < FreshProtection)
-                {
-                    blockers |= QuarantineLimitBlockers.FreshRecords; // FR-4
-                }
-                else
-                {
-                    candidates.Add(record);
-                }
-            }
-
-            before = size + untrustedBytes;
-            // FR-3: the oldest header time first; the same time — by operationId.
-            candidates.Sort((a, b) =>
-            {
-                var byTime = a.Header!.StartedUtc.CompareTo(b.Header!.StartedUtc);
-                return byTime != 0 ? byTime : a.OperationId.CompareTo(b.OperationId);
-            });
-
-            foreach (var record in candidates)
-            {
-                if (size - tally.FreedBytes <= limit) // FR-5: by Planned, not by the disk
-                {
-                    break;
-                }
-
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!await PurgeRecordAsync(record, QuarantinePurgeReasons.Limit, roots, tally, cancellationToken).ConfigureAwait(false))
-                {
-                    break;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            cancelled = true;
-        }
-#pragma warning disable CA1031 // A purge run never faults (the scheduler is fire-and-forget): any failure is logged and the run ends.
-        catch (Exception e)
-#pragma warning restore CA1031
-        {
-            tally.Errors++;
-            store.Logger.LogError(e, "Quarantine: the limit purge stopped: {Reason}", e.Message);
-        }
-        finally
-        {
-            Volatile.Write(ref _running, 0);
-        }
-
-        if (tally.Busy > 0 || tally.Skipped > 0)
-        {
-            blockers |= QuarantineLimitBlockers.SkippedItems;
-        }
-
-        if (tally.Errors > 0 || tally.Stopped || cancelled)
-        {
-            blockers |= QuarantineLimitBlockers.Errors;
-        }
-
-        var total = size == long.MaxValue ? long.MaxValue : size - tally.FreedBytes + untrustedBytes;
-        tally.Skipped += ineligible;
-        var report = new QuarantineLimitReport(
-            true, limit, before, total, tally.ToReport(cancelled),
-            total <= limit ? QuarantineLimitBlockers.None : blockers);
-        store.Logger.LogInformation("Quarantine: limit purge done: {Report}.", report);
-        return report;
-    }
-
     /// <summary>One record of a run: only its "in quarantine" items, one by one (F-041 FR-3), then what the shell left. False = the run must stop.</summary>
     private async Task<bool> PurgeRecordAsync(QuarantineRecord record, string reason, IReadOnlyList<string> roots, RunTally tally, CancellationToken cancellationToken)
     {
@@ -707,19 +583,6 @@ internal sealed class QuarantinePurger(QuarantineStore store)
         public bool Stopped { get; set; }
 
         public QuarantinePurgeReport ToReport(bool cancelled) => new(Purged, Removed, FreedBytes, Skipped, Busy, Errors, Stopped, cancelled);
-    }
-
-    private long? LimitBytes()
-    {
-        try
-        {
-            return store.Settings.Current.QuarantineLimitBytes; // FR-3: the value in force right now (AC-8)
-        }
-        catch (InvalidOperationException e)
-        {
-            store.Logger.LogWarning(e, "Quarantine: the settings are not loaded; the limit purge does not run.");
-            return null;
-        }
     }
 
     private int? RetentionDays()

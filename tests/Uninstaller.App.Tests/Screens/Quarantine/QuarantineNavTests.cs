@@ -9,6 +9,7 @@ using Uninstaller.App.Shell;
 using Uninstaller.App.Tests.Localization;
 using Uninstaller.App.Tests.Screens.Extras;
 using Uninstaller.App.Tests.Ui;
+using Uninstaller.Core.Quarantine;
 using Uninstaller.Core.Settings;
 using Uninstaller.Testing;
 
@@ -35,7 +36,7 @@ public sealed class QuarantineNavTests : IDisposable
         settings.Current.Returns(new AppSettings { QuarantineFolder = @"C:\Q" });
         var ui = new ImmediateDispatcher();
         _shell = new ShellViewModel(_navigation, ui, new DialogHostViewModel());
-        _categories = new ProgramCategoriesViewModel(settings, TimeProvider.System, _rig.L, ui, new ListLogger<ProgramCategoriesViewModel>());
+        _categories = new ProgramCategoriesViewModel(settings, _rig.L, ui, new ListLogger<ProgramCategoriesViewModel>());
         _screen = new QuarantineScreenViewModel(_rig.Store, _rig.Restore, _rig.Catalog, _rig.Dialogs, _rig.L, NullLogger<QuarantineScreenViewModel>.Instance);
         _nav = new QuarantineNavViewModel(_navigation, _shell, _screen, new QuarantineInspectorViewModel(_screen), _categories, _rig.L);
         _navigation.NavigateTo(new Programs(), addToHistory: false);
@@ -90,6 +91,72 @@ public sealed class QuarantineNavTests : IDisposable
         _categories.Choose(_categories.Selected);
         Assert.IsType<Programs>(_navigation.CurrentScreen);
         Assert.Same(_programsInspector, _shell.InspectorContent);
+    }
+
+    [Fact]
+    public async Task P92_SwitchedOffAndEmpty_NoItem_OpenScreenGivesWayToAllPrograms_TheSummaryStillLeadsThere()
+    {
+        var (on, off) = (new AppSettings { QuarantineFolder = @"C:\Q" }, new AppSettings { QuarantineFolder = @"C:\Q", UseFileQuarantine = false });
+        using var nav = WithSettings(on, out var switchTo);
+        await _screen.LoadAsync();
+        Assert.True(nav.IsAvailable); // switched on: also when empty
+
+        _categories.Selected = _categories.Items[1];
+        nav.OpenCommand.Execute(null);
+        switchTo(off);
+
+        Assert.False(nav.IsAvailable);
+        Assert.IsType<Programs>(_navigation.CurrentScreen);
+        Assert.Same(_programsInspector, _shell.InspectorContent);
+        Assert.Same(_categories.Items[0], _categories.Selected);
+
+        await nav.HandleAsync(new QuarantineRequest([], false));
+        Assert.Same(_screen, _navigation.CurrentScreen);
+
+        switchTo(on);
+        Assert.True(nav.IsAvailable);
+    }
+
+    [Fact]
+    public async Task P92_SwitchedOff_TheItemStaysWhileSomethingCanBeDone_AndGoesWithTheLastRecord()
+    {
+        var off = new AppSettings { QuarantineFolder = @"C:\Q", UseFileQuarantine = false };
+        var op = Guid.NewGuid();
+        QuarantineRecord Stored(QuarantineItemState state) => QuarantineRig.Record(op, "Tool", DateTimeOffset.UnixEpoch,
+            items: QuarantineRig.Item(op, 1, QuarantineItemKind.File, @"C:\a", state));
+        using var nav = WithSettings(off, out _);
+        Assert.True(nav.IsAvailable); // not read yet
+
+        _rig.Records.Add(Stored(QuarantineItemState.InQuarantine));
+        await _screen.LoadAsync();
+        Assert.True(nav.IsAvailable);
+        nav.OpenCommand.Execute(null);
+
+        _rig.Records[0] = Stored(QuarantineItemState.Restored);
+        await _screen.LoadAsync();
+
+        Assert.False(nav.IsAvailable);
+        Assert.IsType<Programs>(_navigation.CurrentScreen);
+
+        _rig.Store.EnumerateAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<IReadOnlyList<QuarantineRecord>>>(_ => throw new InvalidOperationException("unreadable"));
+        await _screen.LoadAsync();
+        Assert.True(nav.IsAvailable);
+    }
+
+    private QuarantineNavViewModel WithSettings(AppSettings initial, out Action<AppSettings> switchTo)
+    {
+        var current = initial;
+        var settings = Substitute.For<ISettingsStore>();
+        settings.Current.Returns(_ => current);
+        switchTo = next =>
+        {
+            var previous = current;
+            current = next;
+            settings.Changed += Raise.EventWith(settings, new SettingsChangedEventArgs(previous, next));
+        };
+        return new QuarantineNavViewModel(_navigation, _shell, _screen, new QuarantineInspectorViewModel(_screen), _categories, _rig.L,
+            settings: settings, ui: new ImmediateDispatcher());
     }
 
     [Fact]

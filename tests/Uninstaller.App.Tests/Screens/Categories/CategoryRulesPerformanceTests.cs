@@ -10,7 +10,7 @@ namespace Uninstaller.App.Tests.Screens.Categories;
 [Trait("Category", "Performance")]
 public sealed class CategoryRulesPerformanceTests
 {
-    private static readonly CategoryContext Off = new(false, new DateOnly(2026, 11, 23));
+    private static readonly CategoryContext Off = new(false);
 
     [Fact]
     public void Count_For2000Programs_IsFast_AC16()

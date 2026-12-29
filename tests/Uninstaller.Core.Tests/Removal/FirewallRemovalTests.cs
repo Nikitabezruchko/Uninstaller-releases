@@ -246,8 +246,8 @@ public sealed class FirewallRemovalTests
 
         var summary = await Executor().ExecuteAsync(new(_f.Targets, [rule], QuarantineMode.PermanentByUserChoice)
         {
-            Consent = PermanentDeleteGate.TryConsent([rule], PermanentDeleteGate.Assess([rule], 1, quarantineDisabled: true), true,
-                PermanentDeleteGate.CaptureIdentities([rule], _f.Fs, withFolders: true)),
+            Consent = PermanentDeleteGate.TryConsent([rule], PermanentDeleteGate.Assess([rule], true),
+                PermanentDeleteGate.CaptureIdentities([rule], _f.Fs)),
         }, Index(), cancellationToken: Ct);
 
         Assert.Equal(RemovalStatus.DeletedPermanently, summary.Items[0].Status);
