@@ -766,6 +766,21 @@
   <data name="Results.AdditionalNote" xml:space="preserve">
     <value>типово не позначено</value>
   </data>
+  <data name="Results.OpenLocation" xml:space="preserve">
+    <value>Показати у Файловому провіднику</value>
+  </data>
+  <data name="Results.CopyPath" xml:space="preserve">
+    <value>Копіювати шлях</value>
+  </data>
+  <data name="Results.LocationMissing" xml:space="preserve">
+    <value>Файл або папка більше не існує.</value>
+  </data>
+  <data name="Results.LocationFailed" xml:space="preserve">
+    <value>Не вдалося показати розташування у Файловому провіднику.</value>
+  </data>
+  <data name="Results.CopyPathFailed" xml:space="preserve">
+    <value>Не вдалося скопіювати шлях.</value>
+  </data>
   <data name="Results.Incomplete" xml:space="preserve">
     <value>Пошук неповний</value>
   </data>

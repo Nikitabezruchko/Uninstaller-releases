@@ -764,6 +764,21 @@
   <data name="Results.AdditionalNote" xml:space="preserve">
     <value>по умолчанию не отмечено</value>
   </data>
+  <data name="Results.OpenLocation" xml:space="preserve">
+    <value>Показать в Проводнике</value>
+  </data>
+  <data name="Results.CopyPath" xml:space="preserve">
+    <value>Копировать путь</value>
+  </data>
+  <data name="Results.LocationMissing" xml:space="preserve">
+    <value>Файл или папка больше не существует.</value>
+  </data>
+  <data name="Results.LocationFailed" xml:space="preserve">
+    <value>Не удалось показать расположение в Проводнике.</value>
+  </data>
+  <data name="Results.CopyPathFailed" xml:space="preserve">
+    <value>Не удалось скопировать путь.</value>
+  </data>
   <data name="Results.Incomplete" xml:space="preserve">
     <value>Поиск неполный</value>
   </data>

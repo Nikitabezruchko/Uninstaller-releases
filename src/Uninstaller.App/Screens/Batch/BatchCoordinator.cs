@@ -81,13 +81,14 @@ public sealed class BatchCoordinator : IWindowCloseGuard
     private readonly BatchChecks _checks;
     private readonly InspectorViewModel _inspector;
     private readonly ILogger<BatchCoordinator> _log;
+    private readonly ResultPathActions? _pathActions;
     private bool _confirming;
 
     public BatchCoordinator(
         BatchUninstaller batch, UninstallWorkflow workflow, IUninstallerCheck check, ProgramCatalog catalog, IDialogService dialogs,
         INavigationService navigation, ShellViewModel shell, ISettingsStore settings, ProgramIconService icons, IconImageFactory images,
         IUiDispatcher ui, ILocalizer l, IEnumerable<IUninstallWarningProvider> warnings, BatchChecks checks, InspectorViewModel inspector,
-        ILogger<BatchCoordinator> log)
+        ILogger<BatchCoordinator> log, ResultPathActions? pathActions = null)
     {
         _batch = batch;
         _workflow = workflow;
@@ -105,6 +106,7 @@ public sealed class BatchCoordinator : IWindowCloseGuard
         _checks = checks;
         _inspector = inspector;
         _log = log;
+        _pathActions = pathActions;
         Panel = new BatchSelectionPanel(checks, this, l);
         checks.IsBusy = () => IsBusy;
         checks.Changed += OnChecksChanged;
@@ -221,7 +223,7 @@ public sealed class BatchCoordinator : IWindowCloseGuard
     // Pool thread: no UI objects are touched here.
     private UninstallFlowViewModel CreateFlow(InstalledProgram program) =>
         new(program, _catalog.Current, _settings.Current.ShowLowConfidence, _dialogs, _ui, _l, _log, _settings.Current.UseFileQuarantine,
-            _settings.Current.ShowOtherPrograms);
+            _settings.Current.ShowOtherPrograms, _pathActions);
 
     private void ShowFlow(UninstallFlowViewModel flow) => flow.Card.LoadIcon(flow.Program, _icons, _images, _ui, _log);
 

@@ -77,7 +77,14 @@
             </Style>
 
             <DataTemplate DataType="{x:Type local:ResultRow}">
-                <Border x:Name="Card" Background="Transparent" CornerRadius="14">
+                <Border x:Name="Card" Background="Transparent" CornerRadius="14"
+                        ContextMenuService.IsEnabled="{Binding HasPathActions}">
+                <Border.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="{l:Loc Results.CopyPath}" Command="{Binding PathActions.CopyPathCommand}"
+                                  CommandParameter="{Binding PathTarget}" />
+                    </ContextMenu>
+                </Border.ContextMenu>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="28" />
@@ -93,14 +100,25 @@
                     <ui:SymbolIcon x:Name="Shield" Symbol="Shield24" FontSize="18" Foreground="{DynamicResource Brush.Warning}" Visibility="Collapsed"
                                    VerticalAlignment="Center" HorizontalAlignment="Left" />
                     <controls:IconTile Grid.Column="1" Symbol="{Binding Symbol}" BaseColor="{DynamicResource Color.Icon}" Margin="0,0,10,0" />
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center" ToolTip="{Binding Name}">
-                        <TextBlock Text="{Binding Name}" FontSize="13" FontFamily="{DynamicResource Font.Ui}"
-                                   Foreground="{DynamicResource Brush.Text}" TextWrapping="Wrap" />
-                        <TextBlock x:Name="Reason" Style="{DynamicResource Text.Subtitle}" Text="{Binding Reason}" ToolTip="{Binding ReasonTip}"
-                                   TextWrapping="Wrap" />
-                        <TextBlock x:Name="Note" Text="{Binding Note}" ToolTip="{Binding NoteTip}" FontSize="12"
-                                   FontFamily="{DynamicResource Font.Ui}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap" />
-                    </StackPanel>
+                    <Grid Grid.Column="2" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" ToolTip="{Binding Name}">
+                            <TextBlock Text="{Binding Name}" FontSize="13" FontFamily="{DynamicResource Font.Ui}"
+                                       Foreground="{DynamicResource Brush.Text}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="Reason" Style="{DynamicResource Text.Subtitle}" Text="{Binding Reason}" ToolTip="{Binding ReasonTip}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="Note" Text="{Binding Note}" ToolTip="{Binding NoteTip}" FontSize="12"
+                                       FontFamily="{DynamicResource Font.Ui}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{DynamicResource Button.Chip.Icon}" controls:Frost.Icon="FolderOpen16"
+                                Width="32" Height="{DynamicResource Size.Button.Height}" VerticalAlignment="Center" Margin="6,0,0,0"
+                                Visibility="{Binding HasPathActions, Converter={StaticResource BoolToVisibility}}"
+                                ToolTip="{l:Loc Results.OpenLocation}" AutomationProperties.Name="{l:Loc Results.OpenLocation}"
+                                Command="{Binding PathActions.OpenLocationCommand}" CommandParameter="{Binding PathTarget}" />
+                    </Grid>
                     <StackPanel x:Name="Badge" Grid.Column="3" Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
                         <Rectangle x:Name="Bar1" Style="{StaticResource Results.Bar}" />
                         <Rectangle x:Name="Bar2" Style="{StaticResource Results.Bar}" />
@@ -223,16 +241,17 @@
                         <ui:SymbolIcon Symbol="Search24" />
                     </ContentControl>
                     <TextBlock Style="{DynamicResource Text.SectionTitle}" Text="{l:Loc Results.Empty}" TextWrapping="Wrap" TextAlignment="Center"
-                               Margin="0,0,0,16" />
+                               Margin="0,0,0,16" Visibility="{Binding ShowEmptyMessage, Converter={StaticResource BoolToVisibility}}" />
                     <Button Style="{DynamicResource Button.Go}" Content="{l:Loc Flow.Done}" Command="{Binding DeclineCommand}" MinWidth="110"
                             HorizontalAlignment="Center" />
                 </StackPanel>
             </Border>
         </Grid>
 
-        <DockPanel Grid.Row="3" Margin="0,10,12,6">
-            <DockPanel.Style>
-                <Style TargetType="DockPanel">
+        <Border Grid.Row="3" Margin="0,10,12,6" Padding="0,8,0,0"
+                BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Edge}">
+            <Border.Style>
+                <Style TargetType="Border">
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsEmpty}" Value="True">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -242,16 +261,16 @@
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
-            </DockPanel.Style>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Results.Keep}" Command="{Binding DeclineCommand}" Margin="0,0,8,0" />
-                <Button Style="{DynamicResource Button.Go}" Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" />
+            </Border.Style>
+            <StackPanel>
+                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding SelectionText}" TextWrapping="Wrap" />
+                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding FreedNowText}" FontSize="12" TextWrapping="Wrap" />
+                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding FreedLaterText}" FontSize="12" TextWrapping="Wrap" />
+                <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+                    <Button Style="{DynamicResource Button.Chip}" Content="{l:Loc Results.Keep}" Command="{Binding DeclineCommand}" Margin="0,0,8,4" />
+                    <Button Style="{DynamicResource Button.Go}" Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" Margin="0,0,0,4" />
+                </WrapPanel>
             </StackPanel>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding SelectionText}" />
-                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding FreedNowText}" FontSize="12" />
-                <TextBlock Style="{DynamicResource Text.Subtitle}" Text="{Binding FreedLaterText}" FontSize="12" />
-            </StackPanel>
-        </DockPanel>
+        </Border>
     </Grid>
 </UserControl>

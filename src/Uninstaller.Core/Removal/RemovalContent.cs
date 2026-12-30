@@ -216,6 +216,13 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
             return new(action, null);
         }
 
+        if (allowed is RegistryValueTarget layer && SharedRegistryLocations.Classify(layer.Key) == SharedLocation.CompatibilityLayers)
+        {
+            var exe = SharedRegistryLocations.PathFromName(layer.Key, layer.ValueName, normalizer);
+            return new(action with { ValidateSnapshot = current => observed.Snapshot!.ContentEquals(current)
+                && ScanChecks.CompatibilityExeAbsent(files, environment, exe, log) }, null);
+        }
+
         return observed.Kind is QuarantineItemKind.Directory or QuarantineItemKind.RegistryKey
             ? ContentsCheck(finding, action, mode, child)
             : new(action with { ValidateSnapshot = observed.Snapshot is null ? null : observed.Snapshot.ContentEquals }, null);
@@ -385,6 +392,13 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
 
         var data = DataPaths(key, value.ValueName, bytes);
         var named = SharedRegistryLocations.PathFromName(key, value.ValueName, normalizer);
+        if (location == SharedLocation.CompatibilityLayers
+            && (RegistryValueCodec.Decode(bytes.TypeCode, bytes.Data.AsSpan()) is not RegistryStringValue
+                || !ScanChecks.CompatibilityExeAbsent(files, environment, named, log)))
+        {
+            return (Skip("S-08"), null);
+        }
+
         IReadOnlyList<NormalizedPath> references = named is null ? data : [.. data, named];
         if (StartupLocations.IsRunKey(key))
         {
@@ -420,6 +434,8 @@ internal sealed class RemovalContent(IFileSystem files, IRegistry registry, ISys
             || (!child && finding.Evidence.Any(IsReference)))
         {
             if (!finding.Evidence.Any(e => e.Program == finding.Owner.Program && IsReference(e)
+                && (location != SharedLocation.CompatibilityLayers
+                    || (e.Data.TryGetValue(EvidenceDataKeys.Binding, out var binding) && binding == EvidenceDataKeys.BindingName))
                 && (!e.Data.TryGetValue(EvidenceDataKeys.ValueName, out var name)
                     || value.ValueName.Equals(name, StringComparison.OrdinalIgnoreCase))
                 && Holds(finding.Owner, e, data, named)))

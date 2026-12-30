@@ -35,7 +35,11 @@ public sealed class SettingsViewTests
             WpfHost.Arrange(root, 800, 1200);
 
             Assert.Equal(480, card.ActualWidth);
-            Assert.Equal(8, WpfHost.Descendants<ToggleButton>(card).Count(t => t.TemplatedParent is not ComboBox));
+            var switches = WpfHost.Descendants<ToggleButton>(card).Where(t => t.TemplatedParent is not ComboBox).ToList();
+            Assert.Equal(8, switches.Count);
+            var tracks = switches.Select(t => WpfHost.FindPart<Border>(t, "Track")).OfType<Border>().ToList();
+            Assert.InRange(tracks.Count, 7, 8);
+            Assert.All(tracks, track => Assert.Equal(tracks[0].TranslatePoint(default, card).X, track.TranslatePoint(default, card).X, 1));
             Assert.Single(WpfHost.Descendants<ComboBox>(card)); // language
             Assert.Equal(3, Assert.Single(WpfHost.Descendants<ListBox>(card)).Items.Count); // the theme: system, light, dark
             var boxes = WpfHost.Descendants<TextBox>(card).Where(t => t.TemplatedParent is not ComboBox).ToList();

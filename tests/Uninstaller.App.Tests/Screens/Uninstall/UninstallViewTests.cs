@@ -1,7 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
 using Uninstaller.App.Screens.Uninstall;
+using Uninstaller.App.Shell;
+using Uninstaller.App.Tests.Screens.Programs;
 using Uninstaller.App.Tests.Ui;
+using Uninstaller.Core.Settings;
+using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.App.Tests.Screens.Uninstall;
 
@@ -9,6 +13,55 @@ namespace Uninstaller.App.Tests.Screens.Uninstall;
 public sealed class UninstallViewTests
 {
     private readonly Findings _f = new();
+
+    [Fact]
+    public void NarrowResults_KeepTheFullSpaceEstimateAboveTheActions()
+    {
+        var vm = Findings.Screen([_f.File(@"C:\x\file.exe", size: 189_365_248)]);
+        WpfApplication.Ensure();
+        WpfHost.Run(() =>
+        {
+            var view = new LeftoverResultsView { DataContext = vm };
+            WpfHost.Layout(view, 480, 420);
+            var estimate = Assert.Single(WpfHost.Descendants<TextBlock>(view), text => text.Text == vm.FreedLaterText);
+            var remove = Assert.Single(WpfHost.Descendants<Button>(view), button => ReferenceEquals(button.Command, vm.RemoveCommand));
+            Assert.Equal(TextWrapping.Wrap, estimate.TextWrapping);
+            Assert.True(estimate.ActualHeight > 0);
+            Assert.True(estimate.TranslatePoint(new Point(0, estimate.ActualHeight), view).Y < remove.TranslatePoint(default, view).Y);
+        });
+    }
+
+    [Fact]
+    public void PathButtonAndPopup_BindToTheCurrentFileRow()
+    {
+        const string path = @"C:\x\file.exe";
+        var copied = new List<string>();
+        var localizer = ProgramTestData.Localizer(AppLanguage.Ru);
+        var actions = new ResultPathActions(new FakeShellLauncher(), new UiNotices(), localizer, copied.Add);
+        var vm = new LeftoverResultsViewModel(Findings.Scan([_f.File(path), _f.Key(@"Software\Foo")]),
+            "Discord", id => id.Value, true, localizer, pathActions: actions);
+        WpfApplication.Ensure();
+        WpfHost.Run(() =>
+        {
+            var view = new LeftoverResultsView { DataContext = vm };
+            WpfHost.Layout(view, 620, 700);
+            var row = Assert.Single(vm.Rows, r => r.IsFile);
+            var button = Assert.Single(WpfHost.Descendants<Button>(view), b => ReferenceEquals(b.Command, actions.OpenLocationCommand));
+            Assert.Equal(Visibility.Visible, button.Visibility);
+            Assert.True(button.Focusable);
+            Assert.Equal(32, button.ActualWidth);
+            Assert.Same(row.PathTarget, button.CommandParameter);
+
+            var card = Assert.Single(WpfHost.Descendants<Border>(view), b => b.ContextMenu is not null && ReferenceEquals(b.DataContext, row));
+            var menu = card.ContextMenu;
+            menu.PlacementTarget = card;
+            var copyItem = Assert.IsType<MenuItem>(Assert.Single(menu.Items.Cast<object>()));
+            Assert.Same(actions.CopyPathCommand, copyItem.Command);
+            Assert.Same(row.PathTarget, copyItem.CommandParameter);
+            copyItem.Command.Execute(copyItem.CommandParameter);
+            Assert.Equal([path], copied);
+        });
+    }
 
     [Fact]
     public void ResultRows_ShowExactlyTheModelChecks_AlsoAfterAToggle()

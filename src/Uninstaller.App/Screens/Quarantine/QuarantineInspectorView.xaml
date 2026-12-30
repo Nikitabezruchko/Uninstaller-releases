@@ -51,15 +51,15 @@
 
         <StackPanel Grid.Row="0" Visibility="{Binding ShowActions, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Text="{Binding SelectedTitle}" Style="{DynamicResource Text.InspectorTitle}" TextWrapping="Wrap" />
-            <ItemsControl ItemsSource="{Binding Metrics}" Margin="0,8,0,0" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Metrics}" Margin="-3,8,-3,0" Focusable="False">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel />
+                        <UniformGrid Columns="2" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <HeaderedContentControl Style="{DynamicResource Metric.Cell}" Header="{Binding Key}" Content="{Binding Value}" Margin="0,0,6,6" />
+                        <HeaderedContentControl Style="{DynamicResource Metric.Cell}" Header="{Binding Key}" Content="{Binding Value}" Margin="3,0,3,6" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

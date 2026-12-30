@@ -8,6 +8,9 @@ public interface IShellLauncher
     /// <exception cref="SystemIoException">The shell refused, the path is not a fully qualified path (InvalidPath) or is not a plain directory (WrongEntryType).</exception>
     void OpenFolder(string path);
 
+    /// <summary>Shows an existing plain file or directory in Explorer. Files are selected, directories are browsed.</summary>
+    Task OpenLocationAsync(string path, bool isDirectory);
+
     /// <summary>Opens an http/https address in the default browser (checked again by the implementation).</summary>
     /// <exception cref="SystemIoException">Not an absolute http/https address without credentials (InvalidPath), or the shell refused.</exception>
     void OpenUrl(Uri url);

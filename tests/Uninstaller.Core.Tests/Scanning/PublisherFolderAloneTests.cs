@@ -12,6 +12,25 @@ public sealed class PublisherFolderAloneTests
     private const string Machine = @"HKLM\SOFTWARE\Leppsoft";
     private const string Id = "soundpad";
 
+    [Fact]
+    public async Task UnreadablePublisherFolder_RegistryScanIsPartialAndDoesNotProposeTheKey()
+    {
+        using var world = new ScanWorld();
+        const string key = @"SOFTWARE\Leppsoft";
+        world.Anchors.Add(Id, "Soundpad", publisher: "Leppsoft");
+        world.Anchors.System.Registry.AddKey(RegistryHive.LocalMachine, RegistryView.Registry64, key + @"\UniteFx");
+        var request = await world.RequestAsync(await world.CaptureAsync(Id));
+        world.Anchors.Files.AddDirectory(Roaming).DenyAccess(Roaming);
+
+        var result = await world.Scanner(world.RegistryProvider).ScanAsync(request, null, CancellationToken.None);
+
+        Assert.Equal(ScanStatus.Incomplete, result.Status);
+        Assert.Equal([FindingGroup.Registry], result.UncheckedGroups);
+        Assert.Null(ScanWorld.At(result, Machine));
+        Assert.Contains(world.RegistryLog.Entries, e => e.Message.Contains(Roaming, StringComparison.Ordinal)
+            && e.Exception is SystemIoException { Kind: IoErrorKind.AccessDenied });
+    }
+
     private static async Task<ScanResult> ScanAsync(ScanWorld w, Action? extra = null)
     {
         w.Anchors.System.FileSystem.AddFile(Roaming + @"\soundlist.spl", [1, 2]);

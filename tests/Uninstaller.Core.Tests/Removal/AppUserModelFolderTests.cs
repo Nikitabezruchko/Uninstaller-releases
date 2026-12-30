@@ -296,6 +296,21 @@ public sealed class AppUserModelFolderTests
         Assert.False(Proven(result));
     }
 
+    [Fact]
+    public async Task ShortcutReadFailure_MarksTheFilesScanIncompleteWithoutProposingTheFolder()
+    {
+        Lnk(Shortcut, Exe);
+        var other = Menu + @"\Other.lnk";
+        Lnk(other, @"C:\Tools\other.exe", "app.other.viewer");
+
+        var (_, _, result) = await SearchAsync(() =>
+            _w.Fs.InjectFault(FakeFileSystemOperation.ReadAllBytes, other, IoErrorKind.AccessDenied, times: 2));
+
+        Assert.False(Proven(result));
+        Assert.Equal(ScanStatus.Incomplete, result.Status);
+        Assert.Equal([FindingGroup.Files], result.UncheckedGroups);
+    }
+
     [Fact] // S2-1: a root on a disk which is away is not an absent root - a copy of the program may be there
     public async Task RemoveAgain_TheVolumeOfTheRootIsAway_KeepsEverything()
     {

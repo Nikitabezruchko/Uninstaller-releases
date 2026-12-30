@@ -109,6 +109,25 @@ public sealed class SafetyGuardSharedRegistryTests
         Assert.False(world.Evaluate(world.Key(store)).IsAllowed);
     }
 
+    [Theory]
+    [InlineData("HKCU")]
+    [InlineData("HKLM")]
+    public void Layers_ProtectsTheTreeAndAllowsOnlyAnExactKeyNamedValue(string hive)
+    {
+        using var world = new GuardWorld();
+        var parent = hive + @"\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags";
+        var layers = parent + @"\Layers";
+        var child = layers + @"\Child\Grandchild";
+        const string exe = @"C:\Discord\Discord.exe";
+
+        Assert.False(world.Recheck(world.Key(parent)).IsAllowed);
+        Assert.False(world.Recheck(world.Key(layers)).IsAllowed);
+        Assert.False(world.Recheck(world.Key(child)).IsAllowed);
+        Assert.False(world.Recheck(world.Value(child, exe)).IsAllowed);
+        Assert.False(world.Recheck(world.Value(layers, "")).IsAllowed);
+        VerdictAssert.Allowed(world.Recheck(world.Value(layers, exe)));
+    }
+
     /// <summary>AC-49: other publishers' policies, deeper Microsoft policies and a program's MuiCache entry are allowed.</summary>
     [Fact]
     public void PoliciesAndLocalSettings_ProgramEntriesAllowed()

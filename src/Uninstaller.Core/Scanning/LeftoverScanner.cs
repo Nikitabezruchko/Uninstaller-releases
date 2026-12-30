@@ -179,8 +179,10 @@ public sealed class LeftoverScanner(
             var summary = FindingAssembler.Summarize(findings);
 
             var failedProviders = Enumerable.Range(0, total).Where(i => failed[i]).Select(i => _providers[i]).ToList();
-            var uncheckedGroups = failedProviders.SelectMany(p => p.Groups ?? []).Distinct().ToImmutableArray();
-            var status = failedProviders.Count == 0 && !indexMissing ? ScanStatus.Completed : ScanStatus.Incomplete;
+            var uncheckedGroups = failedProviders.SelectMany(p => p.Groups ?? [])
+                .Concat(context.PartiallyCheckedGroups.Order()).Distinct().ToImmutableArray();
+            var status = failedProviders.Count == 0 && uncheckedGroups.IsEmpty && !indexMissing
+                ? ScanStatus.Completed : ScanStatus.Incomplete;
             stage = ScanStage.Completed;
             Volatile.Write(ref found, summary.High + summary.Medium + summary.Low);
             reporter.Report(Current, force: true);

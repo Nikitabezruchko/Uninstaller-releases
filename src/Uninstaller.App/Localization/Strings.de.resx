@@ -766,6 +766,21 @@
   <data name="Results.AdditionalNote" xml:space="preserve">
     <value>Standardmäßig nicht ausgewählt</value>
   </data>
+  <data name="Results.OpenLocation" xml:space="preserve">
+    <value>Im Datei-Explorer anzeigen</value>
+  </data>
+  <data name="Results.CopyPath" xml:space="preserve">
+    <value>Pfad kopieren</value>
+  </data>
+  <data name="Results.LocationMissing" xml:space="preserve">
+    <value>Diese Datei oder dieser Ordner ist nicht mehr vorhanden.</value>
+  </data>
+  <data name="Results.LocationFailed" xml:space="preserve">
+    <value>Der Speicherort konnte im Datei-Explorer nicht angezeigt werden.</value>
+  </data>
+  <data name="Results.CopyPathFailed" xml:space="preserve">
+    <value>Der Pfad konnte nicht kopiert werden.</value>
+  </data>
   <data name="Results.Incomplete" xml:space="preserve">
     <value>Die Suche ist unvollständig</value>
   </data>

@@ -31,7 +31,8 @@ public sealed class SharedRegistryValueProviderTests
     }
 
     private static SharedRegistryValueProvider Provider(ScanWorld world, IRegistry? registry = null) =>
-        new(registry ?? world.Anchors.System.Registry, world.Anchors.System.FileSystem, world.Anchors.Normalizer, new RegistryValuePathReader(world.Anchors.Normalizer),
+        new(registry ?? world.Anchors.System.Registry, world.Anchors.System.FileSystem, world.Anchors.System.Environment,
+            world.Anchors.Normalizer, new RegistryValuePathReader(world.Anchors.Normalizer),
             new ListLogger<SharedRegistryValueProvider>());
 
     private static List<string> Expect(params string[] items) => [.. items.Select(i => i.ToUpperInvariant()).Order(StringComparer.Ordinal)];
@@ -39,6 +40,34 @@ public sealed class SharedRegistryValueProviderTests
     private static List<string> Values(ScanResult result, FindingGroup group = FindingGroup.Registry) =>
         [.. ScanWorld.All(result).Where(f => f.Group == group).Select(f => f.Target).OfType<RegistryValueTarget>()
             .Select(v => $@"{v.Key.Hive}\{v.Key.PhysicalSubKey}|{v.ValueName}".ToUpperInvariant()).Order(StringComparer.Ordinal)];
+
+    [Fact]
+    public async Task Layers_ListsOnlyLiteralMissingOwnedExeStrings_OncePerPhysicalValue()
+    {
+        using var world = NewWorld();
+        const string layers = SharedRegistryLocations.CompatibilityLayersContainer;
+        const string missing = Root + @"\gone.exe";
+        const string denied = Root + @"\denied.exe";
+        world.Anchors.Files.AddFile(denied).DenyAccess(denied);
+        var registry = world.Anchors.System.Registry;
+        foreach (var name in new[] { missing, Exe, denied, Root + @"2\zorbix.exe", @"%ProgramFiles%\Zorbix\gone.exe", Root + @"\gone.txt" })
+        {
+            registry.AddValue(Cu, V64, layers, name, RegistryValue.String("~ WIN7RTM"));
+        }
+
+        registry.AddValue(Cu, V32, layers, missing, RegistryValue.String("~ WIN7RTM"))
+            .AddValue(Cu, V64, layers, Root + @"\binary.exe", RegistryValue.Binary([1]))
+            .AddValue(Cu, V64, layers + @"\Sub", missing, RegistryValue.String("~ WIN7RTM"))
+            .AddValue(Lm, V64, layers, missing, RegistryValue.String("~ WIN7RTM"))
+            .AddValue(Lm, V32, layers, missing, RegistryValue.String("~ WIN7RTM"));
+
+        var result = await world.ScanAsync(await world.CaptureAsync("z"), Provider(world));
+
+        var machine32 = RegistryViewMapping.ToPhysical(Lm, V32, layers);
+        Assert.Equal(Expect([$@"{Cu}\{layers}|{missing}", .. new[] { layers, machine32 }
+            .Distinct(StringComparer.OrdinalIgnoreCase).Select(path => $@"{Lm}\{path}|{missing}")]), Values(result));
+        Assert.All(result.Findings, f => Assert.Equal(Confidence.High, f.Confidence));
+    }
 
     [Fact]
     public async Task AC01_OwnAppPaths32_ForeignAppPaths64_MixedPath_OwnMuiCache_OnlyDefaultValueAndCache()

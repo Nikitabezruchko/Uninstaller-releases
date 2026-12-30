@@ -1,5 +1,6 @@
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Programs;
+using Uninstaller.Core.Scanning;
 using Uninstaller.Core.Shell;
 
 namespace Uninstaller.Core.Safety.Rules;
@@ -48,7 +49,8 @@ internal sealed class ProtectedRegistryRule : ISafetyRule
             return Reject(SafetyReason.OutsideAllowedSubtrees, key);
         }
 
-        if (ExplorerMenuKeys.Covers(key) || InstallerIdentity.Covers(key))
+        if (ExplorerMenuKeys.Covers(key) || InstallerIdentity.Covers(key)
+            || (SharedRegistryLocations.CoversCompatibilityLayers(key) && SharedRegistryLocations.Classify(key) != SharedLocation.CompatibilityLayers))
         {
             return Reject(SafetyReason.ProtectedKey, key);
         }

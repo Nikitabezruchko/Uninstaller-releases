@@ -10,7 +10,8 @@ namespace Uninstaller.Core.Scanning.Providers;
 /// candidate and is never entered. One instance per scan: every folder is listed once. Read-only.
 /// </summary>
 /// <param name="source">The provider name in the log.</param>
-internal sealed class SubfolderListing(IFileSystem files, PathNormalizer normalizer, ForeignInstallIndex index, ILogger log, string source)
+internal sealed class SubfolderListing(IFileSystem files, PathNormalizer normalizer, ForeignInstallIndex index, ILogger log,
+    string source, Action<SystemIoException>? reportReadFailure = null)
 {
     private readonly Dictionary<NormalizedPath, List<(FileSystemEntry Entry, NormalizedPath Path)>?> _listings = [];
 
@@ -50,6 +51,7 @@ internal sealed class SubfolderListing(IFileSystem files, PathNormalizer normali
         }
         catch (SystemIoException e)
         {
+            reportReadFailure?.Invoke(e);
             log.LogInformation(e, "Leftovers ({Source}): {Folder} cannot be listed ({Kind}); skipped.", source, folder, e.Kind);
             return null;
         }

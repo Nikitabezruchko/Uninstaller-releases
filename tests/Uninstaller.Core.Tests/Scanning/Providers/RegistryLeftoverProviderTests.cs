@@ -3,6 +3,7 @@ using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Scanning;
 using Uninstaller.Core.Scanning.Providers;
+using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.Core.Tests.Scanning.Providers;
 
@@ -14,6 +15,25 @@ public sealed class RegistryLeftoverProviderTests
     private const RegistryView V64 = RegistryView.Registry64;
     private const RegistryView V32 = RegistryView.Registry32;
     private const string Uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+
+    [Fact]
+    public async Task UnreadableValueNames_ReportsPartialScanAndKeepsNameEvidence()
+    {
+        using var world = new ScanWorld();
+        const string key = @"Software\Zorbix";
+        world.Anchors.Add("z", "Zorbix");
+        var registry = world.Anchors.System.Registry.AddKey(Cu, V64, key);
+        var request = await world.RequestAsync(await world.CaptureAsync("z"));
+        registry.InjectFault(FakeRegistryOperation.GetValueNames, Cu, V64, key, IoErrorKind.AccessDenied);
+
+        var result = await world.Scanner(world.RegistryProvider).ScanAsync(request, null, CancellationToken.None);
+
+        Assert.Equal(ScanStatus.Incomplete, result.Status);
+        Assert.Equal([FindingGroup.Registry], result.UncheckedGroups);
+        Assert.Equal(Confidence.Medium, Assert.Single(result.Findings).Confidence);
+        Assert.Contains(world.RegistryLog.Entries, e => e.Message.Contains(key, StringComparison.Ordinal)
+            && e.Exception is SystemIoException { Kind: IoErrorKind.AccessDenied });
+    }
 
     [Fact]
     public async Task AC01_ThreeRootsBothViews_ThreeMediumWithHiveAndView()

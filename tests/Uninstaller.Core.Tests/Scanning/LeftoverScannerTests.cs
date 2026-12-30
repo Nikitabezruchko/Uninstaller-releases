@@ -6,6 +6,7 @@ using Uninstaller.Core.Findings;
 using Uninstaller.Core.Programs;
 using Uninstaller.Core.Safety;
 using Uninstaller.Core.Scanning;
+using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.Core.Tests.Scanning;
 
@@ -13,6 +14,63 @@ namespace Uninstaller.Core.Tests.Scanning;
 public sealed class LeftoverScannerTests
 {
     private const string Foo = @"C:\Program Files\Foo";
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, true)]
+    public async Task UnreadableLocations_AreReportedWithoutLosingFindings(bool filesDenied, bool registryDenied, bool readableMatch)
+    {
+        using var world = new ScanWorld();
+        const string roaming = @"C:\Users\alice\AppData\Roaming";
+        const string localMatch = @"C:\Users\alice\AppData\Local\Zorbix";
+        const string key = @"Software\Zorbix";
+        world.Anchors.Add("z", "Zorbix");
+        var targets = await world.CaptureAsync("z");
+        var request = await world.RequestAsync(targets);
+        var expected = new List<FindingGroup>();
+        if (readableMatch)
+        {
+            world.Anchors.Files.AddDirectory(localMatch);
+        }
+
+        if (filesDenied)
+        {
+            expected.Add(FindingGroup.Files);
+            world.Anchors.Files.AddDirectory(roaming).DenyAccess(roaming);
+        }
+
+        if (registryDenied)
+        {
+            expected.Add(FindingGroup.Registry);
+            world.Anchors.System.Registry.AddKey(RegistryHive.CurrentUser, RegistryView.Registry64, key)
+                .DenyAccess(RegistryHive.CurrentUser, RegistryView.Registry64, key);
+        }
+
+        var roamingReads = 0;
+        world.Anchors.Files.OnOperation = (operation, path) =>
+        {
+            if (operation == FakeFileSystemOperation.EnumerateDirectory && path.Equals(roaming, StringComparison.OrdinalIgnoreCase))
+            {
+                Interlocked.Increment(ref roamingReads);
+            }
+        };
+
+        var result = await world.Scanner(world.FileProvider, world.RegistryProvider).ScanAsync(request, null, CancellationToken.None);
+
+        Assert.Equal(expected.Count == 0 ? ScanStatus.Completed : ScanStatus.Incomplete, result.Status);
+        Assert.Equal(expected, result.UncheckedGroups);
+        Assert.Empty(result.FailedProviders);
+        Assert.Equal(readableMatch ? [localMatch] : [], result.Findings.Select(f => ScanWorld.Text(f.Target)));
+        Assert.Equal(1, roamingReads);
+        Assert.Equal(registryDenied ? 1 : 0, world.Anchors.System.Registry.QueryLog.Count(q =>
+            q.Operation == FakeRegistryOperation.GetKeyInfo && q.SubKey.Equals(key, StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(filesDenied, world.FileLog.Entries.Any(e => e.Message.Contains(roaming, StringComparison.Ordinal)
+            && e.Exception is SystemIoException { Kind: IoErrorKind.AccessDenied }));
+        Assert.Equal(registryDenied, world.RegistryLog.Entries.Any(e => e.Message.Contains(key, StringComparison.Ordinal)
+            && e.Exception is SystemIoException { Kind: IoErrorKind.AccessDenied }));
+    }
 
     [Fact]
     public async Task AC01_AC04_TwoTestProvidersThreeHighEach_SixSelectedFindingsCompleted()

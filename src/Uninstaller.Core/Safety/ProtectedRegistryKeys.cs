@@ -1,5 +1,6 @@
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Paths;
+using Uninstaller.Core.Scanning;
 
 namespace Uninstaller.Core.Safety;
 
@@ -126,6 +127,11 @@ internal static class ProtectedRegistryKeys
         if (!IsInAllowedSubtrees(key))
         {
             return false;
+        }
+
+        if (SharedRegistryLocations.CoversCompatibilityLayers(key))
+        {
+            return true;
         }
 
         var below = key.Segments.Skip(1).ToArray();

@@ -27,6 +27,14 @@
             <!-- Text boxes take the implicit application style; an own keyed TextBox style would fall back to the classic Windows look. -->
             <Style x:Key="Settings.Switch" TargetType="ToggleButton" BasedOn="{StaticResource Toggle.Switch}">
                 <Setter Property="Margin" Value="0,5" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
         </DataTemplate.Resources>
 

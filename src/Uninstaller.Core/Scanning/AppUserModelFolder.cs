@@ -43,7 +43,8 @@ internal static class AppUserModelFolder
     /// folder is passed by (Windows keeps such junctions in the Start menu).
     /// </summary>
     public static (IReadOnlyList<(string Id, NormalizedPath? Target)> Shortcuts, bool Complete) ReadShortcuts(
-        ISystemEnvironment environment, IFileSystem files, PathNormalizer normalizer, ILogger log)
+        ISystemEnvironment environment, IFileSystem files, PathNormalizer normalizer, ILogger log,
+        Action<SystemIoException>? reportReadFailure = null)
     {
         var result = new List<(string, NormalizedPath?)>();
         var complete = true;
@@ -87,6 +88,7 @@ internal static class AppUserModelFolder
             }
             catch (SystemIoException e)
             {
+                reportReadFailure?.Invoke(e);
                 log.LogInformation(e, "AppUserModelID: '{Folder}' cannot be read ({Kind}).", folder, e.Kind);
                 complete = false;
                 continue;
@@ -135,6 +137,7 @@ internal static class AppUserModelFolder
                 }
                 catch (SystemIoException e)
                 {
+                    reportReadFailure?.Invoke(e);
                     log.LogInformation(e, "AppUserModelID: '{Path}' cannot be read ({Kind}).", entry.Path, e.Kind);
                     complete = false;
                 }
@@ -149,14 +152,15 @@ internal static class AppUserModelFolder
     /// inside a root which is fully trusted NOW, a folder which may not be shared (S-10) and nobody else who may use it.
     /// </summary>
     public static bool Holds(ForeignInstallIndex index, RemovalTarget target, NormalizedPath exe, NormalizedPath folder,
-        PartialNameRule partial, ISystemEnvironment environment, IFileSystem files, PathNormalizer normalizer, ILogger log)
+        PartialNameRule partial, ISystemEnvironment environment, IFileSystem files, PathNormalizer normalizer, ILogger log,
+        Action<SystemIoException>? reportReadFailure = null)
     {
         var full = index.GetTargetRoots(target).Where(r => r.Trust == RootTrust.Full).Select(r => r.Root.Path).ToList();
         return IsOwnId(folder.Name, target.Anchors.Name)
             && exe.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             && full.Any(exe.IsDescendantOf)
-            && !MayBeShared(partial, target, folder, folder, files)
-            && !IsClaimed(index, target, target.Anchors.Name.ExactName, full, folder, environment, files, normalizer, log);
+            && !MayBeShared(partial, target, folder, folder, files, log, reportReadFailure)
+            && !IsClaimed(index, target, target.Anchors.Name.ExactName, full, folder, environment, files, normalizer, log, reportReadFailure);
     }
 
     /// <summary>
@@ -187,14 +191,14 @@ internal static class AppUserModelFolder
         var name = NameProfile.Create(program.Name, proof.Publisher.Length == 0 ? null : proof.Publisher, []);
         var target = new RemovalTarget(new ProgramAnchors(new ProgramId(program.ProgramId), program.Name, ProgramTraits.None,
             [], [], [], [], [], [], name, [], []), isAdditional: false);
-        return !MayBeShared(new PartialNameRule(index), target, proof.Folder, null, files)
+        return !MayBeShared(new PartialNameRule(index), target, proof.Folder, null, files, log)
             && resolver.FindConflicts(new FileSystemTarget(proof.Folder, IsDirectory: true), Confidence.Medium, []).IsEmpty
             && !IsClaimed(index, null, name.ExactName, proof.Roots, proof.Folder, environment, files, normalizer, log);
     }
 
     /// <param name="inIndex">The folder, for a target of the index; null - for the target of a record, which the index does not know.</param>
     private static bool MayBeShared(PartialNameRule partial, RemovalTarget target, NormalizedPath folder, NormalizedPath? inIndex,
-        IFileSystem files) =>
+        IFileSystem files, ILogger log, Action<SystemIoException>? reportReadFailure = null) =>
         target.Anchors.Name.Assess(folder.Name, NameSubject.Directory, isStandardLocation: true) is not { } found
         || partial.MayBeShared(target, found, folder.Name, inIndex, () =>
         {
@@ -202,8 +206,14 @@ internal static class AppUserModelFolder
             {
                 return [.. files.EnumerateDirectory(folder.Value).Where(e => e.IsDirectory).Select(e => e.Name)];
             }
-            catch (SystemIoException)
+            catch (SystemIoException e)
             {
+                if (reportReadFailure is not null && e.Kind != IoErrorKind.NotFound)
+                {
+                    reportReadFailure(e);
+                    log.LogInformation(e, "AppUserModelID: '{Folder}' cannot be listed ({Kind}).", folder, e.Kind);
+                }
+
                 return null;
             }
         });
@@ -215,7 +225,8 @@ internal static class AppUserModelFolder
     /// </summary>
     public static bool IsClaimed(ForeignInstallIndex index, RemovalTarget? target, string? fullName,
         IReadOnlyCollection<NormalizedPath> ownRoots, NormalizedPath folder,
-        ISystemEnvironment environment, IFileSystem files, PathNormalizer normalizer, ILogger log)
+        ISystemEnvironment environment, IFileSystem files, PathNormalizer normalizer, ILogger log,
+        Action<SystemIoException>? reportReadFailure = null)
     {
         var id = folder.Name;
         // Without a target ("remove again") every installed program is foreign and the only target is a placeholder.
@@ -239,7 +250,7 @@ internal static class AppUserModelFolder
             return true;
         }
 
-        var (shortcuts, complete) = ReadShortcuts(environment, files, normalizer, log);
+        var (shortcuts, complete) = ReadShortcuts(environment, files, normalizer, log, reportReadFailure);
         return !complete || shortcuts.Any(s => s.Id.Equals(id, StringComparison.OrdinalIgnoreCase)
             && (s.Target is not { } exe || !ownRoots.Any(exe.IsDescendantOf)));
     }

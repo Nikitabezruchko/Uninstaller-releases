@@ -803,6 +803,48 @@ public sealed class RequarantineTests
         Assert.Null(_f.Registry.GetValueBytes(Cu, View, store, MuiExe));
     }
 
+    [Theory]
+    [InlineData("missing", RemovalStatus.Quarantined)]
+    [InlineData("restoredExe", RemovalStatus.Skipped)]
+    [InlineData("unreadable", RemovalStatus.Skipped)]
+    [InlineData("afterBackup", RemovalStatus.Skipped)]
+    [InlineData("foreignExe", RemovalStatus.Skipped)]
+    public async Task Layers_CanBeQuarantinedAgainOnlyIfTheExeIsAbsent(string state, RemovalStatus expected)
+    {
+        const string layers = SharedRegistryLocations.CompatibilityLayersContainer;
+        var (type, data) = RegistryValueCodec.Encode(RegistryValue.String("~ WIN7RTM"));
+        var value = _f.Reg(layers, MuiExe, [new("", [new(MuiExe, new RegistryValueBytes(type, [.. data]))])]);
+        if (state == "restoredExe")
+        {
+            _f.File(MuiExe);
+        }
+
+        await RestoreAll();
+        if (state == "unreadable")
+        {
+            _f.Fs.InjectFault(FakeFileSystemOperation.GetQuarantineSource, MuiExe, IoErrorKind.AccessDenied, times: 20);
+        }
+        if (state == "afterBackup")
+        {
+            _f.Fs.OnOperation = (operation, path) =>
+            {
+                if (operation == FakeFileSystemOperation.AtomicWriteTemp && path.EndsWith(".reg", StringComparison.OrdinalIgnoreCase))
+                {
+                    _f.Fs.AddFile(MuiExe);
+                }
+            };
+        }
+        if (state == "foreignExe")
+        {
+            MicrosoftNeighbour(exes: [MuiExe]);
+        }
+
+        var item = Assert.Single((await Run(new RestoreId(value.ManifestPath, value.Number))).Items);
+
+        Assert.Equal(expected, item.Status);
+        Assert.Equal(expected == RemovalStatus.Skipped, _f.Registry.GetValue(Cu, View, layers, MuiExe) is not null);
+    }
+
     [Fact]
     public async Task AMuiCacheValue_OfAnExeInsideTheRestoredProgramFolder_GoesBack()
     {

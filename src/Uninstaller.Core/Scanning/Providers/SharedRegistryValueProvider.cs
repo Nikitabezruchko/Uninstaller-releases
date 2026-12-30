@@ -17,6 +17,7 @@ namespace Uninstaller.Core.Scanning.Providers;
 public sealed class SharedRegistryValueProvider(
     IRegistry registry,
     IFileSystem files,
+    ISystemEnvironment environment,
     PathNormalizer normalizer,
     RegistryValuePathReader values,
     ILogger<SharedRegistryValueProvider> log) : IFindingProvider
@@ -70,6 +71,11 @@ public sealed class SharedRegistryValueProvider(
                     && Container(hive, view, SharedRegistryLocations.SharedDllsContainer, containers) is { } shared)
                 {
                     ScanNamed(hive, view, shared, scan, result, ct);
+                }
+
+                if (Container(hive, view, SharedRegistryLocations.CompatibilityLayersContainer, containers) is { } layers)
+                {
+                    ScanNamed(hive, view, layers, scan, result, ct);
                 }
             }
         }
@@ -181,9 +187,15 @@ public sealed class SharedRegistryValueProvider(
                     continue;
                 }
 
+                if (location == SharedLocation.CompatibilityLayers
+                    && (value is not RegistryStringValue || !ScanChecks.CompatibilityExeAbsent(files, environment, path, log)))
+                {
+                    continue;
+                }
+
                 foreach (var evidence in bound)
                 {
-                    if (LinkFree(path))
+                    if (location == SharedLocation.CompatibilityLayers || LinkFree(path))
                     {
                         result.Add(new Candidate(new RegistryValueTarget(container, name), FindingGroup.Registry, [evidence], [path]));
                     }

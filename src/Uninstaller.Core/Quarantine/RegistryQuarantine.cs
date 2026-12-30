@@ -1,5 +1,6 @@
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Paths;
+using Uninstaller.Core.Scanning;
 
 namespace Uninstaller.Core.Quarantine;
 
@@ -95,7 +96,9 @@ internal static class RegistryQuarantine
             var current = valueName is null
                 ? RegistrySnapshotReader.ReadKey(registry, hive, root)
                 : RegistrySnapshotReader.ReadValue(registry, hive, root, valueName);
-            if (current.Item1 is null || !snapshot!.ContentEquals(current.Item1))
+            // Layers also checks the live executable path; a byte-identical value alone does not confirm absence.
+            if (current.Item1 is null || !snapshot!.ContentEquals(current.Item1)
+                || (valueName is not null && SharedRegistryLocations.Classify(key) == SharedLocation.CompatibilityLayers && !validate(current.Item1)))
             {
                 return Finish(session, item, QuarantineOutcome.Failed, "ObjectChanged",
                     RegistryQuarantineStatus.Failed, RegistryQuarantineError.ObjectChanged, null);

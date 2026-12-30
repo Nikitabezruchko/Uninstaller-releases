@@ -10,7 +10,7 @@ public partial class LeftoverResultsView : UserControl
 
     private void OnListKeyDown(object sender, KeyEventArgs e)
     {
-        if (DataContext is not LeftoverResultsViewModel vm || List.SelectedItem is not ResultItem item)
+        if (e.OriginalSource is Button || DataContext is not LeftoverResultsViewModel vm || List.SelectedItem is not ResultItem item)
         {
             return;
         }

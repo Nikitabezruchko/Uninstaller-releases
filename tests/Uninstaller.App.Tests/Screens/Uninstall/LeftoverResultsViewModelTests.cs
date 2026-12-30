@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Uninstaller.App.Screens.Uninstall;
+using Uninstaller.App.Shell;
 using Uninstaller.App.Tests.Screens.Programs;
+using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Settings;
 using Uninstaller.Core.Uninstall;
+using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.App.Tests.Screens.Uninstall;
 
@@ -11,6 +15,53 @@ namespace Uninstaller.App.Tests.Screens.Uninstall;
 public sealed class LeftoverResultsViewModelTests
 {
     private readonly Findings _f = new();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PathActions_AreTypedAndLeaveTheSelectionIntact(bool batch)
+    {
+        const string file = @"C:\a b\file,one.exe";
+        const string folder = @"C:\folder";
+        var shell = new FakeShellLauncher();
+        var notices = new UiNotices();
+        var localizer = ProgramTestData.Localizer(AppLanguage.Ru);
+        var copied = new List<string>();
+        var actions = new ResultPathActions(shell, notices, localizer, copied.Add);
+        var scan = Findings.Scan([_f.File(file), _f.Folder(folder), _f.Key(@"Software\Foo")]);
+        var vm = new LeftoverResultsViewModel(scan, "Discord", id => id.Value, true, localizer,
+            batch: batch ? [_f.Main.Program] : null, pathActions: actions);
+        var before = vm.Rows.Select(row => row.IsChecked).ToArray();
+
+        foreach (var row in vm.Rows.Where(row => row.IsFile))
+        {
+            Assert.Same(actions, row.PathActions);
+            await actions.OpenLocationCommand.ExecuteAsync(row.PathTarget);
+        }
+
+        var fileRow = Row(vm, "file,one.exe");
+        Assert.Null(Row(vm, "Foo").PathActions);
+        Assert.Contains((file, false), shell.OpenedLocations);
+        Assert.Contains((folder, true), shell.OpenedLocations);
+        shell.Failure = new SystemIoException(IoErrorKind.NotFound, file);
+        await actions.OpenLocationCommand.ExecuteAsync(fileRow.PathTarget);
+        Assert.Equal(localizer["Results.LocationMissing"], notices.Toast);
+        actions.CopyPathCommand.Execute(fileRow.PathTarget);
+        Assert.Equal([file], copied);
+        Assert.Equal(before, vm.Rows.Select(row => row.IsChecked));
+    }
+
+    [Fact]
+    public void PathActions_ReportsAClipboardError()
+    {
+        var notices = new UiNotices();
+        var localizer = ProgramTestData.Localizer(AppLanguage.Ru);
+        var actions = new ResultPathActions(new FakeShellLauncher(), notices, localizer, _ => throw new ExternalException());
+
+        actions.CopyPathCommand.Execute(_f.File(@"C:\a\file.exe").Target);
+
+        Assert.Equal(localizer["Results.CopyPathFailed"], notices.Toast);
+    }
 
     private static ResultRow Row(LeftoverResultsViewModel vm, string end) =>
         vm.Rows.Single(r => r.Name.EndsWith(end, StringComparison.OrdinalIgnoreCase));
@@ -251,12 +302,14 @@ public sealed class LeftoverResultsViewModelTests
         var withHigh = Findings.Screen([_f.File(@"C:\x\a"), _f.File(@"C:\x\l", Confidence.Low)], showLow: false);
         var withSkipped = Findings.Screen(
             [_f.File(@"C:\x\dll", skip: Findings.Driver()), _f.File(@"C:\x\l", Confidence.Low)], showLow: false);
-        var nothingFound = Findings.Screen([], notChecked: FindingGroup.Registry); // the only way to an empty screen
+        var nothingFound = Findings.Screen([], notChecked: FindingGroup.Registry);
         var shown = Findings.Screen([_f.File(@"C:\x\l", Confidence.Low)]);
 
         Assert.All([withHigh, withSkipped, nothingFound, shown], vm => Assert.False(vm.IsAllHidden));
         Assert.True(nothingFound.IsEmpty);
         Assert.NotNull(nothingFound.IncompleteText);
+        Assert.False(nothingFound.ShowEmptyMessage);
+        Assert.True(Findings.Screen([]).ShowEmptyMessage);
 
         var incomplete = Findings.Screen([_f.File(@"C:\x\l", Confidence.Low)], showLow: false, notChecked: FindingGroup.Registry);
         Assert.True(incomplete.IsAllHidden);

@@ -2,6 +2,7 @@ using NSubstitute;
 using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Safety;
+using Uninstaller.Core.Scanning;
 using Uninstaller.Testing.Fakes;
 
 namespace Uninstaller.Core.Tests.Scanning.Providers;
@@ -18,6 +19,27 @@ public sealed class FileLeftoverProviderTests
     private const string Temp = @"C:\Users\alice\AppData\Local\Temp";
     private const string Pf = @"C:\Program Files";
     private const string Pf86 = @"C:\Program Files (x86)";
+
+    [Theory]
+    [InlineData(IoErrorKind.NotFound, ScanStatus.Completed)]
+    [InlineData(IoErrorKind.Other, ScanStatus.Incomplete)]
+    public async Task InstallRootMetadataFailure_ReportsOnlyUnreadableRoot(IoErrorKind error, ScanStatus status)
+    {
+        using var world = new ScanWorld();
+        const string root = Pf + @"\Zorbix";
+        world.Anchors.Add("z", "Zorbix", root);
+        world.Anchors.Files.AddDirectory(root);
+        var request = await world.RequestAsync(await world.CaptureAsync("z"));
+        world.Anchors.Files.InjectFault(FakeFileSystemOperation.GetEntry, root, error);
+
+        var result = await world.Scanner(world.FileProvider).ScanAsync(request, null, CancellationToken.None);
+
+        Assert.Equal(status, result.Status);
+        Assert.Equal(status == ScanStatus.Incomplete ? [FindingGroup.Files] : [], result.UncheckedGroups);
+        var finding = Assert.Single(result.Findings);
+        Assert.Equal(root, ScanWorld.Text(finding.Target));
+        Assert.Equal(Confidence.Medium, finding.Confidence);
+    }
 
     [Fact]
     public async Task AC01_RootWithTenFiles_HighCoveringWholeSizeOfTheFilesSelected()

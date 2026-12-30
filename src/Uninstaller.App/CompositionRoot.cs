@@ -410,6 +410,7 @@ public static class CompositionRoot
         services.AddSingleton<ShellDialogs>();
         services.AddSingleton<ThemeSwitch>();
         services.AddSingleton<UiNotices>();
+        services.AddSingleton<ResultPathActions>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<MainWindow>();
     }

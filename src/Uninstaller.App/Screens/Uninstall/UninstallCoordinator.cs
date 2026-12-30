@@ -34,7 +34,8 @@ public sealed class UninstallCoordinator(
     ILogger<UninstallCoordinator> log,
     ForcedUninstallGuard? forcedGuard = null,
     BatchUninstaller? batch = null,
-    LostProgramFinder? lostFinder = null) : IRemoveActionHandler, IWindowCloseGuard, ILostProgramRemoval
+    LostProgramFinder? lostFinder = null,
+    ResultPathActions? pathActions = null) : IRemoveActionHandler, IWindowCloseGuard, ILostProgramRemoval
 {
     // The uninstaller of these could not be started in this run of the application: the next "Uninstall" goes without it (F-057).
     private readonly Dictionary<ProgramId, ImmutableArray<ProgramData>> _startFailed = [];
@@ -141,7 +142,7 @@ public sealed class UninstallCoordinator(
 
             var program = LostProgramFinder.ProgramOf(lost);
             var flow = new UninstallFlowViewModel(program, catalog.Current, settings.Current.ShowLowConfidence, dialogs, ui, localizer, log,
-                useFileQuarantine: true, settings.Current.ShowOtherPrograms);
+                useFileQuarantine: true, settings.Current.ShowOtherPrograms, pathActions);
             if (await lostFinder.PrepareAsync(lost, flow, flow, CancellationToken.None) is not { } request)
             {
                 shell.Notices.Show(localizer.Format("Extras.Lost.NoLonger", lost.Name));
@@ -170,7 +171,7 @@ public sealed class UninstallCoordinator(
     private void Begin(InstalledProgram program, CatalogSnapshot snapshot, bool forced)
     {
         var flow = new UninstallFlowViewModel(program, snapshot, settings.Current.ShowLowConfidence, dialogs, ui, localizer, log,
-            settings.Current.UseFileQuarantine, settings.Current.ShowOtherPrograms);
+            settings.Current.UseFileQuarantine, settings.Current.ShowOtherPrograms, pathActions);
         Begin(flow, new UninstallRequest(program, snapshot, flow, flow, Forced: forced));
     }
 

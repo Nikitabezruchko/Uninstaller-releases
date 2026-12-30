@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using Uninstaller.App.Screens.Quarantine;
 using Uninstaller.App.Tests.Localization;
 using Uninstaller.App.Tests.Ui;
@@ -45,6 +46,11 @@ public sealed class QuarantineViewTests : IDisposable
             var inspector = new QuarantineInspectorView { DataContext = new QuarantineInspectorViewModel(_rig.Vm) };
             WpfHost.Layout(inspector, 316, 700);
             var items = WpfHost.Descendants<CheckBox>(inspector).Count();
+            var metrics = Assert.Single(WpfHost.Descendants<UniformGrid>(inspector),
+                grid => grid.Children.Count > 1 && grid.Children[0] is ContentPresenter);
+            Assert.Equal(_rig.Vm.Metrics.Count, metrics.Children.Count);
+            Assert.Equal(2, metrics.Columns);
+            Assert.Equal(metrics.Children[0].RenderSize.Width, metrics.Children[1].RenderSize.Width, 1);
 
             var nav = new QuarantineNavView { DataContext = new { Title = "Quarantine", CounterText = "400", IsOpen = false } };
             WpfHost.Layout(nav, 180, 40);

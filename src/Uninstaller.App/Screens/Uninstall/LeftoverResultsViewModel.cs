@@ -67,13 +67,14 @@ public sealed partial class ResultGroupItem(RemovalTarget? owner, FindingGroup g
 
 public sealed class ResultRow : ResultItem
 {
-    public ResultRow(Finding finding, FindingId id, ILocalizer l)
+    public ResultRow(Finding finding, FindingId id, ILocalizer l, ResultPathActions? pathActions = null)
     {
         Finding = finding;
         Id = id;
         Name = FindingText.Name(finding.Target, l);
         Symbol = FindingText.Symbol(finding.Target);
-        IsFile = finding.Target is FileSystemTarget;
+        PathTarget = finding.Target as FileSystemTarget;
+        PathActions = IsFile ? pathActions : null;
         SizeText = IsFile && finding.SizeBytes is { } size ? l.FormatSize(size) : RowFormatter.Unknown;
         if (finding.SkipReason is { } skip)
         {
@@ -98,7 +99,13 @@ public sealed class ResultRow : ResultItem
 
     public SymbolRegular Symbol { get; }
 
-    public bool IsFile { get; }
+    public bool IsFile => PathTarget is not null;
+
+    public FileSystemTarget? PathTarget { get; }
+
+    public ResultPathActions? PathActions { get; }
+
+    public bool HasPathActions => PathActions is not null;
 
     public string SizeText { get; }
 
@@ -201,7 +208,7 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
     /// <param name="batch">F-076 FR-5: the programs of a batch in the order of the queue; each gets its own header. null — one program.</param>
     public LeftoverResultsViewModel(
         WorkflowScan scan, string programName, Func<ProgramId, string> nameOf, bool showLowConfidence, ILocalizer l,
-        bool useFileQuarantine = true, bool showOtherPrograms = false, IReadOnlyList<ProgramId>? batch = null)
+        bool useFileQuarantine = true, bool showOtherPrograms = false, IReadOnlyList<ProgramId>? batch = null, ResultPathActions? pathActions = null)
     {
         _useQuarantine = useFileQuarantine;
         _isBatch = batch is not null;
@@ -210,7 +217,7 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
         _l = l ?? throw new ArgumentNullException(nameof(l));
         _showLowConfidence = showLowConfidence;
         Subtitle = programName;
-        _rows = [.. scan.ShownFor(showOtherPrograms).Select((id, i) => new ResultRow(scan.All[id.Value], id, l) { Index = i })];
+        _rows = [.. scan.ShownFor(showOtherPrograms).Select((id, i) => new ResultRow(scan.All[id.Value], id, l, pathActions) { Index = i })];
         Link();
         foreach (var row in _rows)
         {
@@ -246,6 +253,8 @@ public sealed partial class LeftoverResultsViewModel : ObservableObject
     public string? IncompleteText { get; }
 
     public bool IsEmpty => _rows.Length == 0;
+
+    public bool ShowEmptyMessage => IsEmpty && IncompleteText is null;
 
     public RangeObservableCollection<ResultItem> Items { get; } = [];
 

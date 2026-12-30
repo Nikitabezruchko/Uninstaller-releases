@@ -20,6 +20,7 @@ internal enum SharedLocation
 
     /// <summary>HKCU ...\AppCompatFlags\Compatibility Assistant\Store (the value NAME is the path of a started exe, P-106).</summary>
     CompatibilityStore,
+    CompatibilityLayers,
 }
 
 /// <summary>
@@ -34,6 +35,9 @@ internal static class SharedRegistryLocations
 
     internal const string CompatibilityStoreContainer =
         @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store";
+
+    internal const string CompatibilityLayersContainer = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
+    private static readonly string[] LayersTail = ["Microsoft", "Windows NT", "CurrentVersion", "AppCompatFlags", "Layers"];
 
     private static readonly string[] MuiSuffixes = [".FriendlyAppName", ".ApplicationCompany"];
     private static readonly string[] CurrentVersion = ["Microsoft", "Windows", "CurrentVersion"];
@@ -64,6 +68,11 @@ internal static class SharedRegistryLocations
         }
 
         var i = s.Count > 1 && s[1].Equals("WOW6432Node", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+        if (s.Count == i + LayersTail.Length && CoversCompatibilityLayers(key))
+        {
+            return SharedLocation.CompatibilityLayers;
+        }
+
         if (!Same(s, i, CurrentVersion))
         {
             return SharedLocation.None;
@@ -78,6 +87,14 @@ internal static class SharedRegistryLocations
         return rest == 1 && key.Hive == RegistryHive.LocalMachine && s[i + 3].Equals("SharedDLLs", StringComparison.OrdinalIgnoreCase)
             ? SharedLocation.SharedDlls
             : SharedLocation.None;
+    }
+
+    public static bool CoversCompatibilityLayers(RegistryPath key)
+    {
+        var s = key.Segments;
+        return key.Hive is RegistryHive.CurrentUser or RegistryHive.LocalMachine && s.Count > 0
+            && s[0].Equals("Software", StringComparison.OrdinalIgnoreCase)
+            && Same(s, s.Count > 1 && s[1].Equals("WOW6432Node", StringComparison.OrdinalIgnoreCase) ? 2 : 1, LayersTail);
     }
 
     /// <summary>The value "Path" of an App Paths entry (the only one besides the default value that F-031 touches).</summary>
@@ -103,9 +120,10 @@ internal static class SharedRegistryLocations
     /// (never expanded, S-19), a relative path or an unknown MuiCache suffix.</summary>
     public static NormalizedPath? PathFromName(RegistryPath key, string valueName, PathNormalizer normalizer)
     {
-        var text = Classify(key) switch
+        var location = Classify(key);
+        var text = location switch
         {
-            SharedLocation.SharedDlls or SharedLocation.CompatibilityStore => valueName,
+            SharedLocation.SharedDlls or SharedLocation.CompatibilityStore or SharedLocation.CompatibilityLayers => valueName,
             SharedLocation.MuiCache => MuiPathText(valueName),
             _ => null,
         };
@@ -115,7 +133,8 @@ internal static class SharedRegistryLocations
         }
 
         var result = normalizer.Normalize(text, PathInputKind.Literal);
-        return result.IsSuccess ? result.Value : null;
+        return result.IsSuccess && (location != SharedLocation.CompatibilityLayers
+            || result.Value.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) ? result.Value : null;
     }
 
     /// <summary>The directories of an App Paths "Path" value (';'-separated, optionally quoted). Null when the value is not a

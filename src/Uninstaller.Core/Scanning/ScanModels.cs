@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using Uninstaller.Core.Abstractions;
 using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Programs;
@@ -7,9 +9,11 @@ using Uninstaller.Core.Settings;
 
 namespace Uninstaller.Core.Scanning;
 
-/// <summary>Input of every provider of one scan. Immutable.</summary>
+/// <summary>Input and read diagnostics shared by the providers of one scan.</summary>
 public sealed class ScanContext
 {
+    private readonly ConcurrentDictionary<FindingGroup, byte> _partiallyCheckedGroups = new();
+
     public ScanContext(RemovalTargets targets, IReadOnlyList<RemovalTarget> scannedTargets, ForeignInstallIndex? index, CatalogSnapshot catalog, AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(targets);
@@ -39,6 +43,16 @@ public sealed class ScanContext
     /// <summary>The guard context of this scan: every candidate is judged with it. A provider takes from it only the data S-09 needs as
     /// well, so that one search reads them once; another scan and the removal have their own (S-14).</summary>
     internal SafetyContext Safety { get; }
+
+    internal IEnumerable<FindingGroup> PartiallyCheckedGroups => _partiallyCheckedGroups.Keys;
+
+    internal void ReportReadFailure(FindingGroup group, SystemIoException error)
+    {
+        if (error.Kind != IoErrorKind.NotFound)
+        {
+            _partiallyCheckedGroups.TryAdd(group, 0);
+        }
+    }
 }
 
 /// <summary>Input of one scan (FR-1).</summary>
@@ -49,7 +63,7 @@ public enum ScanStatus
 {
     Completed,
 
-    /// <summary>A provider failed (<see cref="ScanResult.UncheckedGroups"/>) or there is no index (<see cref="ScanResult.IndexMissing"/>).</summary>
+    /// <summary>A provider failed, a search location could not be read, or there is no index.</summary>
     Incomplete,
 
     /// <summary>No findings are returned (FR-11).</summary>

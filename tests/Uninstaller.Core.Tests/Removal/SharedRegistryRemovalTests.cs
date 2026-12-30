@@ -3,6 +3,8 @@ using Uninstaller.Core.Anchors;
 using Uninstaller.Core.Findings;
 using Uninstaller.Core.Paths;
 using Uninstaller.Core.Removal;
+using Uninstaller.Core.Scanning;
+using Uninstaller.Testing.Fakes;
 using static Uninstaller.Core.Tests.Removal.RemovalFixture;
 
 namespace Uninstaller.Core.Tests.Removal;
@@ -53,6 +55,52 @@ public sealed class SharedRegistryRemovalTests
     }
 
     private RegistryValue? Read(string subKey, string name) => _f.Registry.GetValue(Lm, View, subKey, name);
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("reappeared")]
+    [InlineData("unreadable")]
+    [InlineData("afterBackup")]
+    public async Task Layers_OnlyOwnValueOfAnAbsentExeMovesAndCanBeRestored(string state)
+    {
+        const string layers = SharedRegistryLocations.CompatibilityLayersContainer;
+        const string other = @"C:\Program Files\Other\other.exe";
+        _f.Registry.AddValue(Cu, View, layers, Exe, RegistryValue.String("~ WIN7RTM"))
+            .AddValue(Cu, View, layers, other, RegistryValue.String("~ RUNASADMIN"));
+        if (state == "reappeared") _f.Fs.AddFile(Exe);
+        if (state == "unreadable") _f.Fs.InjectFault(FakeFileSystemOperation.GetQuarantineSource, Exe, IoErrorKind.AccessDenied, times: 20);
+        if (state == "afterBackup")
+        {
+            _f.Fs.OnOperation = (operation, path) =>
+            {
+                if (operation == FakeFileSystemOperation.AtomicWriteTemp && path.EndsWith(".reg", StringComparison.OrdinalIgnoreCase))
+                {
+                    _f.Fs.AddFile(Exe);
+                }
+            };
+        }
+
+        var finding = Value("HKCU", layers, Exe, EvidenceKind.ValueReferencesProgramExe,
+            (EvidenceDataKeys.Exe, Exe), (EvidenceDataKeys.ValueName, Exe), (EvidenceDataKeys.Binding, EvidenceDataKeys.BindingName));
+        var summary = await Run(null, finding);
+
+        Assert.NotNull(_f.Registry.GetValue(Cu, View, layers, other));
+        if (state != "missing")
+        {
+            Assert.Equal(RemovalStatus.Skipped, Assert.Single(summary.Items).Status);
+            Assert.NotNull(_f.Registry.GetValue(Cu, View, layers, Exe));
+            return;
+        }
+
+        Assert.Equal(RemovalStatus.Quarantined, Assert.Single(summary.Items).Status);
+        Assert.Null(_f.Registry.GetValue(Cu, View, layers, Exe));
+        var quarantine = _f.World.CreateStore();
+        var operation = Assert.Single(await quarantine.EnumerateAsync(Ct)).OperationId;
+        using var restore = new RestoreExecutor(quarantine, [new RegistryRemovalHandler()], _f.World.Journal, (_, _) => Task.FromResult<ForeignInstallIndex?>(null));
+        var result = await restore.RestoreAsync(new(operation), cancellationToken: Ct);
+        Assert.Equal(RestoreStatus.Restored, Assert.Single(result.Items).Outcome.Status);
+        Assert.Equal("~ WIN7RTM", Assert.IsType<RegistryStringValue>(_f.Registry.GetValue(Cu, View, layers, Exe)).Value);
+    }
 
     [Fact]
     public async Task AC02_SharedDll_CounterStaysWhileFileExists_GoesToQuarantineAfterTheFile()

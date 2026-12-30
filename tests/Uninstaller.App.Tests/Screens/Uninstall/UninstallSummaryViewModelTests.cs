@@ -121,6 +121,19 @@ public sealed class UninstallSummaryViewModelTests
 
     }
 
+    [Fact]
+    public void NothingMoved_ShowsNoEmptyQuarantineMetric_AndRebootRequirementOnlyInTheBanner()
+    {
+        var vm = View(Summary(NativeOutcome.RemovedRebootRequired, scan: ScanState.Incomplete));
+        var localizer = ProgramTestData.Localizer(AppLanguage.Ru);
+
+        Assert.True(vm.RebootRequired);
+        Assert.StartsWith(localizer["Uninstall.Outcome.Removed"], vm.NativeText);
+        Assert.DoesNotContain(localizer["Uninstall.Outcome.RemovedRebootRequired"], vm.NativeText);
+        Assert.DoesNotContain(vm.Metrics, metric => metric.Label == localizer["Summary.Metric.Quarantined"]);
+        Assert.Equal(0, vm.QuarantinedCount);
+    }
+
     [Theory]
     [InlineData(NativeOutcome.Unconfirmed)]
     [InlineData(NativeOutcome.UserCancelled)]

@@ -52,14 +52,15 @@ public sealed class FileLeftoverProvider(
 
         var locations = StandardLocations.Create(environment, normalizer, log);
         var result = new List<Candidate>();
-        var folders = new SubfolderListing(fileSystem, normalizer, index, log, Id);
+        var folders = new SubfolderListing(fileSystem, normalizer, index, log, Id,
+            e => context.ReportReadFailure(FindingGroup.Files, e));
         var partial = new PartialNameRule(index);
         foreach (var target in context.ScannedTargets)
         {
             ct.ThrowIfCancellationRequested();
-            AddRoots(target, index, locations, result);
-            AddUpdaterCache(target, index, result);
-            AddAppUserModelFolders(target, index, partial, result);
+            AddRoots(target, index, locations, context, result);
+            AddUpdaterCache(target, index, context, result);
+            AddAppUserModelFolders(target, index, partial, context, result);
         }
 
         // P-100: the company folders of LocalLow proven by the games' app.info (the saves provider proposes what is inside them).
@@ -97,12 +98,12 @@ public sealed class FileLeftoverProvider(
         }
 
         if (normalizer.Normalize($@"{profile.TrimEnd('\\')}\{UserConfigFolder}", PathInputKind.Literal) is { IsSuccess: true } config
-            && Entry(config.Value) is { IsDirectory: true, IsReparsePoint: false })
+            && Entry(config.Value, context) is { IsDirectory: true, IsReparsePoint: false })
         {
             AddProfileFolders(context, index, folders.Of(config.Value), name => name, desktop: true, result, ct);
         }
 
-        if (Entry(home.Value) is { IsDirectory: true, IsReparsePoint: false })
+        if (Entry(home.Value, context) is { IsDirectory: true, IsReparsePoint: false })
         {
             AddProfileFolders(context, index, folders.Of(home.Value),
                 name => name.StartsWith('.') && !SharedDotFolders.Contains(name) ? name[1..] : null, desktop: false, result, ct);
@@ -166,11 +167,11 @@ public sealed class FileLeftoverProvider(
     }
 
     /// <summary>FR-1 p.1, p.6, p.7: existing roots of the target (High / Low by trust, F-027 FR-8) and their VirtualStore mirrors.</summary>
-    private void AddRoots(RemovalTarget target, ForeignInstallIndex index, StandardLocations locations, List<Candidate> result)
+    private void AddRoots(RemovalTarget target, ForeignInstallIndex index, StandardLocations locations, ScanContext context, List<Candidate> result)
     {
         foreach (var (root, trust) in index.GetTargetRoots(target))
         {
-            if (Entry(root.Path) is { } entry)
+            if (Entry(root.Path, context) is { } entry)
             {
                 var evidence = trust != RootTrust.Full
                     ? UnconfirmedRoot(target, root.Path, root.Path, trust)
@@ -187,7 +188,7 @@ public sealed class FileLeftoverProvider(
             }
 
             var mirror = normalizer.Normalize($@"{store.Value}\{string.Join('\\', root.Path.Segments)}", PathInputKind.Literal);
-            if (mirror.IsSuccess && Entry(mirror.Value) is { } mirrorEntry)
+            if (mirror.IsSuccess && Entry(mirror.Value, context) is { } mirrorEntry)
             {
                 var evidence = trust != RootTrust.Full
                     ? UnconfirmedRoot(target, mirror.Value, root.Path, trust)
@@ -200,7 +201,7 @@ public sealed class FileLeftoverProvider(
     /// <summary>FR-1a: the updater cache, a direct child of %LocalAppData% — declared by the program's own update file, or, for an
     /// Electron program without one, named exactly "&lt;full name&gt;-updater". Nothing when anybody else may use it. Medium: ticked,
     /// and S-06 stays fully in force.</summary>
-    private void AddUpdaterCache(RemovalTarget target, ForeignInstallIndex index, List<Candidate> result)
+    private void AddUpdaterCache(RemovalTarget target, ForeignInstallIndex index, ScanContext context, List<Candidate> result)
     {
         var seen = target.Anchors.Extra.Select(UpdaterRoot.TryParse).OfType<UpdaterRoot>().ToList();
 
@@ -229,7 +230,7 @@ public sealed class FileLeftoverProvider(
             }
 
             var path = normalizer.Normalize($@"{local.TrimEnd('\\')}\{folder}", PathInputKind.Literal);
-            if (!path.IsSuccess || Entry(path.Value) is not { IsDirectory: true, IsReparsePoint: false }
+            if (!path.IsSuccess || Entry(path.Value, context) is not { IsDirectory: true, IsReparsePoint: false }
                 || ClaimedByAnother(target, index, folder, path.Value))
             {
                 continue;
@@ -243,7 +244,8 @@ public sealed class FileLeftoverProvider(
 
     /// <summary>FR-1d (P-96): a direct child of %LocalAppData% / %AppData% named exactly as the AppUserModelID which a shortcut to an
     /// exe inside a Full root carried before the uninstall. Medium: ticked, and S-06 stays in force for the folder itself.</summary>
-    private void AddAppUserModelFolders(RemovalTarget target, ForeignInstallIndex index, PartialNameRule partial, List<Candidate> result)
+    private void AddAppUserModelFolders(RemovalTarget target, ForeignInstallIndex index, PartialNameRule partial, ScanContext context,
+        List<Candidate> result)
     {
         var proofs = target.Anchors.Extra.Select(AppUserModelShortcut.TryParse).OfType<AppUserModelShortcut>().ToList();
         var added = new HashSet<NormalizedPath>();
@@ -255,8 +257,9 @@ public sealed class FileLeftoverProvider(
                     || !AppUserModelFolder.IsId(proof.Id)
                     || environment.GetKnownFolder(known) is not { Length: > 0 } location
                     || normalizer.Normalize($@"{location.TrimEnd('\\')}\{proof.Id}", PathInputKind.Literal) is not { IsSuccess: true } path
-                    || Entry(path.Value) is not { IsDirectory: true, IsReparsePoint: false }
-                    || !AppUserModelFolder.Holds(index, target, exe, path.Value, partial, environment, fileSystem, normalizer, log)
+                    || Entry(path.Value, context) is not { IsDirectory: true, IsReparsePoint: false }
+                    || !AppUserModelFolder.Holds(index, target, exe, path.Value, partial, environment, fileSystem, normalizer, log,
+                        e => context.ReportReadFailure(FindingGroup.Files, e))
                     || !added.Add(path.Value))
                 {
                     continue;
@@ -386,7 +389,8 @@ public sealed class FileLeftoverProvider(
                 {
                     // P-93: nothing inside is named after the program, yet its data may be there — shown, never ticked.
                     if (!shared && !refused && locations.Data.Contains(location)
-                        && partial.PublisherIsAlone(target, path, PublisherPlaces.Children(profile, environment, fileSystem, registry, normalizer, log)))
+                        && partial.PublisherIsAlone(target, path, PublisherPlaces.Children(profile, environment, fileSystem, registry,
+                            normalizer, log, e => context.ReportReadFailure(FindingGroup.Files, e))))
                     {
                         result.Add(PublisherAlone(target, new FileSystemTarget(path, IsDirectory: true), FindingGroup.Files, entry.Name));
                     }
@@ -442,7 +446,7 @@ public sealed class FileLeftoverProvider(
         _ => null,
     };
 
-    private FileSystemEntry? Entry(NormalizedPath path)
+    private FileSystemEntry? Entry(NormalizedPath path, ScanContext context)
     {
         try
         {
@@ -450,6 +454,7 @@ public sealed class FileLeftoverProvider(
         }
         catch (SystemIoException e)
         {
+            context.ReportReadFailure(FindingGroup.Files, e);
             log.LogInformation(e, "Leftovers (files): {Path} cannot be read ({Kind}); skipped.", path, e.Kind);
             return null;
         }

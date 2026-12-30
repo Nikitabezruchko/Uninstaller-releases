@@ -7,17 +7,25 @@ public sealed class FakeShellLauncher : IShellLauncher
 {
     private readonly List<string> _opened = [];
     private readonly List<Uri> _urls = [];
+    private readonly List<(string Path, bool IsDirectory)> _locations = [];
 
     public IReadOnlyList<string> OpenedFolders => Snapshot(_opened);
 
     public IReadOnlyList<Uri> OpenedUrls => Snapshot(_urls);
 
-    public int CallCount => OpenedFolders.Count + OpenedUrls.Count;
+    public IReadOnlyList<(string Path, bool IsDirectory)> OpenedLocations => Snapshot(_locations);
+    public int CallCount => OpenedFolders.Count + OpenedUrls.Count + OpenedLocations.Count;
 
     /// <summary>Thrown by every call while set (the call is not recorded).</summary>
     public Exception? Failure { get; set; }
 
     public void OpenFolder(string path) => Record(_opened, path);
+    public Task OpenLocationAsync(string path, bool isDirectory)
+    {
+        Record(_locations, (path, isDirectory));
+        return Task.CompletedTask;
+    }
+
 
     public void OpenUrl(Uri url) => Record(_urls, url);
 

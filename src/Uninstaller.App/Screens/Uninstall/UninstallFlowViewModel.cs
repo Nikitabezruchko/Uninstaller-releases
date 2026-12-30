@@ -69,6 +69,7 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
     private readonly IUiDispatcher _ui;
     private readonly ILocalizer _l;
     private readonly ILogger _log;
+    private readonly ResultPathActions? _pathActions;
     private readonly CancellationTokenSource _abort = new();
     private UninstallSession? _session;
     private TimeSpan? _noWindowSince; // when the uninstaller was first seen without a window
@@ -151,9 +152,10 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
     public UninstallFlowViewModel(
         InstalledProgram program, CatalogSnapshot snapshot, bool showLowConfidence,
         IDialogService dialogs, IUiDispatcher ui, ILocalizer l, ILogger log,
-        bool useFileQuarantine, bool showOtherPrograms = false)
+        bool useFileQuarantine, bool showOtherPrograms = false, ResultPathActions? pathActions = null)
     {
         _useFileQuarantine = useFileQuarantine;
+        _pathActions = pathActions;
         _showOtherPrograms = showOtherPrograms;
         _program = program ?? throw new ArgumentNullException(nameof(program));
         _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
@@ -259,7 +261,7 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
             // The programs are gone from the catalog: the names are those taken with the anchors.
             var names = scan.All.Select(f => f.Owner.Anchors).DistinctBy(a => a.Program).ToDictionary(a => a.Program, a => a.DisplayName);
             var results = new LeftoverResultsViewModel(scan, ProgramName, id => names.TryGetValue(id, out var name) ? name : NameOf(id),
-                _showLowConfidence, _l, _useFileQuarantine, _showOtherPrograms, _batchPrograms?.Select(p => p.Id).ToList());
+                _showLowConfidence, _l, _useFileQuarantine, _showOtherPrograms, _batchPrograms?.Select(p => p.Id).ToList(), _pathActions);
             results.RemoveRequested += selection =>
             {
                 StageTitle = StepName(WorkflowStep.RemovalId);
@@ -616,7 +618,8 @@ public sealed partial class UninstallFlowViewModel : ScreenViewModel, IBatchLeft
             return;
         }
 
-        var results = new LeftoverResultsViewModel(scan, _program.DisplayName, NameOf, _showLowConfidence, _l, _useFileQuarantine, _showOtherPrograms);
+        var results = new LeftoverResultsViewModel(scan, _program.DisplayName, NameOf, _showLowConfidence, _l, _useFileQuarantine,
+            _showOtherPrograms, pathActions: _pathActions);
         results.RemoveRequested += selection =>
         {
             // At once, not with the step event: closing the window from here on is "closing during removal" (FR-11).

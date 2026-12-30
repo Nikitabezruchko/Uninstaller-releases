@@ -36,7 +36,11 @@ public sealed class UninstallSummaryViewModel : ObservableObject
         ProgramRemoved = titleKey is "Summary.Title.Removed" or "Summary.Title.Forced";
         if (summary.Native is { } native)
         {
-            var outcome = l[$"Uninstall.Outcome.{native.Outcome}"];
+            // The reboot banner already presents this requirement. Preserve the native wording if the banner is absent.
+            var displayedOutcome = summary.RebootRequired && native.Outcome == NativeOutcome.RemovedRebootRequired
+                ? NativeOutcome.Removed
+                : native.Outcome;
+            var outcome = l[$"Uninstall.Outcome.{displayedOutcome}"];
             NativeText = native.ExitCode is { } code ? $"{outcome} {l.Format("Question.Code", code)}" : outcome;
             if (summary.Program.Data.InstallerType == InstallerType.Store)
             {
@@ -68,10 +72,11 @@ public sealed class UninstallSummaryViewModel : ObservableObject
         QuarantinedCount = quarantined;
         // S-12: bytes of "In quarantine" are only those of Quarantined items; what was deleted permanently is its own line.
         var quarantinedBytes = Bytes(items, RemovalStatus.Quarantined);
-        var metrics = new List<InspectorMetric>
+        var metrics = new List<InspectorMetric>();
+        if (quarantined > 0)
         {
-            (l["Summary.Metric.Quarantined"], $"{quarantined} · {l.FormatSize(quarantinedBytes)}"),
-        };
+            metrics.Add((l["Summary.Metric.Quarantined"], $"{quarantined} · {l.FormatSize(quarantinedBytes)}"));
+        }
         var permanent = Count(RemovalStatus.DeletedPermanently);
         if (permanent > 0)
         {

@@ -794,6 +794,21 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
 
         var references = new List<NormalizedPath>();
         var location = SharedRegistryLocations.Classify(key);
+        NormalizedPath? layersExe = null;
+        if (location == SharedLocation.CompatibilityLayers)
+        {
+            var bytes = copy.Keys[0].Values.FirstOrDefault(v => v.Name.Equals(item.ValueName, StringComparison.OrdinalIgnoreCase))?.Value;
+            if (item.ValueName is not { } layersName || bytes is null
+                || RegistryValueCodec.Decode(bytes.TypeCode, bytes.Data.AsSpan()) is not RegistryStringValue
+                || SharedRegistryLocations.PathFromName(key, layersName, _normalizer) is not { } exe
+                || !ScanChecks.CompatibilityExeAbsent(Files, Environment, exe, _log))
+            {
+                return Skip("S-08");
+            }
+
+            layersExe = exe;
+        }
+
         var paths = new RegistryValuePathReader(_normalizer);
         foreach (var (subKey, value) in copy.Keys.SelectMany(k => k.Values.Select(v => (k, v))))
         {
@@ -822,7 +837,7 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
             target = reset!;
         }
 
-        var namesOwnExe = item.ValueName is { } listed && NamesOwnExe(run, key, listed);
+        var namesOwnExe = layersExe is not null || (item.ValueName is { } listed && NamesOwnExe(run, key, listed));
         if (Judge(run, target, references, namesOwnExe: namesOwnExe) is { } refusal)
         {
             return Skip(refusal);
@@ -866,7 +881,8 @@ public sealed class RequarantineExecutor : IRequarantineExecutor, IDisposable
         // What a restore needs besides the address (the original owner of a reset handler).
         var extra = item.Data.Where(p => p.Key is not (RegistryItemData.HiveKey or RegistryItemData.ViewKey or RegistryItemData.KeyKey
             or RegistryItemData.SidKey)).ToDictionary(p => p.Key, p => p.Value);
-        var result = session.QuarantineChecked(key, item.ValueName, copy.ContentEquals, extra.Count == 0 ? null : extra);
+        var result = session.QuarantineChecked(key, item.ValueName, current => copy.ContentEquals(current)
+            && (layersExe is null || ScanChecks.CompatibilityExeAbsent(Files, Environment, layersExe, _log)), extra.Count == 0 ? null : extra);
         return result.Status switch
         {
             RegistryQuarantineStatus.Quarantined => new(RemovalStatus.Quarantined, Stop: result.StopOperation),

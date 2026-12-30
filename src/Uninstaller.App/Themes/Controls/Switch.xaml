@@ -13,9 +13,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <!-- Transparent background keeps the gap between the caption and the track clickable. -->
-                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <ContentPresenter x:Name="Label" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <Border x:Name="Track" Width="{DynamicResource Size.Switch.Width}" Height="{DynamicResource Size.Switch.Height}"
+                        <Border x:Name="Track" Grid.Column="1" VerticalAlignment="Center"
+                                Width="{DynamicResource Size.Switch.Width}" Height="{DynamicResource Size.Switch.Height}"
                                 CornerRadius="11" Background="{DynamicResource Brush.Track}">
                             <!-- Alignment defines the final position; the animation only slides the render transform to 0. -->
                             <Ellipse x:Name="Knob" Width="{DynamicResource Size.Switch.Knob}" Height="{DynamicResource Size.Switch.Knob}"
@@ -25,7 +30,7 @@
                                 </Ellipse.RenderTransform>
                             </Ellipse>
                         </Border>
-                    </StackPanel>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Content" Value="{x:Null}">
                             <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />

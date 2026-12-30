@@ -74,7 +74,7 @@ public sealed class RegistryLeftoverProvider(
                 ct.ThrowIfCancellationRequested();
 
                 // FR-2: the same link / readability check as for every other key.
-                if (Key(key.Hive, RegistryView.Registry64, key.PhysicalSubKey) is not null)
+                if (Key(key.Hive, RegistryView.Registry64, key.PhysicalSubKey, context) is not null)
                 {
                     var evidence = new Evidence(EvidenceKind.UninstallEntryKey, Confidence.High, target.Program, key.ToString(), coversContents: true);
                     result.Add(new Candidate(new RegistryKeyTarget(key), FindingGroup.Registry, [evidence]));
@@ -90,7 +90,7 @@ public sealed class RegistryLeftoverProvider(
     private void ScanRoot(RegistryHive hive, RegistryView view, string root, ScanContext context, ForeignInstallIndex index,
         PartialNameRule partial, List<Candidate> result, CancellationToken ct)
     {
-        foreach (var name in SubKeys(hive, view, root) ?? [])
+        foreach (var name in SubKeys(hive, view, root, context) ?? [])
         {
             ct.ThrowIfCancellationRequested();
             if (NeverListed.Contains(name))
@@ -99,7 +99,7 @@ public sealed class RegistryLeftoverProvider(
             }
 
             var subKey = $@"{root}\{name}";
-            if (Key(hive, view, subKey) is not { } key)
+            if (Key(hive, view, subKey, context) is not { } key)
             {
                 continue;
             }
@@ -119,23 +119,23 @@ public sealed class RegistryLeftoverProvider(
                 }
 
                 // S-10: a key found by a part of the name may be shared; only the target's keys inside are its own.
-                var shared = partial.MayBeShared(target, found.Value, name, folder: null, () => children ??= SubKeys(hive, view, subKey));
+                var shared = partial.MayBeShared(target, found.Value, name, folder: null, () => children ??= SubKeys(hive, view, subKey, context));
                 if (found.Value.Match.Kind != NameMatchKind.ExactPublisherName && !shared)
                 {
                     // First level: one generic word of the name is not enough to tick the key (S-07).
                     var level = found.Value.Match.SingleWordVariantOnly ? found.Value with { Confidence = Confidence.Low } : found.Value;
-                    result.Add(NameCandidate(target, hive, view, subKey, key, name, level, index));
+                    result.Add(NameCandidate(target, hive, view, subKey, key, name, level, index, context));
                     continue;
                 }
 
                 // A publisher or a shared key: the second level.
                 var inner = new List<Candidate>();
                 var refused = false; // S-10: a subkey of the target's name that may be shared - the key never carries it away
-                foreach (var childName in (children ??= SubKeys(hive, view, subKey)) ?? [])
+                foreach (var childName in (children ??= SubKeys(hive, view, subKey, context)) ?? [])
                 {
                     ct.ThrowIfCancellationRequested();
                     var childSubKey = $@"{subKey}\{childName}";
-                    if (Key(hive, view, childSubKey) is not { } childKey)
+                    if (Key(hive, view, childSubKey, context) is not { } childKey)
                     {
                         continue;
                     }
@@ -151,14 +151,14 @@ public sealed class RegistryLeftoverProvider(
                         continue;
                     }
 
-                    if (partial.MayBeShared(target, childFound, childName, folder: null, () => SubKeys(hive, view, childSubKey)))
+                    if (partial.MayBeShared(target, childFound, childName, folder: null, () => SubKeys(hive, view, childSubKey, context)))
                     {
                         refused = true;
                     }
                     else if (!shared || PartialNameRule.IsFullName(target, childName))
                     {
                         inner.Add(NameCandidate(target, hive, view, childSubKey, childKey, childName,
-                            shared ? childFound with { Confidence = Confidence.Low } : childFound, index));
+                            shared ? childFound with { Confidence = Confidence.Low } : childFound, index, context));
                     }
                 }
 
@@ -166,7 +166,8 @@ public sealed class RegistryLeftoverProvider(
                 {
                     // P-93: the same rule as for folders.
                     if (!shared && !refused && partial.PublisherIsAlone(target, folder: null,
-                        PublisherPlaces.Children(target.Anchors.Name, environment, fileSystem, registry, normalizer, log)))
+                        PublisherPlaces.Children(target.Anchors.Name, environment, fileSystem, registry, normalizer, log,
+                            e => context.ReportReadFailure(FindingGroup.Registry, e))))
                     {
                         result.Add(FileLeftoverProvider.PublisherAlone(target, new RegistryKeyTarget(key), FindingGroup.Registry, name));
                     }
@@ -177,7 +178,7 @@ public sealed class RegistryLeftoverProvider(
                 result.AddRange(inner);
                 if (shared)
                 {
-                    result.Add(NameCandidate(target, hive, view, subKey, key, name, found.Value, index, shared: true)); // goes only when it is empty
+                    result.Add(NameCandidate(target, hive, view, subKey, key, name, found.Value, index, context, shared: true)); // goes only when it is empty
                 }
                 else if (FileLeftoverProvider.PublisherEvidence(target, key.ToString(), name) is { } publisher)
                 {
@@ -208,7 +209,7 @@ public sealed class RegistryLeftoverProvider(
     /// <summary>Name evidence (Medium/Low, covering) + the paths in the values of the key itself (FR-5): inside a fully trusted root of
     /// the target or equal to its exe — High (AC-3); the paths go to S-06 (AC-5). Unexpanded values take no part (AC-12).</summary>
     private Candidate NameCandidate(RemovalTarget target, RegistryHive hive, RegistryView view, string subKey, RegistryPath key, string name,
-        NameAssessment found, ForeignInstallIndex index, bool shared = false)
+        NameAssessment found, ForeignInstallIndex index, ScanContext context, bool shared = false)
     {
         var paths = new List<NormalizedPath>();
         var evidence = new List<Evidence>();
@@ -229,7 +230,8 @@ public sealed class RegistryLeftoverProvider(
         }
         catch (SystemIoException e)
         {
-            log.LogInformation(e, "Leftovers (registry): values of {Key} cannot be read ({Kind}); the name alone is the evidence.", key, e.Kind);
+            context.ReportReadFailure(FindingGroup.Registry, e);
+            log.LogInformation(e, "Leftovers (registry): values of {Key} [{View}] cannot be fully read ({Kind}).", key, view, e.Kind);
         }
 
         var joined = string.Join('\n', paths.Select(p => p.Value));
@@ -281,7 +283,7 @@ public sealed class RegistryLeftoverProvider(
     }
 
     /// <summary>null — the key cannot be read (not the same as "no subkeys", S-10).</summary>
-    private IReadOnlyList<string>? SubKeys(RegistryHive hive, RegistryView view, string subKey)
+    private IReadOnlyList<string>? SubKeys(RegistryHive hive, RegistryView view, string subKey, ScanContext context)
     {
         try
         {
@@ -293,13 +295,14 @@ public sealed class RegistryLeftoverProvider(
         }
         catch (SystemIoException e)
         {
+            context.ReportReadFailure(FindingGroup.Registry, e);
             log.LogInformation(e, "Leftovers (registry): {Hive}\\{Key} [{View}] cannot be listed ({Kind}); skipped.", hive, subKey, view, e.Kind);
             return null;
         }
     }
 
     /// <summary>FR-2: the normalized key, or null for a link, a key whose link state cannot be read, or a vanished key.</summary>
-    private RegistryPath? Key(RegistryHive hive, RegistryView view, string subKey)
+    private RegistryPath? Key(RegistryHive hive, RegistryView view, string subKey, ScanContext context)
     {
         try
         {
@@ -317,6 +320,7 @@ public sealed class RegistryLeftoverProvider(
         }
         catch (SystemIoException e)
         {
+            context.ReportReadFailure(FindingGroup.Registry, e);
             log.LogInformation(e, "Leftovers (registry): link state of {Hive}\\{Key} [{View}] is unknown ({Kind}); skipped.", hive, subKey, view, e.Kind);
             return null;
         }
